@@ -406,15 +406,14 @@ function partyForm(id, params) {
     ${field("نام و نام خانوادگی", "name", p.name, { wide: 1, req: 1 })}${select("نوع", "kind", KIND, kindOf(p))}${field("موبایل", "phone", faDigits(p.phone || ""), { tel: 1 })}${field("کد ملی", "nid", faDigits(p.nid || ""), { tel: 1 })}
     ${field("نشانی", "address", p.address, { wide: 1 })}${field("یادداشت", "note", p.note, { wide: 1 })}</div><p class="note">نوع (مشتری تک یا همکار) فقط برای خود شماست و روی فاکتور نمی‌آید؛ ردیف‌های فاکتور همکار پیش‌فرض گرمی است.</p></section>
     <section class="card"><h2>تصویر کارت ملی</h2><div id="idb">${idBox()}</div>
-      <div class="quick"><label class="btn"><input type="file" accept="image/*" capture="environment" id="idf" hidden>عکس با دوربین</label><label class="btn ghost"><input type="file" accept="image/*" id="idg" hidden>از گالری</label>${S.idPhoto ? `<button type="button" class="btn ghost" data-act="rmid">حذف عکس</button>` : ""}</div></section>
+      <div class="quick"><button type="button" class="btn" data-act="cam">عکس با دوربین</button><input type="file" accept="image/*" capture="environment" id="idf" hidden><label class="btn ghost"><input type="file" accept="image/*" id="idg" hidden>از گالری</label>${S.idPhoto ? `<button type="button" class="btn ghost" data-act="rmid">حذف عکس</button>` : ""}</div></section>
     ${isOwner() ? `<section class="card"><h2>مانده از قبل</h2><p class="note">اگر از قبل با این شخص حساب دارید. بدهکار یعنی او به مغازه بدهکار است.</p><div class="grid">
       ${field("مانده ریالی", "openR", old && old.openR ? fa(Math.abs(old.openR)) : "", { num: 1 }).replace('class="num"', 'class="num money"')}${select("", "openRt", { dr: "بدهکار", cr: "بستانکار" }, old && old.openR < 0 ? "cr" : "dr")}
       ${field("مانده گرمی (۷۵۰)", "openG", old && old.openG ? faDigits(Math.abs(old.openG)) : "", { num: 1 })}${select("", "openGt", { dr: "بدهکار", cr: "بستانکار" }, old && old.openG < 0 ? "cr" : "dr")}
       ${select("مانده ارز یا سکه", "openFxK", Object.fromEntries([["", "—"]].concat(Object.entries(FX).map(([k, v]) => [k, v.n]))), Object.keys(fxOpen)[0] || "")}${field("مقدار", "openFxN", Object.values(fxOpen)[0] ? faDigits(Math.abs(Object.values(fxOpen)[0])) : "", { num: 1 })}${select("", "openFxT", { dr: "بدهکار", cr: "بستانکار" }, Object.values(fxOpen)[0] < 0 ? "cr" : "dr")}</div></section>` : ""}
     <div class="actions"><button class="btn pri">ذخیره</button><button type="button" class="btn ghost" data-act="back">انصراف</button>${old && isOwner() ? `<button type="button" class="btn danger" data-act="delparty" data-id="${old.id}">حذف</button>` : ""}</div></form>`, { back: 1, noNav: 1 });
   const f = $("#pfm");
-  for (const inp of [$("#idf"), $("#idg")]) inp.onchange = async () => { const fl = inp.files[0]; if (!fl) return; $("#idb").innerHTML = `<p class="note">در حال آماده‌سازی عکس…</p>`;
-    try { S.idPhoto = await DB.addPhoto(fl); $("#idb").innerHTML = idBox(); hydratePhotos($("#idb")); } catch { $("#idb").innerHTML = idBox(); toast("عکس باز نشد", 1); } };
+  for (const inp of [$("#idf"), $("#idg")]) inp.onchange = () => { const fl = inp.files[0]; if (fl) useIdPhoto(fl); };
   f.onsubmit = e => { e.preventDefault(); const name = f.name.value.trim(), nid = digits(f.nid.value), phone = digits(f.phone.value);
     if (!name) return toast("نام را بنویسید", 1);
     if (nid && !nidOk(nid)) return toast("کد ملی درست نیست", 1);
@@ -426,6 +425,28 @@ function partyForm(id, params) {
     S.pfFor = null; toast("ذخیره شد");
     if (S.inv && S.pickReturn) { S.inv.partyId = rec.id; const h = S.pickReturn; S.pickReturn = null; go(h); } else go("#/party/" + rec.id); };
   hydratePhotos(f);
+}
+async function useIdPhoto(fl) {
+  $("#idb").innerHTML = `<p class="note">در حال آماده‌سازی عکس…</p>`;
+  try { S.idPhoto = await DB.addPhoto(fl); $("#idb").innerHTML = idBox(); hydratePhotos($("#idb")); } catch { $("#idb").innerHTML = idBox(); toast("عکس باز نشد", 1); }
+}
+/* the camera (owner, 2026-11-29: on the computer «عکس با دوربین» opened the gallery: desktop browsers ignore the file input's
+   camera hint). A phone opens its own camera app; a computer gets a live webcam picture and a shutter button here. */
+async function openCamera() {
+  const phone = matchMedia("(pointer: coarse)").matches;
+  if (phone || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return $("#idf").click();
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }); }
+  catch (e) { toast(e && e.name === "NotAllowedError" ? "اجازه‌ی دوربین داده نشد؛ از نوار آدرس مرورگر اجازه بدهید" : "دوربینی پیدا نشد؛ از «از گالری» استفاده کنید", 1); return; }
+  const d = document.createElement("dialog"); d.className = "cam-dlg";
+  d.innerHTML = `<div class="cam"><video autoplay playsinline muted></video><div class="cam-frame" aria-hidden="true"></div></div>
+    <p class="note">کارت ملی را داخل کادر بگیرید.</p><div class="actions"><button type="button" class="btn pri" data-c="shot">گرفتن عکس</button><button type="button" class="btn ghost" data-c="x">بستن</button></div>`;
+  document.body.append(d); const v = $("video", d); v.srcObject = stream; d.showModal();
+  const stop = () => { stream.getTracks().forEach(t => t.stop()); d.close(); };
+  d.onclose = () => { stream.getTracks().forEach(t => t.stop()); d.remove(); };
+  d.onclick = async e => { const c = e.target.closest("[data-c]"); if (!c) return; if (c.dataset.c === "x") return stop();
+    const cv = document.createElement("canvas"); cv.width = v.videoWidth; cv.height = v.videoHeight; cv.getContext("2d").drawImage(v, 0, 0);
+    const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", 0.92)); stop(); if (blob) useIdPhoto(new File([blob], "id.jpg", { type: "image/jpeg" })); };
 }
 const idBox = () => S.idPhoto ? `<figure class="ph idcard"><img data-photo="${esc(S.idPhoto)}" alt="تصویر کارت ملی"></figure>` : `<p class="note">هنوز عکسی گرفته نشده.</p>`;
 
@@ -654,6 +675,7 @@ document.addEventListener("click", async e => {
     case "delparty": { const used = DB.all("invoices").some(i => i.partyId === id) || DB.all("payments").some(p => p.partyId === id); if (used) return toast("این طرف‌حساب سند دارد؛ اول سندهایش را حذف کنید", 1); if (conf("حذف شود؟")) { DB.remove("parties", id); go("#/parties"); } break; }
     case "delprod": if (DB.all("invoices").some(i => (normalize(i).items || []).some(l => l.productId === id))) return toast("این کالا در فاکتورها آمده و حذف نمی‌شود", 1); if (conf("این کالا حذف شود؟")) { DB.remove("products", id); go("#/products"); } break;
     case "delexp": if (conf("این هزینه حذف شود؟")) { DB.remove("expenses", id); go("#/expenses"); } break;
+    case "cam": openCamera(); break;
     case "rmid": S.idPhoto = ""; $("#idb").innerHTML = idBox(); b.remove(); break;
     case "print": window.print(); break;
     case "logout": lsSet("vellor.user", null); render(); break;

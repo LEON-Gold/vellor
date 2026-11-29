@@ -43,7 +43,7 @@ const site = http.createServer((q, r) => { const p = decodeURIComponent(new URL(
   r.writeHead(200, { "Content-Type": TYPES[path.extname(f)] || "application/octet-stream" }); r.end(fs.readFileSync(f)); }).listen(8773);
 
 const prof = fs.mkdtempSync(path.join(os.tmpdir(), "vellor-app-"));
-const chrome = spawn(CHROME, ["--headless=new", "--disable-gpu", `--user-data-dir=${prof}`, "--remote-debugging-port=9343", "about:blank"], { stdio: "ignore" });
+const chrome = spawn(CHROME, ["--headless=new", "--disable-gpu", `--user-data-dir=${prof}`, "--remote-debugging-port=9343", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "about:blank"], { stdio: "ignore" });
 let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); try { ver = await (await fetch("http://127.0.0.1:9343/json/version")).json(); } catch {} }
 const ws = new WebSocket(ver.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
 let id = 0; const wait = new Map(), errors = [];
@@ -97,6 +97,13 @@ try {
   await A(nav("#/party/new/edit") + set("#pfm [name=name]", "مریم احمدی") + set("#pfm [name=phone]", "09121234567") + set("#pfm [name=nid]", "0012345678") + "document.getElementById('pfm').requestSubmit();" + T(300));
   check("a wrong national id is refused", !(await A(recs("parties"))).length);
   await A(set("#pfm [name=nid]", "0499370899") + "const c=document.createElement('canvas');c.width=400;c.height=250;c.getContext('2d').fillRect(20,20,120,160);const b=await new Promise(r=>c.toBlob(r,'image/png'));const dt=new DataTransfer();dt.items.add(new File([b],'id.png',{type:'image/png'}));const i=document.getElementById('idf');i.files=dt.files;i.dispatchEvent(new Event('change'));" + T(1200));
+  if ((+process.env.WIDTH || 390) >= 900) { // a computer: «عکس با دوربین» opens the live webcam, not the gallery
+    await A(click("[data-act=cam]") + T(1500));
+    check("on a computer the camera opens live", await A("const v=document.querySelector('.cam-dlg video');return !!v&&v.videoWidth>0"));
+    await A.shot("03c-camera.png");
+    await A(click(".cam-dlg [data-c=shot]") + T(1200));
+    check("the webcam picture becomes the ID photo", await A("return !document.querySelector('.cam-dlg')&&!!document.querySelector('#idb img[src^=blob]')"));
+  }
   await A("document.getElementById('pfm').requestSubmit();" + T(500));
   const M = (await A(recs("parties"))).find(p => p.name === "مریم احمدی");
   check("customer saved with national id and ID photo", M && M.nid === "0499370899" && /^ph/.test(M.idPhoto) && M.kind === "retail");
