@@ -55,18 +55,19 @@ async function device(origin, hash = "") {
   const { result: { targetId } } = await send("Target.createTarget", { url: "about:blank" });
   const { result: { sessionId } } = await send("Target.attachToTarget", { targetId, flatten: true });
   for (const d of ["Page", "Runtime"]) await send(d + ".enable", {}, sessionId);
-  await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }, sessionId);
+  const W = +process.env.WIDTH || 390; // WIDTH=1366 runs it as a Windows laptop browser
+  await send("Emulation.setDeviceMetricsOverride", { width: W, height: W < 900 ? 844 : 768, deviceScaleFactor: W < 900 ? 2 : 1, mobile: W < 900 }, sessionId);
   await send("Page.addScriptToEvaluateOnNewDocument", { source: "localStorage.setItem('vellor.testApi','http://127.0.0.1:8791/repo')" }, sessionId);
   await send("Page.navigate", { url: origin + "/" + hash }, sessionId); await sleep(1800);
   const ev = async js => { const r = await send("Runtime.evaluate", { expression: `(async()=>{${js}})()`, awaitPromise: true, returnByValue: true }, sessionId);
     if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || "eval failed"); return r.result.result.value; };
-  ev.shot = async name => { if (!SHOTS) return; const { result } = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true }, sessionId); fs.writeFileSync(path.join(SHOTS, name), Buffer.from(result.data, "base64")); };
+  ev.shot = async name => { if (!SHOTS) return; const { result } = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: W < 900 }, sessionId); fs.writeFileSync(path.join(SHOTS, name), Buffer.from(result.data, "base64")); };
   return ev;
 }
 const T = ms => `await new Promise(r=>setTimeout(r,${ms}));`;
 const set = (sel, v) => `{const e=document.querySelector(${JSON.stringify(sel)});e.value=${JSON.stringify(v)};e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}`;
 const click = sel => `document.querySelector(${JSON.stringify(sel)}).click();`;
-const nav = h => `location.hash=${JSON.stringify(h)};` + T(400);
+const nav = h => `location.hash=${JSON.stringify(h)};` + T(750); // numbers count up for 0.6 s
 const text = "return document.getElementById('main').innerText";
 const recs = c => `return JSON.parse(JSON.stringify(__vellor.DB.all('${c}')))`;
 
@@ -152,7 +153,7 @@ try {
   // today's report: profit = wage 30,000,000 − cost 12,500,000 + profit 19,600,000 = 37,100,000; minus 10,000,000 expense
   const rep = await A(nav("#/report") + text);
   check("daily profit in rials and grams", /۲۷٬۱۰۰٬۰۰۰/.test(rep) && /۰٫۲۷۱ گرم/.test(rep) && /۳۷٬۱۰۰٬۰۰۰/.test(rep), rep.slice(0, 500));
-  check("per seller", /دانیال · ۱ فاکتور/.test(rep));
+  check("per seller", /دانیال \(۱ فاکتور\)/.test(rep));
   check("purchases: 10 g", /۱۰ گرم \(۷۵۰\)/.test(rep));
   await A.shot("07-report.png");
   await A(click("[data-act=rk][data-k=m]") + T(200));
@@ -171,7 +172,7 @@ try {
   await D(set("#lg [name=u]", (await A(recs("users"))).find(u => u.name === "دانیال").id) + set("#lg [name=p]", "0000") + "document.getElementById('lg').requestSubmit();" + T(600));
   check("a wrong PIN is refused", /رمز درست نیست/.test(await D(text)));
   await D(set("#lg [name=p]", "1234") + "document.getElementById('lg').requestSubmit();" + T(800));
-  check("Danial sees no profit pages", !(await D("return !!document.querySelector('.tabs a[href=\"#/report\"]')")) && !/سود/.test(await D("return document.querySelector('.kpis')?document.querySelector('.kpis').innerText:''")));
+  check("Danial sees no profit pages", !(await D("return !!document.querySelector('.side a[href=\"#/report\"]')")) && !/سود/.test(await D("return document.querySelector('.kpis')?document.querySelector('.kpis').innerText:''")));
   await D(nav("#/report"));
   check("…not even by address", !/سود خالص/.test(await D(text)));
   check("Danial has the buyer and her ID photo", /مریم احمدی/.test(await D(nav("#/party/" + P.id) + T(1500) + text)) && await D("return !!document.querySelector('.idcard img[src^=blob]')"));

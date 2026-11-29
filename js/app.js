@@ -11,6 +11,7 @@ const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localSt
 const day = () => J.today();
 const dstr = d => faDigits(J.str(d));
 const money = n => `${fa(n)} <small>ریال</small>`;
+const moneyC = n => `${cnt(n)} <small>ریال</small>`;
 const bal = (v, u) => { const z = u === "g" ? Math.abs(v) < 0.0005 : Math.abs(v) < 1; if (z) return `<span class="bal zero">تسویه</span>`;
   return `<span class="bal ${v > 0 ? "dr" : "cr"}">${u === "g" ? gr(Math.abs(v)) + " گرم" : fa(Math.abs(v)) + " ریال"} ${v > 0 ? "بدهکار" : "بستانکار"}</span>`; };
 
@@ -42,18 +43,42 @@ const back = () => history.length > 1 ? history.back() : go("#/");
 const go = h => { if (location.hash === h) render(); else location.hash = h; };
 
 // ---------- layout ----------
-const NAV = [["#/", "خانه", "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"], ["#/invoices", "فاکتورها", "M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"],
-  ["#/parties", "طرف‌حساب‌ها", "M16 19v-1a4 4 0 0 0-8 0v1M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM20 19v-1a3 3 0 0 0-2-2.8M17 5.2a3 3 0 0 1 0 5.6"],
-  ["#/report", "سود و گزارش", "M4 20V10M10 20V4M16 20v-7M22 20H2", true], ["#/more", "بیشتر", "M4 6h16M4 12h16M4 18h16"]];
+// [href, label, icon path, managers only, where: "" both · "m" phone tabs only · "d" side menu only]
+const NAV = [["#/", "خانه", "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z", 0, ""], ["#/invoices", "فاکتورها", "M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5", 0, ""],
+  ["#/parties", "طرف‌حساب‌ها", "M16 19v-1a4 4 0 0 0-8 0v1M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM20 19v-1a3 3 0 0 0-2-2.8M17 5.2a3 3 0 0 1 0 5.6", 0, ""],
+  ["#/report", "سود و گزارش", "M4 20V10M10 20V4M16 20v-7M22 20H2", 1, ""],
+  ["#/payments", "پرداخت و دریافت", "M4 7h13l-3-3M20 17H7l3 3", 1, "d"], ["#/products", "موجودی کالا", "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8", 0, "d"],
+  ["#/expenses", "هزینه‌های مغازه", "M3 7h18v12H3zM3 11h18M16 15h2", 1, "d"], ["#/prices", "تعیین قیمت", "M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6", 1, "d"],
+  ["#/users", "پنل مدیر", "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z", 1, "d"], ["#/settings", "سربرگ و تنظیمات", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z", 1, "d"],
+  ["#/sync", "همگام‌سازی و پشتیبان", "M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3M20 4v4h-4M4 20v-4h4", 0, "d"], ["#/more", "بیشتر", "M4 6h16M4 12h16M4 18h16", 0, "m"]];
+const SYNC = { ok: "همگام", sync: "در حال همگام‌سازی", offline: "بدون اینترنت", error: "خطا", auth: "کلید نامعتبر", local: "فقط این دستگاه" };
+const DOT = { ok: "ok", sync: "busy", offline: "warn", error: "bad", auth: "bad", local: "off" };
+let animate = true; // a new page slides in and its numbers count up; a repaint for another device's change stays still
 function shell(title, body, o = {}) {
-  const i = DB.info(), dot = { ok: "ok", sync: "busy", offline: "warn", error: "bad", auth: "bad", local: "off" }[i.status];
-  const h = location.hash || "#/";
-  main().innerHTML = `<header class="top"><div class="ttl">${o.back ? `<button class="ic back" data-act="back" aria-label="بازگشت"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>` : `<div class="mark" aria-hidden="true">V</div>`}<div><h1>${esc(title)}</h1>${o.sub ? `<p>${o.sub}</p>` : ""}</div></div>
-    <button class="sync ${dot}" data-act="syncinfo" aria-label="همگام‌سازی"><i></i>${{ ok: "همگام", sync: "در حال همگام‌سازی", offline: "بدون اینترنت", error: "خطا", auth: "کلید نامعتبر", local: "فقط این دستگاه" }[i.status]}</button></header>
-    <div class="body">${body}</div>
-    ${o.noNav ? "" : `<nav class="tabs">${NAV.filter(n => !n[3] || isOwner()).map(([href, t, d]) => `<a href="${href}" class="${(href === "#/" ? h === "#/" || h === "" : h.startsWith(href)) ? "on" : ""}"><svg viewBox="0 0 24 24"><path d="${d}"/></svg><span>${t}</span></a>`).join("")}</nav>
-    <button class="fab" data-act="newdoc" aria-label="سند جدید"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>`}`;
+  const i = DB.info(), h = location.hash || "#/", u = me() || {};
+  const on = href => href === "#/" ? h === "#/" || h === "" : h.startsWith(href) || (href === "#/invoices" && h.startsWith("#/inv/")) || (href === "#/parties" && h.startsWith("#/party/")) || (href === "#/payments" && h.startsWith("#/pay/")) || (href === "#/products" && h.startsWith("#/product/")) || (href === "#/expenses" && h.startsWith("#/expense/"));
+  main().innerHTML = `<nav class="side${o.noNav ? " nonav" : ""}" aria-label="بخش‌ها"><div class="sbrand"><div class="mark">V</div><div><b>VELLOR</b><span>${esc(shop().name || "گالری ولور")}</span></div></div>
+      <button class="btn pri snew" data-act="newdoc">+ سند جدید</button>
+      ${NAV.filter(n => !n[3] || isOwner()).map(([href, t, d, , w]) => `<a href="${href}" class="${w}${on(href) ? " on" : ""}"${on(href) ? ' aria-current="page"' : ""}><svg viewBox="0 0 24 24"><path d="${d}"/></svg><span>${t}</span></a>`).join("")}
+      <div class="sfoot"><span>${esc(u.name || "")} · ${u.role === "owner" ? "مدیر" : "فروشنده"}</span><button class="lnk" data-act="logout">خروج</button></div></nav>
+    <div class="page"><header class="top"><div class="ttl">${o.back ? `<button class="ic back" data-act="back" aria-label="بازگشت"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>` : `<div class="mark m" aria-hidden="true">V</div>`}<div><h1>${esc(title)}</h1>${o.sub ? `<p>${o.sub}</p>` : ""}</div></div>
+      <button class="sync ${DOT[i.status]}" data-act="syncinfo" aria-label="همگام‌سازی: ${SYNC[i.status]}"><i></i><span>${SYNC[i.status]}</span></button></header>
+    <div class="body${animate ? " enter" : ""}${o.wide ? " wide" : ""}">${body}</div></div>
+    ${o.noNav ? "" : `<button class="fab" data-act="newdoc" aria-label="سند جدید"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>`}`;
   hydratePhotos(main());
+  if (animate) countUp(main());
+  animate = false;
+}
+// numbers roll up to their value: short, only the few headline ones, nothing when the system asks for less motion
+const cnt = (n, kind) => `<span class="cnt" data-n="${+n || 0}" data-k="${kind || "r"}">${kind === "g" ? gr(n) : fa(n)}</span>`;
+function countUp(root) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const els = $$(".cnt", root).filter(e => Math.abs(+e.dataset.n) > 0); if (!els.length) return;
+  const t0 = performance.now(), dur = 600, ease = t => 1 - Math.pow(1 - t, 3);
+  const step = now => { const t = Math.min(1, (now - t0) / dur), k = ease(t);
+    for (const e of els) { const v = +e.dataset.n * k; e.textContent = e.dataset.k === "g" ? gr(t < 1 ? Math.round(v * 1000) / 1000 : +e.dataset.n) : fa(t < 1 ? Math.round(v) : +e.dataset.n); }
+    if (t < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
 }
 
 // ---------- first run: connection, owner, sign-in ----------
@@ -97,15 +122,15 @@ function homeView() {
   const d = day(), price = todayPrice(), R = report(st(), d, d), mine = me();
   const recent = DB.all("invoices").sort((a, b) => b.u - a.u).slice(0, 6);
   shell(shop().name || "گالری ولور", `
-    <section class="card price"><div><small>قیمت هر گرم طلای ۱۸ عیار امروز</small><b>${price ? money(price) : "تعیین نشده"}</b></div>
+    <section class="card price"><div><small>قیمت هر گرم طلای ۱۸ عیار امروز</small><b>${price ? moneyC(price) : "تعیین نشده"}</b></div>
       ${isOwner() ? `<a class="btn sm" href="#/prices">تعیین قیمت</a>` : ""}</section>
-    <div class="quick"><a class="btn pri" href="#/inv/new?type=sale">فاکتور فروش</a><a class="btn" href="#/inv/new?type=buy">خرید از مشتری</a>
+    <div class="quick home-q"><a class="btn pri" href="#/inv/new?type=sale">فاکتور فروش</a><a class="btn" href="#/inv/new?type=buy">خرید از مشتری</a>
       ${isOwner() ? `<a class="btn" href="#/pay/new">پرداخت / دریافت</a><a class="btn" href="#/expense/new">هزینه</a>` : ""}</div>
     ${isOwner() ? `<section class="card"><h2>امروز</h2><div class="kpis">
-      <div><small>فروش</small><b>${fa(R.sales)} فاکتور</b><span>${money(R.saleR)}</span></div>
-      <div><small>سود</small><b>${money(R.profitR)}</b><span>${gr(R.profitG)} گرم</span></div>
-      <div><small>خرید از مشتری</small><b>${gr(R.buyG)} گرم</b><span>${money(R.buyR)}</span></div>
-      <div><small>هزینه‌ها</small><b>${money(R.expR)}</b><span>${gr(R.expG)} گرم</span></div></div></section>`
+      <div><small>فروش</small><b>${cnt(R.sales)} فاکتور</b><span>${money(R.saleR)}</span></div>
+      <div><small>سود</small><b>${moneyC(R.profitR)}</b><span>${cnt(R.profitG, "g")} گرم</span></div>
+      <div><small>خرید از مشتری</small><b>${cnt(R.buyG, "g")} گرم</b><span>${money(R.buyR)}</span></div>
+      <div><small>هزینه‌ها</small><b>${moneyC(R.expR)}</b><span>${gr(R.expG)} گرم</span></div></div></section>`
     : `<section class="card"><h2>فروش امروز ${esc(mine.name)}</h2><p class="big">${fa((R.sellers[mine.name] || {}).n || 0)} فاکتور · ${money((R.sellers[mine.name] || {}).total || 0)}</p></section>`}
     <section class="card"><h2>آخرین فاکتورها</h2>${recent.length ? `<div class="list">${recent.map(invRow).join("")}</div>` : `<p class="empty">هنوز فاکتوری ثبت نشده.</p>`}</section>`, { sub: dstr(d) });
 }
@@ -134,7 +159,7 @@ function invFormView(id, params) {
   if (old && !isOwner()) return invView(id);
   if (!S.inv || S.invFor !== (id + (params.get("type") || ""))) { S.inv = old ? structuredClone(old) : newInvoice(params.get("type") === "buy" ? "buy" : "sale", params.get("party")); S.invFor = id + (params.get("type") || ""); }
   const I = S.inv, buy = I.type === "buy", sellers = DB.all("users").filter(u => !u.off);
-  shell(old ? `ویرایش ${buy ? "خرید" : "فاکتور"} ${faDigits(old.no)}` : buy ? "خرید از مشتری" : "فاکتور فروش", `<form id="inv" class="stack" autocomplete="off">
+  shell(old ? `ویرایش ${buy ? "خرید" : "فاکتور"} ${faDigits(old.no)}` : buy ? "خرید از مشتری" : "فاکتور فروش", `<form id="inv" class="inv-form" autocomplete="off"><div class="stack inv-main">
     <section class="card"><h2>${buy ? "فروشنده‌ی طلا (مشتری)" : "خریدار"}</h2>${partyPicker(I.partyId)}</section>
     <section class="card"><h2>مشخصات</h2><div class="grid">
       ${field("تاریخ", "date", dstr(I.day), { tel: 1 })}${field("قیمت هر گرم ۱۸ عیار (ریال)", "price", moneyIn(I.price), { num: 1 }).replace('class="num"', 'class="num money"')}
@@ -144,9 +169,9 @@ function invFormView(id, params) {
       <button type="button" class="btn ghost wide" data-act="addline">+ ردیف دیگر</button></section>
     <section class="card"><h2>${buy ? "پرداخت به مشتری" : "دریافت از مشتری"}</h2>${field("تخفیف (ریال)", "discount", moneyIn(I.discount), { num: 1 }).replace('class="num"', 'class="num money"')}
       <div id="pays">${I.pays.map((p, i) => payRow(p, i)).join("")}</div><button type="button" class="btn ghost wide" data-act="addpay">+ ${buy ? "پرداخت" : "دریافت"}</button></section>
-    <section class="card">${field("توضیحات", "note", I.note, { wide: 1 })}</section>
-    <section class="card totals" id="tot"></section>
-    <div class="actions"><button class="btn pri">ذخیره</button><button type="button" class="btn ghost" data-act="back">انصراف</button>${old ? `<button type="button" class="btn danger" data-act="delinv" data-id="${old.id}">حذف</button>` : ""}</div></form>`, { back: 1, noNav: 1 });
+    <section class="card">${field("توضیحات", "note", I.note, { wide: 1 })}</section></div>
+    <aside class="inv-side"><section class="card totals" id="tot"></section>
+    <div class="actions"><button class="btn pri">ذخیره</button><button type="button" class="btn ghost" data-act="back">انصراف</button>${old ? `<button type="button" class="btn danger" data-act="delinv" data-id="${old.id}">حذف</button>` : ""}</div></aside></form>`, { back: 1, noNav: 1, wide: 1 });
   bindPartyPicker(pid => { I.partyId = pid; });
   const f = $("#inv");
   f.addEventListener("input", () => { readInv(f); paintTotals(); });
@@ -419,11 +444,11 @@ function reportView() {
   const sel = Object.entries(R.sellers).sort((a, b) => b[1].total - a[1].total);
   shell("سود و گزارش", `<div class="seg wide">${[["d", "روزانه"], ["w", "هفتگی"], ["m", "ماهانه"]].map(([x, t]) => `<button data-act="rk" data-k="${x}" class="${k === x ? "on" : ""}">${t}</button>`).join("")}</div>
     <div class="pnav"><button class="btn sm" data-act="ro" data-n="-1">قبلی</button><b>${P.label}</b><button class="btn sm" data-act="ro" data-n="1"${off >= 0 ? " disabled" : ""}>بعدی</button></div>
-    <section class="card hero"><small>سود خالص (سود فروش منهای هزینه‌ها)</small><b class="${R.netR < 0 ? "cr" : ""}">${money(R.netR)}</b><span>${gr(R.netG)} گرم طلای ۱۸ عیار</span></section>
+    <section class="card hero"><small>سود خالص (سود فروش منهای هزینه‌ها)</small><b class="${R.netR < 0 ? "cr" : ""}">${moneyC(R.netR)}</b><span>${cnt(R.netG, "g")} گرم طلای ۱۸ عیار</span></section>
     <section class="card"><h2>فروش</h2><div class="kv"><span>تعداد فاکتور</span><b>${fa(R.sales)}</b></div><div class="kv"><span>جمع فروش</span><b>${money(R.saleR)}</b></div>
       <div class="kv"><span>سود فروش</span><b>${money(R.profitR)}</b></div><div class="kv"><span>سود فروش به گرم</span><b>${gr(R.profitG)} گرم</b></div>
       ${R.noCost ? `<p class="note">${fa(R.noCost)} قلم «اجرت خرید» نداشت؛ کل اجرتش سود حساب شد.</p>` : ""}</section>
-    ${sel.length ? `<section class="card"><h2>به تفکیک فروشنده</h2>${sel.map(([n, s]) => `<div class="kv"><span>${esc(n)} · ${fa(s.n)} فاکتور</span><b>${money(s.total)}<small class="sub">سود ${fa(s.profit)}</small></b></div>`).join("")}</section>` : ""}
+    ${sel.length ? `<section class="card"><h2>به تفکیک فروشنده</h2>${sel.map(([n, s]) => `<div class="kv"><span>${esc(n)} (${fa(s.n)} فاکتور)</span><b>${money(s.total)}<small class="sub">سود ${fa(s.profit)}</small></b></div>`).join("")}</section>` : ""}
     <section class="card"><h2>خرید از مشتری</h2><div class="kv"><span>تعداد</span><b>${fa(R.buys)}</b></div><div class="kv"><span>طلا</span><b>${gr(R.buyG)} گرم (۷۵۰)</b></div><div class="kv"><span>مبلغ</span><b>${money(R.buyR)}</b></div></section>
     <section class="card"><h2>هزینه‌ها و جابه‌جایی پول</h2><div class="kv"><span>هزینه‌های مغازه</span><b>${money(R.expR)}</b></div><div class="kv"><span>هزینه به گرم</span><b>${gr(R.expG)} گرم</b></div>
       <div class="kv"><span>دریافت از طرف‌حساب‌ها</span><b>${money(R.inR)}</b></div><div class="kv"><span>پرداخت به طرف‌حساب‌ها</span><b>${money(R.outR)}</b></div></section>
@@ -588,7 +613,7 @@ export function render() {
     default: return homeView();
   }
 }
-addEventListener("hashchange", () => { if (!/^#\/inv\/(new|[^/]+\/edit)/.test(location.hash)) S.inv = null; if (!/^#\/(party\/[^/]+\/edit|party\/new)/.test(location.hash)) S.pfFor = null; if (!/^#\/pay\//.test(location.hash)) S.payFor = null; S.devOpen = false; render(); scrollTo(0, 0); });
+addEventListener("hashchange", () => { animate = true; if (!/^#\/inv\/(new|[^/]+\/edit)/.test(location.hash)) S.inv = null; if (!/^#\/(party\/[^/]+\/edit|party\/new)/.test(location.hash)) S.pfFor = null; if (!/^#\/pay\//.test(location.hash)) S.payFor = null; S.devOpen = false; render(); scrollTo(0, 0); });
 let rt = 0;
 DB.subscribe(w => { // another device's change, or the sync light: repaint unless someone is typing in a form
   if (w === "status") { const s = $(".sync"); if (s) { const i = DB.info(); s.className = "sync " + { ok: "ok", sync: "busy", offline: "warn", error: "bad", auth: "bad", local: "off" }[i.status]; } if (!$("form") || !me()) { clearTimeout(rt); rt = setTimeout(render, 100); } return; }

@@ -47,7 +47,8 @@ export function priceOn(prices, day) {
   return best ? +best.gram : 0;
 }
 
-export function period(kind, off, day = J.today()) {
+export function period(kind, off, day = J.today()) { const P = period0(kind, off, day); return { ...P, label: faDigits(P.label) }; }
+function period0(kind, off, day) {
   if (kind === "d") { const d = day + off; return { s: d, e: d, label: (off === 0 ? "امروز، " : off === -1 ? "دیروز، " : "") + J.longStr(d) }; }
   if (kind === "w") { const s = J.weekStart(day) + off * 7; return { s, e: s + 6, label: `هفته‌ی ${J.str(s)} تا ${J.str(s + 6)}` }; }
   let [y, m] = J.d2j(day); m += off; while (m < 1) { m += 12; y--; } while (m > 12) { m -= 12; y++; }
