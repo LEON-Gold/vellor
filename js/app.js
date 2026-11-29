@@ -445,7 +445,7 @@ function pricesView() {
 
 // ---------- more, settings, users ----------
 function moreView() {
-  const items = [["#/products", "موجودی کالا"], ["#/prices", "تعیین قیمت", 1], ["#/payments", "پرداخت و دریافت", 1], ["#/expenses", "هزینه‌های مغازه", 1], ["#/settings", "سربرگ و تنظیمات", 1], ["#/users", "کاربران و فروشنده‌ها", 1], ["#/sync", "همگام‌سازی و پشتیبان"]];
+  const items = [["#/products", "موجودی کالا"], ["#/prices", "تعیین قیمت", 1], ["#/payments", "پرداخت و دریافت", 1], ["#/expenses", "هزینه‌های مغازه", 1], ["#/settings", "سربرگ و تنظیمات", 1], ["#/users", "پنل مدیر: کاربران و دستگاه‌ها", 1], ["#/sync", "همگام‌سازی و پشتیبان"]];
   shell("بیشتر", `<div class="list">${items.filter(x => !x[2] || isOwner()).map(([h, t]) => `<a class="row" href="${h}"><span class="t">${t}</span></a>`).join("")}
     <button class="row" data-act="logout"><span class="t">خروج (${esc(me().name)})</span></button><button class="row" data-act="theme"><span class="t">حالت روشن / تیره</span></button></div>`);
 }
@@ -459,23 +459,39 @@ function settingsView() {
   $("#lgf").onchange = async e => { const fl = e.target.files[0]; if (!fl) return; S.logo = await DB.addPhoto(fl); $("#lgb").innerHTML = `<figure class="ph logo"><img data-photo="${esc(S.logo)}" alt=""></figure>`; hydratePhotos($("#lgb")); };
   $("#stf").onsubmit = e => { e.preventDefault(); const f = e.target; DB.save("settings", { ...shop(), id: "shop", name: f.name.value.trim() || "گالری ولور", phone: digits(f.phone.value), instagram: f.instagram.value.trim(), address: f.address.value.trim(), terms: f.terms.value.trim(), logo: S.logo || "" }); toast("ذخیره شد"); };
 }
+/* «پنل مدیر» (owner, 2026-11-29: the shop's own people take it over and must be able to run it): add a manager or a seller,
+   remove a user (only here, only a manager), and add a device: a link and a QR code that carry this device's GitHub key,
+   so a new phone joins by scanning it, with nothing typed. */
 function usersView() {
-  const L = DB.all("users");
-  shell("کاربران و فروشنده‌ها", `<p class="note">فروشنده‌ها فقط فاکتور فروش و خرید از مشتری می‌زنند و طرف‌حساب ثبت می‌کنند؛ گزارش سود، هزینه‌ها و تنظیمات را نمی‌بینند. اسم فروشنده خودکار روی فاکتورش می‌نشیند.</p>
-    <div class="list">${L.map(u => `<div class="row"><span class="t">${esc(u.name)}<em class="tag">${u.role === "owner" ? "مدیر" : "فروشنده"}</em>${u.off ? `<em class="tag off">غیرفعال</em>` : ""}</span>
-      <span class="btns"><button class="btn sm" data-act="upin" data-id="${u.id}">رمز تازه</button>${u.id !== me().id ? `<button class="btn sm ghost" data-act="uoff" data-id="${u.id}">${u.off ? "فعال کن" : "غیرفعال کن"}</button>` : ""}</span></div>`).join("")}</div>
-    <form id="uf" class="card"><h2>کاربر جدید</h2><div class="grid">${field("نام", "n", "", { req: 1 })}${select("نقش", "r", { seller: "فروشنده", owner: "مدیر" }, "seller")}${field("رمز (۴ تا ۸ رقم)", "p", "", { tel: 1, type: "password" })}</div><button class="btn pri wide">افزودن</button></form>`, { back: 1 });
-  $("#uf").onsubmit = async e => { e.preventDefault(); const f = e.target, n = f.n.value.trim(), p = digits(f.p.value);
+  const L = DB.all("users").sort((a, b) => (a.role === "owner" ? 0 : 1) - (b.role === "owner" ? 0 : 1) || a.name.localeCompare(b.name, "fa")), add = S.uAdd || "";
+  shell("پنل مدیر", `<section class="card"><h2>کاربران</h2><p class="note">مدیر همه‌ی بخش‌ها را می‌بیند. فروشنده فقط فاکتور فروش و خرید از مشتری می‌زند و طرف‌حساب ثبت می‌کند؛ اسمش خودکار روی فاکتورش می‌نشیند.</p>
+    <div class="list">${L.map(u => `<div class="row"><span class="t">${esc(u.name)}<em class="tag">${u.role === "owner" ? "مدیر" : "فروشنده"}</em>${u.off ? `<em class="tag off">غیرفعال</em>` : ""}${u.id === me().id ? `<em class="tag">شما</em>` : ""}</span>
+      <span class="btns"><button class="btn sm" data-act="upin" data-id="${u.id}">رمز تازه</button>${u.id !== me().id ? `<button class="btn sm ghost" data-act="uoff" data-id="${u.id}">${u.off ? "فعال کن" : "غیرفعال"}</button><button class="btn sm danger" data-act="udel" data-id="${u.id}">حذف</button>` : ""}</span></div>`).join("")}</div></section>
+    <div class="quick"><button class="btn${add === "owner" ? " pri" : ""}" data-act="uadd" data-r="owner">+ افزودن مدیر</button><button class="btn${add === "seller" ? " pri" : ""}" data-act="uadd" data-r="seller">+ افزودن فروشنده</button></div>
+    ${add ? `<form id="uf" class="card"><h2>${add === "owner" ? "مدیر جدید" : "فروشنده‌ی جدید"}</h2><div class="grid">${field("نام", "n", "", { req: 1 })}${field("رمز (۴ تا ۸ رقم)", "p", "", { tel: 1, type: "password" })}</div><button class="btn pri wide">افزودن</button></form>` : ""}
+    <section class="card"><h2>دستگاه‌ها</h2>${DB.info().connected ? `<p class="note">برای وصل کردن گوشی یا کامپیوتر تازه، «افزودن دستگاه» را بزنید و کد را با دوربین آن دستگاه اسکن کنید (یا لینک را برایش بفرستید). بعد با اسم و رمز خودش وارد می‌شود.</p>
+      <button class="btn pri wide" data-act="adddev">+ افزودن دستگاه</button><div id="dev"></div>` : `<p class="note">این دستگاه به گیت‌هاب وصل نیست؛ اول از «همگام‌سازی و پشتیبان» وصلش کنید.</p>`}</section>`, { back: 1 });
+  if (S.devOpen && $("#dev")) showDevice(); // stays open when another device's change repaints the page
+  const f = $("#uf"); if (!f) return; f.n.focus();
+  f.onsubmit = async e => { e.preventDefault(); const n = f.n.value.trim(), p = digits(f.p.value);
     if (!n || !/^\d{4,8}$/.test(p)) return toast("نام و رمز ۴ تا ۸ رقمی بنویسید", 1);
     if (DB.all("users").some(u => u.name === n)) return toast("این نام هست", 1);
-    DB.save("users", await setPin({ name: n, role: f.r.value }, p)); toast("اضافه شد"); usersView(); };
+    DB.save("users", await setPin({ name: n, role: add }, p)); S.uAdd = ""; toast(add === "owner" ? "مدیر اضافه شد" : "فروشنده اضافه شد"); usersView(); };
+}
+let qrLib = null;
+const loadQr = () => qrLib || (qrLib = new Promise((ok, bad) => { if (window.qrcode) return ok(window.qrcode); const s = document.createElement("script"); s.src = "js/vendor/qrcode.min.js"; s.onload = () => ok(window.qrcode); s.onerror = bad; document.head.append(s); }));
+async function showDevice() {
+  const L = DB.joinLink(), box = $("#dev"); let svg = "";
+  try { const q = (await loadQr())(0, "M"); q.addData(L); q.make(); svg = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); } catch {}
+  box.innerHTML = `${svg ? `<div class="qr">${svg}</div>` : ""}<div class="quick"><button class="btn" data-act="devcopy">کپی لینک</button>${navigator.share ? `<button class="btn" data-act="devshare">فرستادن لینک</button>` : ""}</div>
+    <p class="note">این کد و لینک کلید دسترسی به حساب‌هاست؛ فقط به دستگاه‌های خود مغازه بدهید و جایی منتشر نکنید.</p>`;
 }
 function syncView() {
   const i = DB.info();
   shell("همگام‌سازی و پشتیبان", `<section class="card"><h2>همگام‌سازی دستگاه‌ها</h2>
     <div class="kv"><span>وضعیت</span><b>${{ ok: "همگام است", sync: "در حال همگام‌سازی…", offline: "اینترنت نیست؛ تغییرها بعداً فرستاده می‌شوند", error: "خطا در همگام‌سازی", auth: "کلید گیت‌هاب معتبر نیست", local: "فقط روی همین دستگاه" }[i.status]}</b></div>
     ${i.lastSync ? `<div class="kv"><span>آخرین همگام‌سازی</span><b>${new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(i.lastSync))}</b></div>` : ""}${i.waiting ? `<div class="kv"><span>در صف ارسال</span><b>${fa(i.waiting)}</b></div>` : ""}
-    ${i.connected ? `<div class="quick"><button class="btn pri" data-act="syncnow">همگام‌سازی الان</button>${isOwner() ? `<button class="btn" data-act="joinlink">لینک اتصال دستگاه دیگر</button>` : ""}</div><p class="note" id="jl"></p>`
+    ${i.connected ? `<div class="quick"><button class="btn pri" data-act="syncnow">همگام‌سازی الان</button>${isOwner() ? `<a class="btn" href="#/users">افزودن دستگاه</a>` : ""}</div><p class="note" id="jl"></p>`
       : `<a class="btn pri wide" href="#/connect">اتصال به گیت‌هاب</a>`}</section>
     ${isOwner() ? `<section class="card"><h2>پشتیبان</h2><p class="note">یک فایل از همه‌ی اطلاعات و عکس‌ها؛ برای نگه‌داری جدا از گیت‌هاب.</p><div class="quick"><button class="btn" data-act="export">دانلود پشتیبان</button><label class="btn ghost"><input type="file" accept=".json,application/json" id="imp" hidden>بازگردانی از فایل</label></div></section>` : ""}`, { back: 1 });
   const imp = $("#imp"); if (imp) imp.onchange = async () => { try { await DB.importAll(imp.files[0]); toast("بازگردانی شد"); } catch { toast("این فایل پشتیبان ولور نیست", 1); } };
@@ -527,7 +543,14 @@ document.addEventListener("click", async e => {
       $("#jl").textContent = ok ? "لینک کپی شد. فقط برای دستگاه‌های خود مغازه بفرستید؛ هر کس این لینک را داشته باشد به حساب‌ها دسترسی دارد." : L; break; }
     case "export": { const bl = await DB.exportAll(), u = URL.createObjectURL(bl), x = document.createElement("a"); x.href = u; x.download = `vellor-${J.str(day()).replace(/\//g, "-")}.json`; x.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); break; }
     case "upin": { const p = digits(prompt("رمز تازه (۴ تا ۸ رقم)") || ""); if (!/^\d{4,8}$/.test(p)) return toast("رمز ۴ تا ۸ رقم است", 1); DB.save("users", await setPin(DB.get("users", id), p)); toast("رمز عوض شد"); break; }
-    case "uoff": { const u = DB.get("users", id); DB.save("users", { ...u, off: !u.off }); usersView(); break; }
+    case "uoff": { const u = DB.get("users", id); if (!u.off && u.role === "owner" && DB.all("users").filter(x => x.role === "owner" && !x.off).length < 2) return toast("دست‌کم یک مدیر فعال باید بماند", 1); DB.save("users", { ...u, off: !u.off }); usersView(); break; }
+    case "udel": { const u = DB.get("users", id); if (!u || u.id === me().id || !isOwner()) return;
+      if (u.role === "owner" && DB.all("users").filter(x => x.role === "owner" && !x.off && x.id !== id).length < 1) return toast("دست‌کم یک مدیر فعال باید بماند", 1);
+      if (conf(`«${u.name}» حذف شود؟ دیگر نمی‌تواند وارد شود؛ فاکتورهایی که زده با اسمش می‌مانند.`)) { DB.remove("users", id); toast("حذف شد"); usersView(); } break; }
+    case "uadd": S.uAdd = S.uAdd === b.dataset.r ? "" : b.dataset.r; usersView(); break;
+    case "adddev": S.devOpen = true; showDevice(); break;
+    case "devcopy": { let ok = false; try { await navigator.clipboard.writeText(DB.joinLink()); ok = true; } catch {} toast(ok ? "لینک کپی شد" : "کپی نشد؛ لینک را از «فرستادن لینک» بفرستید", !ok); break; }
+    case "devshare": try { await navigator.share({ title: "اتصال به حسابداری ولور", url: DB.joinLink() }); } catch {} break;
   }
 });
 
@@ -565,7 +588,7 @@ export function render() {
     default: return homeView();
   }
 }
-addEventListener("hashchange", () => { if (!/^#\/inv\/(new|[^/]+\/edit)/.test(location.hash)) S.inv = null; if (!/^#\/(party\/[^/]+\/edit|party\/new)/.test(location.hash)) S.pfFor = null; if (!/^#\/pay\//.test(location.hash)) S.payFor = null; render(); scrollTo(0, 0); });
+addEventListener("hashchange", () => { if (!/^#\/inv\/(new|[^/]+\/edit)/.test(location.hash)) S.inv = null; if (!/^#\/(party\/[^/]+\/edit|party\/new)/.test(location.hash)) S.pfFor = null; if (!/^#\/pay\//.test(location.hash)) S.payFor = null; S.devOpen = false; render(); scrollTo(0, 0); });
 let rt = 0;
 DB.subscribe(w => { // another device's change, or the sync light: repaint unless someone is typing in a form
   if (w === "status") { const s = $(".sync"); if (s) { const i = DB.info(); s.className = "sync " + { ok: "ok", sync: "busy", offline: "warn", error: "bad", auth: "bad", local: "off" }[i.status]; } if (!$("form") || !me()) { clearTimeout(rt); rt = setTimeout(render, 100); } return; }

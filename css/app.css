@@ -203,3 +203,6 @@ dialog.sheet-dlg .list { margin-bottom: 10px; }
   body { background: #fff; } .noprint, .tabs, .fab, .top, #toast { display: none !important; }
   #main { padding: 0; max-width: none; } .sheet { box-shadow: none; margin: 0; width: 148mm; min-height: 210mm; }
 }
+.qr { display: grid; place-items: center; margin: 12px auto; width: min(260px, 100%); padding: 10px; background: #fff; border-radius: 12px; }
+.qr svg { width: 100%; height: auto; display: block; }
+.btns { flex-wrap: wrap; justify-content: flex-end; }

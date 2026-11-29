@@ -86,9 +86,16 @@ try {
   await A(set("#dfl [name=wage]", "10") + set("#dfl [name=profit]", "7") + set("#dfl [name=tax]", "0") + "document.getElementById('dfl').requestSubmit();" + T(300));
   check("today's price is set", /۱۰۰٬۰۰۰٬۰۰۰/.test(await A(nav("#/") + text)));
   await A.shot("02-home.png");
-  await A(nav("#/users") + set("#uf [name=n]", "دانیال") + set("#uf [name=p]", "1234") + "document.getElementById('uf').requestSubmit();" + T(1200));
-  await A(set("#uf [name=n]", "عماد") + set("#uf [name=p]", "4321") + "document.getElementById('uf').requestSubmit();" + T(1200));
-  check("two sellers", (await A(recs("users"))).filter(u => u.role === "seller").length === 2);
+  const addUser = (role, n, p) => A(click(`[data-act=uadd][data-r=${role}]`) + T(200) + set("#uf [name=n]", n) + set("#uf [name=p]", p) + "document.getElementById('uf').requestSubmit();" + T(1200));
+  await A(nav("#/users")); await addUser("seller", "دانیال", "1234"); await addUser("seller", "عماد", "4321"); await addUser("owner", "مدیر دوم", "2468"); await addUser("seller", "موقت", "1111");
+  const U = await A(recs("users"));
+  check("sellers and a second manager added from the admin panel", U.filter(u => u.role === "seller").length === 3 && U.filter(u => u.role === "owner").length === 2);
+  await A(`window.__c=[];const oc=window.confirm;window.confirm=m=>{__c.push(m);return true};document.querySelector('[data-act=udel][data-id="${U.find(u => u.name === "موقت").id}"]').click();window.confirm=oc;` + T(400));
+  check("a user is removed from the admin panel", !(await A(recs("users"))).some(u => u.name === "موقت"));
+  check("you can't remove yourself", !(await A(`return !!document.querySelector('[data-act=udel][data-id="${U.find(u => u.name === "مدیر").id}"]')`)));
+  await A(click("[data-act=adddev]") + T(800));
+  check("«افزودن دستگاه» shows a QR code with the join link", await A("return !!document.querySelector('#dev .qr svg')"));
+  await A.shot("02b-admin.png");
 
   // a buyer with national id and ID card photo
   await A(nav("#/party/new/edit") + set("#pfm [name=name]", "مریم احمدی") + set("#pfm [name=phone]", "09121234567") + set("#pfm [name=nid]", "0012345678"));
