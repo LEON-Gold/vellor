@@ -47,7 +47,7 @@ const go = h => { if (location.hash === h) render(); else location.hash = h; };
 const NAV = [["#/", "خانه", "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z", 0, ""], ["#/invoices", "فاکتورها", "M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5", 0, ""],
   ["#/parties", "طرف‌حساب‌ها", "M16 19v-1a4 4 0 0 0-8 0v1M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM20 19v-1a3 3 0 0 0-2-2.8M17 5.2a3 3 0 0 1 0 5.6", 0, ""],
   ["#/report", "سود و گزارش", "M4 20V10M10 20V4M16 20v-7M22 20H2", 1, ""],
-  ["#/payments", "پرداخت و دریافت", "M4 7h13l-3-3M20 17H7l3 3", 1, "d"], ["#/products", "موجودی کالا", "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8", 0, "d"],
+["#/products", "موجودی کالا", "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8", 0, "d"],
   ["#/expenses", "هزینه‌های مغازه", "M3 7h18v12H3zM3 11h18M16 15h2", 1, "d"], ["#/prices", "تعیین قیمت", "M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6", 1, "d"],
   ["#/users", "پنل مدیر", "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z", 1, "d"], ["#/settings", "سربرگ و تنظیمات", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z", 1, "d"],
   ["#/sync", "همگام‌سازی و پشتیبان", "M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3M20 4v4h-4M4 20v-4h4", 0, "d"], ["#/more", "بیشتر", "M4 6h16M4 12h16M4 18h16", 0, "m"]];
@@ -136,7 +136,7 @@ function homeView() {
   shell(shop().name || "گالری ولور", `
     <section class="card price"><div><small>قیمت هر گرم طلای ۱۸ عیار امروز</small><b>${price ? moneyC(price) : "تعیین نشده"}</b></div>
       ${isOwner() ? `<a class="btn sm" href="#/prices">تعیین قیمت</a>` : ""}</section>
-    <div class="quick home-q"><a class="btn pri" href="#/inv/new">+ فاکتور</a><a class="btn" href="#/party/new/edit">+ طرف‌حساب</a>${isOwner() ? `<a class="btn" href="#/pay/new">پرداخت / دریافت</a><a class="btn" href="#/expense/new">هزینه</a>` : ""}</div>
+    <div class="quick home-q"><a class="btn pri" href="#/inv/new">+ فاکتور</a><a class="btn" href="#/party/new/edit">+ طرف‌حساب</a>${isOwner() ? `<a class="btn" href="#/expense/new">هزینه</a>` : ""}</div>
     ${low.length ? `<section class="card warnc"><h2>موجودی کم: سفارش بدهید</h2><div class="list">${low.map(p => `<a class="row" href="#/product/${p.id}"><span class="t">${esc(faDigits(p.code))} · ${esc(p.name)}</span><span class="v"><span class="dr">${fa(SK[p.id].qty)} عدد</span><small>حد سفارش ${fa(p.minQty)}</small></span></a>`).join("")}</div></section>` : ""}
     ${isOwner() ? `<section class="card"><h2>امروز</h2><div class="kpis">
       <div><small>فاکتورها</small><b>${cnt(R.n)}</b><span>فروش ${money(R.saleR)}${R.saleG ? " · " + gr(R.saleG) + " گرم" : ""}</span></div>
@@ -393,7 +393,7 @@ function partyView(id) {
   shell(p.name, `<section class="card"><div class="balrow">${balParts(b)}</div><div class="kv"><span>نوع</span><b>${KIND[kindOf(p)]}</b></div>
     ${p.phone ? `<div class="kv"><span>تلفن</span><a href="tel:${esc(digits(p.phone))}">${esc(faDigits(p.phone))}</a></div>` : ""}${p.nid ? `<div class="kv"><span>کد ملی</span><b>${faDigits(p.nid)}</b></div>` : ""}${p.address ? `<div class="kv"><span>نشانی</span><b>${esc(p.address)}</b></div>` : ""}${p.note ? `<div class="kv"><span>یادداشت</span><b>${esc(p.note)}</b></div>` : ""}
     ${p.idPhoto ? `<figure class="ph idcard"><img data-photo="${esc(p.idPhoto)}" alt="تصویر کارت ملی"><figcaption>کارت ملی</figcaption></figure>` : `<p class="note">تصویر کارت ملی ندارد.</p>`}</section>
-    <div class="quick"><a class="btn pri" href="#/inv/new?party=${id}">+ فاکتور</a>${isOwner() ? `<a class="btn" href="#/pay/new?party=${id}">پرداخت / دریافت</a>` : ""}<a class="btn" href="#/party/${id}/edit">ویرایش</a><a class="btn" href="#/print/party/${id}">چاپ صورت‌حساب</a></div>
+    <div class="quick"><a class="btn pri" href="#/inv/new?party=${id}">+ فاکتور</a><a class="btn" href="#/party/${id}/edit">ویرایش</a><a class="btn" href="#/print/party/${id}">چاپ صورت‌حساب</a></div>
     <section class="card"><h2>گردش حساب</h2>${rows.length ? `<div class="list">${rows.map(r => `<a class="row" href="${r.href}"><span class="t">${esc(faDigits(r.t))}</span><span class="s">${dstr(r.day)}</span><span class="v"><small>${effect(r.r, r.g, r.fxd)}</small></span></a>`).join("")}</div>` : `<p class="empty">هنوز سندی ندارد.</p>`}</section>`, { back: 1 });
 }
 function partyForm(id, params) {
@@ -427,34 +427,17 @@ function partyForm(id, params) {
 }
 const idBox = () => S.idPhoto ? `<figure class="ph idcard"><img data-photo="${esc(S.idPhoto)}" alt="تصویر کارت ملی"></figure>` : `<p class="note">هنوز عکسی گرفته نشده.</p>`;
 
-// ---------- payments (پرداخت و دریافت without goods: rials, gold or a currency) ----------
-const UNITS = () => ({ r: "ریال", g: "گرم طلا (۷۵۰)", ...Object.fromEntries(Object.entries(FX).map(([k, v]) => [k, v.n])) });
-function paymentsView() {
-  const L = DB.all("payments").sort((a, b) => b.day - a.day || b.u - a.u);
-  shell("پرداخت و دریافت", `<a class="btn pri wide" href="#/pay/new">+ پرداخت یا دریافت</a>${L.length ? `<div class="list">${L.map(p => `<a class="row" href="#/pay/${p.id}"><span class="t">${esc(partyName(p.partyId))}<em class="tag ${p.dir}">${p.dir === "in" ? "دریافت" : "پرداخت"}</em></span>
-    <span class="s">${dstr(p.day)}${!p.unit || p.unit === "r" ? " · " + (PAY[p.method || "cash"] || "") : ""}${p.rcpt && p.rcpt.no ? " · رسید " + faDigits(p.rcpt.no) : ""}${p.rcpt && p.rcpt.card ? " · کارت ****" + faDigits(p.rcpt.card.slice(-4)) : ""}</span>
-    <span class="v">${p.unit === "g" ? gr(p.amount) + " گرم" : FX[p.unit] ? fxFmt(p.unit, p.amount) + " " + fxName(p.unit) : money(p.amount)}</span></a>`).join("")}</div>` : `<p class="empty">هنوز سندی ثبت نشده.</p>`}`);
-}
-function payForm(id, params) {
-  const old = id !== "new" ? DB.get("payments", id) : null, p = old || { dir: "in", unit: "r", method: "card", partyId: params.get("party") || "", day: day() };
-  if (S.payFor !== id) { S.payFor = id; S.pay = structuredClone(p); }
-  const P = S.pay, r = P.rcpt || {}, isR = !P.unit || P.unit === "r";
-  shell(old ? "ویرایش پرداخت / دریافت" : "پرداخت / دریافت", `<form id="pyf" class="stack" autocomplete="off"><section class="card"><h2>طرف‌حساب</h2>${partyPicker(P.partyId)}</section>
-    <section class="card"><div class="grid">${select("نوع", "dir", { in: "دریافت از او", out: "پرداخت به او" }, P.dir)}${select("واحد", "unit", UNITS(), P.unit || "r")}
-      ${field(isR ? "مبلغ (ریال)" : "مقدار", "amount", P.amount ? (isR ? fa(P.amount) : faDigits(P.amount)) : "", { num: 1 }).replace('class="num"', isR ? 'class="num money"' : 'class="num"')}
-      ${isR ? select("روش", "method", PAY, P.method || "cash") : ""}${field("تاریخ", "date", dstr(P.day), { tel: 1 })}${field("توضیحات", "note", P.note, { wide: 1 })}</div></section>
-    ${isR && RECEIPT.has(P.method) ? `<section class="card"><h2>رسید پرداخت</h2><div class="grid">${field("شماره رسید / پیگیری", "rno", faDigits(r.no || ""), { tel: 1 })}${field("شماره کارت", "rcard", faDigits(r.card || ""), { tel: 1, ph: "۱۶ رقم" })}
-      ${field("نام صاحب کارت", "rname", r.name)}${field("کد ملی صاحب کارت", "rnid", faDigits(r.nid || ""), { tel: 1 })}</div></section>` : ""}
-    <div class="actions"><button class="btn pri">ذخیره</button><button type="button" class="btn ghost" data-act="back">انصراف</button>${old ? `<button type="button" class="btn danger" data-act="delpayment" data-id="${old.id}">حذف</button>` : ""}</div></form>`, { back: 1, noNav: 1 });
-  bindPartyPicker(pid => { S.pay.partyId = pid; });
-  const f = $("#pyf"), read = () => { P.dir = f.dir.value; P.unit = f.unit.value; P.amount = num(f.amount.value); if (f.method) P.method = f.method.value; const d = J.parse(f.date.value); if (d) P.day = d; P.note = f.note.value.trim();
-    if (f.rno) P.rcpt = { no: digits(f.rno.value), card: digits(f.rcard.value), name: f.rname.value.trim(), nid: digits(f.rnid.value) }; };
-  f.onchange = e => { read(); if (["unit", "method"].includes(e.target.name)) payForm(id, params); };
-  f.onsubmit = e => { e.preventDefault(); read(); const R = !P.unit || P.unit === "r";
-    if (!P.partyId) return toast("طرف‌حساب را انتخاب کنید", 1); if (!(P.amount > 0)) return toast("مبلغ را بنویسید", 1);
-    if (!R || !RECEIPT.has(P.method)) delete P.rcpt; if (!R) delete P.method;
-    if (P.rcpt) { if (P.rcpt.card && !cardOk(P.rcpt.card)) return toast("شماره کارت درست نیست (۱۶ رقم)", 1); if (P.rcpt.nid && !nidOk(P.rcpt.nid)) return toast("کد ملی صاحب کارت درست نیست", 1); }
-    DB.save("payments", { ...P, amount: P.unit === "g" ? g3(P.amount) : R ? r0(P.amount) : P.amount, by: me().id }); S.payFor = null; toast("ذخیره شد"); go("#/party/" + P.partyId); };
+// ---------- no payment without an invoice (owner, 2026-11-29: «همش باید تو یه قالب باشه»): money, gold and currencies all
+// go in the invoice's own rows. A payment saved before this becomes an invoice of its own, once, on a manager's device. ----------
+function movePayments() {
+  const L = DB.all("payments"); if (!L.length || !isOwner()) return;
+  let no = DB.all("invoices").reduce((m, i) => Math.max(m, +i.no || 0), 1000);
+  for (const p of L) { const who = (DB.get("users", p.by) || me()).name, row = { dir: p.dir === "out" ? "out" : "in" };
+    const inv = { no: String(++no), c: Date.parse(p.ts || "") || p.u || Date.now(), partyId: p.partyId, day: p.day, price: priceOn(DB.all("prices"), p.day), tax: 0, seller: who, discount: 0, note: p.note || "", items: [], buys: [], melt: [], misc: [], fx: [], pays: [], by: p.by };
+    if (p.unit === "g") inv.melt.push({ ...row, weight: +p.amount, purity: 750, note: p.note || "" });
+    else if (FX[p.unit]) inv.fx.push({ ...row, cur: p.unit, n: +p.amount });
+    else inv.pays.push({ ...row, method: p.method || "cash", amount: r0(p.amount), ...(p.rcpt ? { rcpt: p.rcpt } : {}) });
+    DB.save("invoices", inv); DB.remove("payments", p.id); }
 }
 
 // ---------- stock: pieces with their models, what came in and went out, melt, miscellaneous gold and currencies ----------
@@ -577,7 +560,7 @@ function pricesView() {
 
 // ---------- more, settings, users ----------
 function moreView() {
-  const items = [["#/products", "موجودی"], ["#/cats", "دسته‌های کالا", 1], ["#/prices", "تعیین قیمت", 1], ["#/payments", "پرداخت و دریافت", 1], ["#/expenses", "هزینه‌های مغازه", 1], ["#/settings", "سربرگ و تنظیمات", 1], ["#/users", "پنل مدیر: کاربران و دستگاه‌ها", 1], ["#/sync", "همگام‌سازی و پشتیبان"]];
+  const items = [["#/products", "موجودی"], ["#/cats", "دسته‌های کالا", 1], ["#/prices", "تعیین قیمت", 1], ["#/expenses", "هزینه‌های مغازه", 1], ["#/settings", "سربرگ و تنظیمات", 1], ["#/users", "پنل مدیر: کاربران و دستگاه‌ها", 1], ["#/sync", "همگام‌سازی و پشتیبان"]];
   shell("بیشتر", `<div class="list">${items.filter(x => !x[2] || isOwner()).map(([h, t]) => `<a class="row" href="${h}"><span class="t">${t}</span></a>`).join("")}
     <button class="row" data-act="logout"><span class="t">خروج (${esc(me().name)})</span></button><button class="row" data-act="theme"><span class="t">حالت روشن / تیره</span></button></div>`);
 }
@@ -634,7 +617,7 @@ function newDocSheet() {
   const d = document.createElement("dialog"); d.className = "sheet-dlg";
   d.innerHTML = `<form method="dialog"><h2>سند جدید</h2><div class="list">
     <a class="row" href="#/inv/new"><span class="t">فاکتور</span><span class="s">فروش، خرید از مشتری، دریافت کالا، آبشده، ارز و پول در یک فاکتور</span></a>
-    ${isOwner() ? `<a class="row" href="#/pay/new"><span class="t">پرداخت / دریافت بدون فاکتور</span></a><a class="row" href="#/expense/new"><span class="t">هزینه‌ی مغازه</span></a><a class="row" href="#/product/new/edit"><span class="t">کالای جدید</span></a>` : ""}
+    ${isOwner() ? `<a class="row" href="#/expense/new"><span class="t">هزینه‌ی مغازه</span></a><a class="row" href="#/product/new/edit"><span class="t">کالای جدید</span></a>` : ""}
     <a class="row" href="#/party/new/edit"><span class="t">طرف‌حساب جدید</span></a></div><button class="btn ghost wide">بستن</button></form>`;
   document.body.append(d); d.showModal(); d.onclose = () => d.remove(); d.onclick = e => { if (e.target === d || e.target.closest("a")) d.close(); };
 }
@@ -667,7 +650,6 @@ document.addEventListener("click", async e => {
       DB.save("settings", { id: "cats", list: all.map(x => x.k === c.k ? { ...x, off: true } : x) }); catsView(); break; }
     case "delinv": if (conf("این فاکتور حذف شود؟ کالاهایش به موجودی برمی‌گردد (یا از آن بیرون می‌رود).")) { DB.remove("invoices", id); S.inv = null; toast("حذف شد"); go("#/invoices"); } break;
     case "delparty": { const used = DB.all("invoices").some(i => i.partyId === id) || DB.all("payments").some(p => p.partyId === id); if (used) return toast("این طرف‌حساب سند دارد؛ اول سندهایش را حذف کنید", 1); if (conf("حذف شود؟")) { DB.remove("parties", id); go("#/parties"); } break; }
-    case "delpayment": if (conf("این سند حذف شود؟")) { DB.remove("payments", id); go("#/payments"); } break;
     case "delprod": if (DB.all("invoices").some(i => (normalize(i).items || []).some(l => l.productId === id))) return toast("این کالا در فاکتورها آمده و حذف نمی‌شود", 1); if (conf("این کالا حذف شود؟")) { DB.remove("products", id); go("#/products"); } break;
     case "delexp": if (conf("این هزینه حذف شود؟")) { DB.remove("expenses", id); go("#/expenses"); } break;
     case "rmid": S.idPhoto = ""; $("#idb").innerHTML = idBox(); b.remove(); break;
@@ -699,6 +681,7 @@ export function render() {
   if (!DB.info().connected && !lsGet("vellor.local") && !DB.count()) return connectView();
   if (!DB.all("users").length) return DB.info().status === "sync" ? (main().innerHTML = `<div class="gate"><p class="note">در حال دریافت اطلاعات…</p></div>`) : ownerSetup();
   if (!me()) return loginView();
+  movePayments();
   const [path, qs] = h.slice(1).split("?"), P = new URLSearchParams(qs || ""), seg = path.split("/").filter(Boolean);
   const owner = isOwner(), R = (fn, own) => own && !owner ? homeView() : fn();
   document.body.classList.toggle("printing", seg[0] === "print");
@@ -709,8 +692,7 @@ export function render() {
     case "parties": return partiesView();
     case "party": return seg[1] === "new" || seg[2] === "edit" ? partyForm(seg[1], P) : partyView(seg[1]);
     case "print": return seg[1] === "inv" ? printInv(seg[2]) : printParty(seg[2]);
-    case "payments": return R(paymentsView, 1);
-    case "pay": return R(() => payForm(seg[1], P), 1);
+    case "payments": case "pay": return go("#/invoices");
     case "products": return productsView();
     case "product": return seg[1] === "new" || seg[2] === "edit" ? R(() => productForm(seg[1]), 1) : productView(seg[1]);
     case "cats": return R(catsView, 1);

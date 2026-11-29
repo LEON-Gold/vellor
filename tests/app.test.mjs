@@ -152,6 +152,11 @@ try {
   check("stock 2 pieces → «سفارش بدهید» warning; melt 5 g, old gold 10 g, 100 dollars", /موجودی کم/.test(st2) && /۵ گرم/.test(st2) && /۱۰ گرم/.test(st2) && /۱۰۰ دلار/.test(st2), st2.slice(0, 500));
   check("home warns too", /موجودی کم/.test(await A(nav("#/") + text)));
 
+  // no payment outside an invoice: none in the menus, and one saved by an older version becomes an invoice
+  check("no standalone payment page or button", !(await A(nav("#/") + "return !!document.querySelector('a[href^=\"#/pay\"]')")) && !/پرداخت \/ دریافت/.test(await A("return document.querySelector('.side').innerText")));
+  await A(`__vellor.DB.save('payments',{partyId:'${COL.id}',dir:'in',unit:'r',method:'cash',amount:5000000,day:${(await A(recs("invoices")))[0].day},note:'قدیمی'});` + T(300) + nav("#/invoices"));
+  const mig = (await A(recs("invoices"))).find(i => i.note === "قدیمی");
+  check("an old payment moved into an invoice of its own", !(await A(recs("payments"))).length && mig && mig.pays[0].amount === 5000000 && mig.pays[0].dir === "in", JSON.stringify(mig));
   // the printed invoice: letterhead, sections, receipt, balances, signature places, and no seller
   await A(nav("#/print/inv/" + I2.id));
   const pr = await A("return document.querySelector('.sheet').innerText");
