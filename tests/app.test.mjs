@@ -62,6 +62,7 @@ async function device(origin, hash = "") {
   await send("Page.navigate", { url: origin + "/" + hash }, sessionId); await sleep(1800);
   const ev = async js => { const r = await send("Runtime.evaluate", { expression: `(async()=>{${js}})()`, awaitPromise: true, returnByValue: true }, sessionId);
     if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || "eval failed"); return r.result.result.value; };
+  ev.pdf = async name => { if (!SHOTS) return; const { result } = await send("Page.printToPDF", { preferCSSPageSize: true, printBackground: true }, sessionId); fs.writeFileSync(path.join(SHOTS, name), Buffer.from(result.data, "base64")); };
   ev.shot = async name => { if (!SHOTS) return; const { result } = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: W < 900 }, sessionId); fs.writeFileSync(path.join(SHOTS, name), Buffer.from(result.data, "base64")); };
   return ev;
 }
@@ -164,20 +165,18 @@ try {
   await A(`__vellor.DB.save('payments',{partyId:'${COL.id}',dir:'in',unit:'r',method:'cash',amount:5000000,day:${(await A(recs("invoices")))[0].day},note:'قدیمی'});` + T(300) + nav("#/invoices"));
   const mig = (await A(recs("invoices"))).find(i => i.note === "قدیمی");
   check("an old payment moved into an invoice of its own", !(await A(recs("payments"))).length && mig && mig.pays[0].amount === 5000000 && mig.pays[0].dir === "in", JSON.stringify(mig));
-  // printing onto the shop's own A5 paper: only the values, each in its box; nothing of the letterhead, no seller
-  await A(nav("#/settings") + set("#stf [name=dx]", "1.5") + set("#stf [name=dy]", "-2") + "document.getElementById('stf').requestSubmit();" + T(400));
+  // printing on the shop's own A5 paper: nothing of a letterhead or logo, only between the paper's printed header and footer
+  await A(nav("#/settings") + set("#stf [name=top]", "45") + set("#stf [name=bottom]", "55") + set("#stf [name=side]", "8") + "document.getElementById('stf').requestSubmit();" + T(400));
   const sh = (await A(recs("settings"))).find(x => x.id === "shop");
-  check("print adjustment saved (1.5 mm right, 2 mm up)", sh.printDx === 1.5 && sh.printDy === -2, JSON.stringify(sh));
+  check("the letterhead's space saved (45 top, 55 bottom, 8 sides)", sh.mTop === 45 && sh.mBottom === 55 && sh.mSide === 8, JSON.stringify(sh));
   await A(nav("#/print/inv/" + I2.id));
-  const vals = await A("return [...document.querySelectorAll('.form-vals .fv')].map(e=>e.textContent)");
-  check("the values: date, number, buyer, phone, national id, rows, total, gram price", vals.includes("۱۰۰۲") && vals.includes("مریم احمدی") && vals.includes("۰۹۱۲۱۲۳۴۵۶۷") && vals.includes("۰۴۹۹۳۷۰۸۹۹")
-    && vals.some(v => /النگو/.test(v)) && vals.includes("۱۲") && vals.some(v => /خرید طلای شما/.test(v)) && vals.some(v => /کسر ۹۵۰٬۰۰۰٬۰۰۰/.test(v)) && vals.some(v => /کارت به کارت · ۴۵۶۷۸۹/.test(v)) && vals.includes("۱۰٬۰۰۰"), JSON.stringify(vals));
-  check("A5 sheet, the adjustment applied", await A("const s=document.querySelector('.form-sheet').getBoundingClientRect(),v=document.querySelector('.form-vals').style.transform;return Math.abs(s.width/s.height-148/210)<0.01&&/1.5mm, -2mm/.test(v)"));
-  const pr = await A("return document.querySelector('.form-vals').innerText");
-  check("nothing of the letterhead is printed (no logo, title, phones)", !(await A("return !!document.querySelector('.form-sheet img')")) && !/فاکتور|ولور|VELOR/.test(pr));
+  const pr = await A("return document.querySelector('.paper-in').innerText");
+  check("the invoice: number, date, buyer, sale, purchase, receipt, balances", /شماره ۱۰۰۲/.test(pr) && /مریم احمدی/.test(pr) && /فروش کالا/.test(pr) && /خرید از مشتری/.test(pr) && /رسید ۴۵۶۷۸۹/.test(pr) && /مانده نهایی/.test(pr), pr.slice(0, 300));
+  check("no logo or letterhead on the print page", !(await A("return !!document.querySelector('main img, .paper svg')")) && !/ولور|VELOR/.test(pr));
+  check("the page margins are the letterhead's, on every sheet", /@page \{[^}]*size: A5 portrait;[^}]*margin: 45mm 8mm 55mm/.test(await A("return document.getElementById('pagecss').textContent")));
   check("print and invoice page never show who made it", !/دانیال/.test(pr) && !/دانیال/.test(await A(nav("#/inv/" + I2.id) + text)));
   check("party kind is not printed", !/مشتری تک|همکار/.test(pr));
-  check("the guide lines are for the screen only", await A("const st=[...document.styleSheets].flatMap(s=>{try{return [...s.cssRules]}catch(e){return []}}).filter(r=>r.media&&/print/.test(r.media.mediaText)).map(r=>r.cssText).join(' ');return /form-guide/.test(st)"));
+  await A(nav("#/print/inv/" + I2.id)); await A.pdf("06-print.pdf");
   await A(nav("#/print/inv/" + I2.id)); await A.shot("06-print.png");
 
   // today's report, by person

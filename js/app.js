@@ -338,61 +338,34 @@ function invView(id) {
 }
 
 // ---------- printing (letterhead with stamp and signature; the person who made it is never printed) ----------
-/* ---------- printing onto the shop's own A5 paper (owner, 2026-11-30: «خودشون سر برگ چاپ شده دارن و تو پرینتر میذارن»):
-   the header, logo, table lines, terms and contacts are already printed, so only the values go out, each at its place on
-   that paper (measured from the shop's invoice in millimetres from the top-left corner). «تنظیم چاپ» in settings moves
-   everything together if a printer feeds the sheet a little off. ---------- */
-const FORM = { date: [12, 31.4, 25.7], no: [12, 35.2, 25.7], name: [72, 46.4, 50], phone: [12, 48.4, 35.5], nid: [12, 52.3, 35.5],
-  rows: [63.8, 70.4, 77.2, 83.9, 90.6], total: 97.8, desc: [74, 54.5], weight: [50.4, 23.6], amount: [12.7, 37.7], price: [95, 109.3, 25], karat: [124.4, 113.6, 10] };
-function formRows(i) {
-  const out = [], sold = i.items.filter(l => l.dir !== "in"), recv = i.items.filter(l => l.dir === "in");
-  for (const l of sold) out.push([faDigits((l.desc || catName(l.cat)) + (l.size ? " سایز " + l.size : "") + (l.qty > 1 ? ` (${l.qty} عدد)` : "")), gr(l.weight), l.mode === "g" ? gr(l.totalG) + " گرم" : fa(l.amount)]);
-  for (const l of recv) out.push(["دریافت: " + faDigits(l.desc || ""), gr(l.weight), l.mode === "g" ? gr(l.totalG) + " گرم" : fa(l.amount)]);
-  for (const l of i.buys) out.push(["خرید طلای شما: " + (l.desc || "طلا") + (+l.karat !== 18 ? ` عیار ${fa(l.karat)}` : ""), gr(l.weight), l.mode === "g" ? "به حساب گرمی" : "کسر " + fa(l.amount)]);
-  for (const l of i.melt) out.push([(l.dir === "in" ? "آبشده‌ی دریافتی" : "آبشده‌ی پرداختی") + (l.labName ? " · " + l.labName : ""), gr(l.weight), `عیار ${fa(l.purity || 750)}`]);
-  for (const l of i.misc) out.push([(l.dir === "in" ? "متفرقه‌ی دریافتی" : "متفرقه‌ی پرداختی") + (l.desc ? " · " + l.desc : ""), gr(l.weight), `عیار ${fa(l.karat)}`]);
-  for (const l of i.fx) out.push([(l.dir === "in" ? "دریافت " : "پرداخت ") + fxName(l.cur), "", fxFmt(l.cur, l.n)]);
-  for (const x of i.pays) out.push([(x.dir === "out" ? "پرداخت به شما: " : "پرداخت: ") + (PAY[x.method] || "") + (x.rcpt && x.rcpt.no ? " · " + faDigits(x.rcpt.no) : ""), "", fa(x.amount)]);
-  if (i.disc) out.push(["تخفیف", "", fa(i.disc)]);
-  return out;
-}
+/* ---------- printing on the shop's own A5 paper (owner, 2026-11-30): its header and footer are already printed there, so
+   nothing of a letterhead or logo is printed; the invoice flows in the part of the sheet they leave free and goes on to a
+   second sheet with the same margins when it is long. The free part is set in «تنظیمات چاپ» (millimetres). ---------- */
+const PM = () => { const s = shop(); return { top: s.mTop ?? 40, bottom: s.mBottom ?? 60, side: s.mSide ?? 10 }; };
 function printInv(id) {
   const raw = DB.get("invoices", id); if (!raw) return go("#/invoices");
-  const i = invCalc(raw), p = DB.get("parties", i.partyId) || {}, rows = formRows(i), F = FORM;
-  const at = (x, y, w, txt, cls = "") => txt === "" || txt == null ? "" : `<div class="fv ${cls}" style="left:${x}mm;top:${y}mm;width:${w}mm">${txt}</div>`;
-  const page = (part, first) => { let h = "";
-    if (first) { h += at(F.date[0], F.date[1], F.date[2], dstr(i.day)) + at(F.no[0], F.no[1], F.no[2], faDigits(i.no)) + at(F.name[0], F.name[1], F.name[2], esc(p.name || ""), "r")
-      + at(F.phone[0], F.phone[1], F.phone[2], p.phone ? faDigits(p.phone) : "") + at(F.nid[0], F.nid[1], F.nid[2], p.nid ? faDigits(p.nid) : ""); }
-    part.forEach((r, k) => { const y = F.rows[k] - 2; h += at(F.desc[0], y, F.desc[1], esc(r[0]), "r sm") + at(F.weight[0], y, F.weight[1], r[1]) + at(F.amount[0], y, F.amount[1], r[2]); });
-    if (first) { const sold = i.items.filter(l => l.dir !== "in"), w = sold.reduce((a, l) => a + (+l.weight || 0), 0);
-      h += at(F.weight[0], F.total - 2, F.weight[1], w ? gr(w) : "", "b") + at(F.amount[0], F.total - 2, F.amount[1], i.goodsR ? fa(i.goodsR) : i.saleG ? gr(i.saleG) + " گرم" : "", "b");
-      const ks = [...new Set(sold.map(l => lab(l.karat)))];
-      h += at(F.price[0], F.price[1], F.price[2], i.price ? fa(Math.round(i.price / 10000)) : "", "b r") + at(F.karat[0], F.karat[1], F.karat[2], ks.length === 1 ? fa(ks[0]) : "", "b r"); }
-    return h; };
-  const pages = []; for (let k = 0; k < Math.max(1, rows.length); k += 5) pages.push(rows.slice(k, k + 5));
-  const s = shop(), dx = +s.printDx || 0, dy = +s.printDy || 0;
-  main().innerHTML = `<div class="noprint bar"><button class="btn" data-act="back">بازگشت</button><button class="btn pri" data-act="print">چاپ روی سربرگ (A5)</button></div>
-    <p class="noprint note fnote">فقط مقدارها چاپ می‌شوند؛ سربرگ خود مغازه را در پرینتر بگذارید (A5). اگر جابه‌جا افتاد، از «سربرگ و تنظیمات ← تنظیم چاپ» درستش کنید.${pages.length > 1 ? ` این فاکتور ${fa(rows.length)} ردیف دارد و روی ${fa(pages.length)} برگ چاپ می‌شود.` : ""}</p>
-    ${pages.map((part, n) => `<article class="form-sheet"><div class="form-guide" aria-hidden="true">${formGuide()}</div><div class="form-vals" style="transform:translate(${dx}mm,${dy}mm)">${page(part, n === 0)}</div></article>`).join("")}`;
-}
-/* thin lines of the paper's boxes, on screen only, so the values can be checked against them before printing */
-function formGuide() {
-  const F = FORM, box = (x, y, w, h) => `<i style="left:${x}mm;top:${y}mm;width:${w}mm;height:${h}mm"></i>`;
-  return box(10, 30, 32, 9) + box(10, 45, 125, 12) + F.rows.map(y => box(10, y - 3.3, 125, 6.7)).join("") + box(10, F.total - 3.3, 125, 6.7) + box(10, 104, 125, 46)
-    + `<span style="left:121mm;top:108.3mm">قیمت روز طلا:</span><span style="left:135.5mm;top:112.6mm">عیار</span><span style="left:126mm;top:46mm">خریدار محترم</span><span style="left:48mm;top:47.4mm">شماره تماس</span><span style="left:52mm;top:51.3mm">کد ملی</span><span style="left:44mm;top:30.4mm">تاریخ:</span><span style="left:44mm;top:34.2mm">شماره:</span>`;
+  const i = invCalc(raw), p = DB.get("parties", i.partyId) || {}, before = balance(i.partyId, DB.all("invoices"), DB.all("payments"), p, raw), after = addBal({ ...before, fx: { ...before.fx } }, i);
+  printShell(`<div class="pt-head"><b>فاکتور</b><span>شماره ${faDigits(i.no)}</span><span>تاریخ ${dstr(i.day)}</span></div>
+    <div class="who"><span>خریدار: <b>${esc(p.name || "")}</b></span>${p.phone ? `<span>تلفن: ${faDigits(p.phone)}</span>` : ""}${p.nid ? `<span>کد ملی: ${faDigits(p.nid)}</span>` : ""}</div>
+    ${sectionsView(i, 1)}
+    <div class="sum"><div class="pays">${i.price ? `<div>قیمت روز طلا (هر گرم ۱۸ عیار): ${fa(i.price)} ریال</div>` : ""}${i.disc ? `<div>تخفیف: ${fa(i.disc)} ریال</div>` : ""}${i.note ? `<div>توضیحات: ${esc(i.note)}</div>` : ""}</div>
+      <div class="nums"><div><span>مانده قبلی</span><b>${balTxt(before)}</b></div><div class="g"><span>این فاکتور</span><b>${balTxt({ r: i.r, g: i.g, fx: i.fxd })}</b></div><div class="g"><span>مانده نهایی</span><b>${balTxt(after)}</b></div></div></div>`);
 }
 function printParty(id) {
   const p = DB.get("parties", id); if (!p) return go("#/parties");
   const b = balance(id, DB.all("invoices"), DB.all("payments"), p), rows = statement(id);
-  // also on the shop's paper: below its printed header and above its printed footer
-  printShell(`<div class="st-title"><b>صورت‌حساب ${esc(p.name)}</b><span>${dstr(day())}</span></div>
+  printShell(`<div class="pt-head"><b>صورت‌حساب</b><span>${esc(p.name)}</span><span>${dstr(day())}</span></div>
     <table class="items"><thead><tr><th>تاریخ</th><th>شرح</th><th>ریال</th><th>گرم</th></tr></thead><tbody>${rows.map(r => `<tr><td>${dstr(r.day)}</td><td>${esc(faDigits(r.t))}</td><td>${r.r ? fa(Math.abs(r.r)) + (r.r > 0 ? " بد" : " بس") : ""}</td><td>${Math.abs(r.g) >= 0.0005 ? gr(Math.abs(r.g)) + (r.g > 0 ? " بد" : " بس") : ""}</td></tr>`).join("")}</tbody></table>
     <div class="sum"><div class="pays"><div>بد = بدهکار، بس = بستانکار</div></div><div class="nums"><div class="g"><span>مانده</span><b>${balTxt(b)}</b></div></div></div>`);
 }
 const balTxt = b => effectHTML(b).replace(/<br>/g, " · ");
 function printShell(html) {
-  main().innerHTML = `<div class="noprint bar"><button class="btn" data-act="back">بازگشت</button><button class="btn pri" data-act="print">چاپ / ذخیره PDF</button></div><article class="sheet onpaper">${html}</article>`;
-  hydratePhotos(main());
+  const m = PM();
+  // the page margins are the letterhead's own: the browser keeps them on every sheet, the second one too
+  main().innerHTML = `<style id="pagecss">@media print { @page { size: A5 portrait; margin: ${m.top}mm ${m.side}mm ${m.bottom}mm ${m.side}mm; } }</style>
+    <div class="noprint bar"><button class="btn" data-act="back">بازگشت</button><button class="btn pri" data-act="print">چاپ روی سربرگ (A5)</button></div>
+    <p class="noprint note fnote">قسمت هاشورخورده جای سربرگ چاپ‌شده‌ی مغازه است و چیزی آن‌جا چاپ نمی‌شود. اندازه‌اش در «تنظیمات چاپ» است.</p>
+    <article class="paper" style="--mt:${m.top}mm;--mb:${m.bottom}mm;--ms:${m.side}mm"><div class="paper-in">${html}</div></article>`;
 }
 
 // ---------- parties ----------
@@ -617,15 +590,15 @@ function moreView() {
     <button class="row" data-act="logout"><span class="t">خروج (${esc(me().name)})</span></button><button class="row" data-act="theme"><span class="t">حالت روشن / تیره</span></button></div>`);
 }
 function settingsView() {
-  const s = shop();
+  const s = shop(), m = PM();
   shell("تنظیمات چاپ", `<form id="stf" class="stack"><section class="card"><h2>مغازه</h2><div class="grid">${field("نام مغازه", "name", s.name || "ولور", { wide: 1 })}</div></section>
-    <section class="card"><h2>تنظیم چاپ روی سربرگ</h2><p class="note">فاکتور روی سربرگ چاپ‌شده‌ی خود مغازه (A5) چاپ می‌شود و فقط مقدارها بیرون می‌آیند. اگر نوشته‌ها کمی جابه‌جا افتادند، همه را با هم جابه‌جا کنید. هر ۱ میلی‌متر تقریباً ضخامت یک خط خودکار است.</p>
-    <div class="grid">${field("به چپ (منفی) یا راست (مثبت)، میلی‌متر", "dx", s.printDx ? fa(s.printDx, 1) : "", { num: 1, ph: "مثلاً ۲ یا -۱٫۵" })}${field("به بالا (منفی) یا پایین (مثبت)، میلی‌متر", "dy", s.printDy ? fa(s.printDy, 1) : "", { num: 1, ph: "مثلاً ۳" })}</div>
-    <p class="note">در چاپ مرورگر: اندازه‌ی کاغذ A5، حاشیه «None» یا «هیچ»، و «Scale» صد درصد (Actual size).</p></section>
+    <section class="card"><h2>جای سربرگ روی کاغذ A5</h2><p class="note">فاکتور روی سربرگ چاپ‌شده‌ی مغازه چاپ می‌شود. بنویسید چند میلی‌متر از بالا و پایین برگه را سربرگ گرفته؛ فاکتور فقط بین این دو چاپ می‌شود و اگر جا نشد به برگه‌ی دوم می‌رود (با همین فاصله‌ها). برگه‌ی A5 ‏۲۱۰ میلی‌متر بلندی و ۱۴۸ میلی‌متر پهنا دارد.</p>
+    <div class="grid">${field("از بالا (میلی‌متر)", "top", fa(m.top, 1), { num: 1 })}${field("از پایین (میلی‌متر)", "bottom", fa(m.bottom, 1), { num: 1 })}${field("حاشیه‌ی دو کناره (میلی‌متر)", "side", fa(m.side, 1), { num: 1 })}</div>
+    <p class="note">در پنجره‌ی چاپ مرورگر: کاغذ A5، و اندازه ۱۰۰٪ (Actual size). حاشیه‌ها را خود اپ می‌دهد.</p></section>
     <div class="actions"><button class="btn pri">ذخیره</button></div></form>`, { back: 1 });
-  $("#stf").onsubmit = e => { e.preventDefault(); const f = e.target, sg = v => { const t = latin(v).trim(); return t.startsWith("-") || t.startsWith("−") ? -num(t.replace(/^[-−]/, "")) : num(t); };
-    const dx = sg(f.dx.value), dy = sg(f.dy.value); if (Math.abs(dx) > 30 || Math.abs(dy) > 30) return toast("جابه‌جایی بیش از ۳ سانت نمی‌شود", 1);
-    DB.save("settings", { ...shop(), id: "shop", name: f.name.value.trim() || "ولور", printDx: Math.round(dx * 10) / 10, printDy: Math.round(dy * 10) / 10 }); toast("ذخیره شد"); };
+  $("#stf").onsubmit = e => { e.preventDefault(); const f = e.target, t = num(f.top.value), b = num(f.bottom.value), sd = num(f.side.value);
+    if (t < 0 || b < 0 || sd < 0 || t + b > 170 || sd > 40) return toast("این فاصله‌ها جای فاکتور را نمی‌گذارند؛ از بالا و پایین با هم کمتر از ۱۷ سانت باشد", 1);
+    DB.save("settings", { ...shop(), id: "shop", name: f.name.value.trim() || "ولور", mTop: Math.round(t * 10) / 10, mBottom: Math.round(b * 10) / 10, mSide: Math.round(sd * 10) / 10 }); toast("ذخیره شد"); };
 }
 /* «پنل مدیر» (owner, 2026-11-29: the shop's own people take it over and must be able to run it): add a manager or a seller,
    remove a user (only here, only a manager), and add a device: a link and a QR code that carry this device's GitHub key,

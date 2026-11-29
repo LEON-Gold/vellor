@@ -372,3 +372,29 @@ img.emb { border-radius: 50%; object-fit: cover; background: #3a4637; }
   .form-sheet { box-shadow: none; margin: 0; zoom: 1; page-break-after: always; break-after: page; }
   .form-sheet:last-child { page-break-after: auto; break-after: auto; }
 }
+
+/* ---------- the invoice on the shop's printed A5 paper: only between its header and footer ---------- */
+.paper { --hatch: repeating-linear-gradient(45deg, #ecebe4 0 6px, #f7f6f1 6px 12px); position: relative; width: 148mm; min-height: 210mm; margin: 0 auto 24px; background: #fff; color: #1d221c; box-shadow: 0 2px 20px rgb(0 0 0 / .15);
+  --navy: #3f4b3a; --line: #cfcdbf; --muted: #5f635a; --dr: #8f3b26; --cr: #2f6b57; }
+.paper::before, .paper::after { content: ""; position: absolute; left: 0; right: 0; background: var(--hatch); }
+.paper::before { top: 0; height: var(--mt); } .paper::after { bottom: 0; height: var(--mb); }
+.paper-in { padding: var(--mt) var(--ms) var(--mb); font-size: 11px; line-height: 1.6; }
+.paper .pt-head { display: flex; gap: 14px; align-items: baseline; padding: 3mm 0 2mm; border-bottom: 1.5px solid #3f4b3a; margin-bottom: 3mm; }
+.paper .pt-head b { font-size: 15px; margin-left: auto; order: -1; } .paper .pt-head span { font-size: 11px; }
+.paper .who { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 2mm 0; margin-bottom: 2mm; border-bottom: 1px solid var(--line); background: none; }
+.paper h3.ph3 { margin: 3mm 0 1mm; font-size: 11.5px; color: #3f4b3a; }
+.paper .items { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+.paper .items th { background: #eceae1; color: #1d221c; font-weight: 700; padding: 3px 4px; border: 1px solid var(--line); }
+.paper .items td { border: 1px solid var(--line); padding: 3px 4px; text-align: center; }
+.paper .items td:nth-child(2) { text-align: right; }
+.paper .items tr { break-inside: avoid; page-break-inside: avoid; }
+.paper .sum { display: grid; grid-template-columns: 1fr 56%; gap: 3mm; margin-top: 3mm; break-inside: avoid; page-break-inside: avoid; }
+.paper .sum .pays { display: grid; gap: 2px; align-content: start; font-size: 10.5px; }
+.paper .sum .nums > div { display: flex; justify-content: space-between; gap: 6px; padding: 2px 6px; border-bottom: 1px solid var(--line); }
+.paper .sum .nums .g { background: #f3f1ea; font-weight: 700; }
+@media (max-width: 600px) { .paper { zoom: .62; } }
+@media print {
+  .paper { width: auto; min-height: 0; margin: 0; box-shadow: none; zoom: 1; }
+  .paper::before, .paper::after { display: none; }
+  .paper-in { padding: 0; }
+}
