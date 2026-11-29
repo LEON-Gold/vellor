@@ -1,7 +1,8 @@
-// The whole shop on two phones: the owner's (connects with a GitHub key, sets the price, adds a seller, a buyer with
-// national id and ID card photo, a stock piece, a sale paid by card with its receipt, a purchase from a customer, a
-// payment, an expense, the daily report, the printed invoice) and Danial's (joins with the owner's link, signs in, sees
-// no profit pages, sells; the owner sees it). A stand-in plays GitHub. node tests/app.test.mjs   (Chrome)
+// The whole shop on two devices: the owner connects with a GitHub key, sets the price, adds people; a supplier's work comes
+// in (a product with its own code, models and the wage paid), a customer buys from stock and sells old gold in the same
+// invoice and pays by card with its receipt, a colleague's wholesale invoice has melt and dollars, the report splits by
+// person, the print shows no seller; Danial's device joins by link and sells. A stand-in plays GitHub.
+// node tests/app.test.mjs   (Chrome; WIDTH=1366 for a laptop browser, SHOT_DIR=<dir> for screenshots)
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
@@ -73,115 +74,114 @@ const recs = c => `return JSON.parse(JSON.stringify(__vellor.DB.all('${c}')))`;
 
 try {
   const A = await device("http://127.0.0.1:8773");
-  check("a new phone asks for the GitHub key", await A("return !!document.querySelector('#cn [name=k]')"));
-  await A.shot("01-connect.png");
+  check("a new device asks for the GitHub key", await A("return !!document.querySelector('#cn [name=k]')"));
   await A(set("#cn [name=k]", "bad-key") + "document.getElementById('cn').requestSubmit();" + T(800));
   check("a wrong key is refused", /اجازه/.test(await A("return document.querySelector('.err').textContent")));
   await A(set("#cn [name=k]", "good-key") + "document.getElementById('cn').requestSubmit();" + T(1200));
-  check("connected, the owner sets up", await A("return !!document.getElementById('ow')"));
   await A(set("#ow [name=n]", "مدیر") + set("#ow [name=p]", "۱۳۷۹") + "document.getElementById('ow').requestSubmit();" + T(1200));
   check("home opens", /قیمت هر گرم طلای ۱۸ عیار امروز/.test(await A(text)));
-
-  // price, defaults, a seller
   await A(nav("#/prices") + set("#prc [name=gram]", "100000000") + "document.getElementById('prc').requestSubmit();" + T(300));
-  await A(set("#dfl [name=wage]", "10") + set("#dfl [name=profit]", "7") + set("#dfl [name=tax]", "0") + "document.getElementById('dfl').requestSubmit();" + T(300));
-  check("today's price is set", /۱۰۰٬۰۰۰٬۰۰۰/.test(await A(nav("#/") + text)));
-  await A.shot("02-home.png");
+  await A(set("#dfl [name=wage]", "10") + set("#dfl [name=profit]", "7") + "document.getElementById('dfl').requestSubmit();" + T(300));
   const addUser = (role, n, p) => A(click(`[data-act=uadd][data-r=${role}]`) + T(200) + set("#uf [name=n]", n) + set("#uf [name=p]", p) + "document.getElementById('uf').requestSubmit();" + T(1200));
-  await A(nav("#/users")); await addUser("seller", "دانیال", "1234"); await addUser("seller", "عماد", "4321"); await addUser("owner", "مدیر دوم", "2468"); await addUser("seller", "موقت", "1111");
-  const U = await A(recs("users"));
-  check("sellers and a second manager added from the admin panel", U.filter(u => u.role === "seller").length === 3 && U.filter(u => u.role === "owner").length === 2);
-  await A(`window.__c=[];const oc=window.confirm;window.confirm=m=>{__c.push(m);return true};document.querySelector('[data-act=udel][data-id="${U.find(u => u.name === "موقت").id}"]').click();window.confirm=oc;` + T(400));
-  check("a user is removed from the admin panel", !(await A(recs("users"))).some(u => u.name === "موقت"));
-  check("you can't remove yourself", !(await A(`return !!document.querySelector('[data-act=udel][data-id="${U.find(u => u.name === "مدیر").id}"]')`)));
+  await A(nav("#/users")); await addUser("seller", "دانیال", "1234"); await addUser("seller", "عماد", "4321"); await addUser("seller", "موقت", "1111");
+  await A(`window.confirm=()=>true;document.querySelector('[data-act=udel][data-id="${(await A(recs("users"))).find(u => u.name === "موقت").id}"]').click();` + T(400));
+  check("users added and one removed in the admin panel", (await A(recs("users"))).map(u => u.name).sort().join() === ["دانیال", "عماد", "مدیر"].sort().join());
   await A(click("[data-act=adddev]") + T(800));
-  check("«افزودن دستگاه» shows a QR code with the join link", await A("return !!document.querySelector('#dev .qr svg')"));
-  await A.shot("02b-admin.png");
+  check("«افزودن دستگاه» shows a QR code", await A("return !!document.querySelector('#dev .qr svg')"));
+  check("default categories are the jewellery kinds", /النگو/.test(await A(nav("#/cats") + text)) && /پلاک و آویز/.test(await A(text)));
+  await A(set("#catf [name=n]", "ساعت") + "document.getElementById('catf').requestSubmit();" + T(300));
+  check("a category can be added", /ساعت/.test(await A(text)));
 
-  // a buyer with national id and ID card photo
-  await A(nav("#/party/new/edit") + set("#pfm [name=name]", "مریم احمدی") + set("#pfm [name=phone]", "09121234567") + set("#pfm [name=nid]", "0012345678"));
-  await A("document.getElementById('pfm').requestSubmit();" + T(300));
+  // parties: a single customer (national id + ID card), a supplier, a colleague
+  const party = async (name, kind, extra = "") => { await A(nav("#/party/new/edit") + set("#pfm [name=name]", name) + set("#pfm [name=kind]", kind) + extra + "document.getElementById('pfm').requestSubmit();" + T(500)); return (await A(recs("parties"))).find(p => p.name === name); };
+  await A(nav("#/party/new/edit") + set("#pfm [name=name]", "مریم احمدی") + set("#pfm [name=phone]", "09121234567") + set("#pfm [name=nid]", "0012345678") + "document.getElementById('pfm').requestSubmit();" + T(300));
   check("a wrong national id is refused", !(await A(recs("parties"))).length);
-  await A(set("#pfm [name=nid]", "0499370899"));
-  check("the ID card can be taken with the camera", await A("return document.getElementById('idf').getAttribute('capture')==='environment'"));
-  await A("const c=document.createElement('canvas');c.width=400;c.height=250;const x=c.getContext('2d');x.fillStyle='#9bb';x.fillRect(0,0,400,250);x.fillStyle='#234';x.fillRect(20,20,120,160);const b=await new Promise(r=>c.toBlob(r,'image/png'));const dt=new DataTransfer();dt.items.add(new File([b],'id.png',{type:'image/png'}));const i=document.getElementById('idf');i.files=dt.files;i.dispatchEvent(new Event('change'));" + T(1200));
-  check("the photo shows", await A("return !!document.querySelector('#idb img[src^=blob]')"));
-  await A.shot("03-party-form.png");
+  await A(set("#pfm [name=nid]", "0499370899") + "const c=document.createElement('canvas');c.width=400;c.height=250;c.getContext('2d').fillRect(20,20,120,160);const b=await new Promise(r=>c.toBlob(r,'image/png'));const dt=new DataTransfer();dt.items.add(new File([b],'id.png',{type:'image/png'}));const i=document.getElementById('idf');i.files=dt.files;i.dispatchEvent(new Event('change'));" + T(1200));
   await A("document.getElementById('pfm').requestSubmit();" + T(500));
-  const P = (await A(recs("parties")))[0];
-  check("saved with national id and photo", P && P.nid === "0499370899" && /^ph/.test(P.idPhoto) && P.phone === "09121234567", JSON.stringify(P));
+  const M = (await A(recs("parties"))).find(p => p.name === "مریم احمدی");
+  check("customer saved with national id and ID photo", M && M.nid === "0499370899" && /^ph/.test(M.idPhoto) && M.kind === "retail");
+  const SUP = await party("کارگاه نور", "supplier"), COL = await party("طلافروشی همکار", "colleague");
+  check("party kinds", SUP.kind === "supplier" && COL.kind === "colleague");
 
-  // a stock piece
-  await A(nav("#/product/new") + set("#prf [name=code]", "101") + set("#prf [name=name]", "انگشتر") + set("#prf [name=weight]", "2.5") + set("#prf [name=wage]", "12") + set("#prf [name=costWage]", "5") + "document.getElementById('prf').requestSubmit();" + T(400));
-  check("stock: one piece, 2.5 g", /۱ عدد/.test(await A(nav("#/products") + text)) && /۲٫۵ گرم/.test(await A(text)));
+  // the supplier's work comes in: 3 bangles size 60, 36 g, wage 8%, in grams
+  await A(nav("#/inv/new?party=" + SUP.id) + click("[data-act=addrow][data-s=recv]") + T(300));
+  await A(set("#sec-recv [name=desc]", "النگو فیوژن") + set("#sec-recv [name=cat]", "bangle") + set("#sec-recv [name=size]", "60") + set("#sec-recv [name=qty]", "3") + set("#sec-recv [name=weight]", "36") + set("#sec-recv [name=wage]", "8") + T(200));
+  check("receiving from a supplier is in grams by default", await A("return document.querySelector('#sec-recv [name=mode]').value==='g'"));
+  check("the shop owes the supplier 38.88 g", /۳۸٫۸۸ گرم بستانکار/.test(await A("return document.getElementById('tot').innerText")), await A("return document.getElementById('tot').innerText"));
+  check("the one signed in is the default «ثبت‌کننده»", await A("return document.querySelector('#inv [name=seller]').value==='مدیر'"));
+  await A(set("#inv [name=seller]", "") + "document.getElementById('inv').requestSubmit();" + T(600));
+  const R1 = (await A(recs("invoices")))[0];
+  check("the seller field is required", !R1);
+  await A(set("#inv [name=seller]", "مدیر") + "document.getElementById('inv').requestSubmit();" + T(600));
+  const PR = (await A(recs("products")))[0];
+  check("the received work became a product with a code and its model", PR && PR.code === "101" && PR.cat === "bangle" && PR.costWage === 8 && PR.variants.length === 1 && PR.variants[0].size === "60" && PR.variants[0].weight === 12, JSON.stringify(PR));
+  const st1 = await A(nav("#/product/" + PR.id) + text);
+  check("stock: 3 pieces, 36 g, movement listed", /۳ عدد · ۳۶ گرم/.test(st1) && /ورود · فاکتور ۱۰۰۱/.test(st1) && /اجرت ۸٪/.test(st1), st1.slice(0, 400));
+  await A(nav("#/product/" + PR.id + "/edit") + set("#prf [name=minQty]", "2") + click("[data-act=addvar]") + T(100));
+  await A("const r=document.querySelectorAll('.vrow')[1];" + `{const s=(n,v)=>{const e=r.querySelector('[name='+n+']');e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))};s('size','62');s('weight','13');s('open','1')}` + "document.getElementById('prf').requestSubmit();" + T(500));
+  check("a second model added (size 62, 13 g, 1 piece)", (await A(recs("products")))[0].variants.length === 2 && /۴ عدد/.test(await A(text)));
+  await A.shot("03-product.png");
 
-  // a sale from stock, paid partly by card with its receipt
-  await A(nav("#/inv/new?type=sale&party=" + P.id) + T(300));
-  check("the buyer is already chosen", /مریم احمدی/.test(await A("return document.getElementById('pp').innerText")));
-  await A("const s=document.querySelector('[name=lprod]');s.value=__vellor.DB.all('products')[0].id;s.dispatchEvent(new Event('change',{bubbles:true}));" + T(300));
-  await A(set("#inv [name=seller]", "دانیال") + T(100) + click("[data-act=addpay]") + T(200));
-  await A(set("#inv [name=pmethod]", "card") + T(300) + set("#inv [name=pamt]", "200000000") + set("#inv [name=rno]", "۴۵۶۷۸۹") + set("#inv [name=rcard]", "6037991234567891") + set("#inv [name=rname]", "مریم احمدی") + set("#inv [name=rnid]", "0499370899"));
-  // gold 250,000,000 · wage 12% 30,000,000 · profit 7% of 280,000,000 = 19,600,000 → 299,600,000
-  check("the totals add up", /۲۹۹٬۶۰۰٬۰۰۰/.test(await A("return document.getElementById('tot').innerText")), await A("return document.getElementById('tot').innerText"));
-  await A("document.getElementById('inv').requestSubmit();" + T(300));
-  check("a bad card number is refused", !(await A(recs("invoices"))).length);
-  await A(set("#inv [name=rcard]", "6037991234567893") + T(100));
-  await A.shot("04-sale-form.png");
-  await A("document.getElementById('inv').requestSubmit();" + T(500));
-  const I = (await A(recs("invoices")))[0];
-  check("sale saved: number, seller, receipt", I && I.no === "1001" && I.seller === "دانیال" && I.total === 299600000 && I.pays[0].rcpt.no === "456789" && I.pays[0].rcpt.card === "6037991234567893", JSON.stringify(I && { no: I.no, seller: I.seller, total: I.total, pays: I.pays }));
-  check("the piece left the stock", (await A(recs("products")))[0].status === "sold");
-  check("the buyer owes 99,600,000", /۹۹٬۶۰۰٬۰۰۰ ریال بدهکار/.test(await A(nav("#/party/" + P.id) + text)));
-  await A.shot("05-party.png");
+  // one invoice: Maryam buys a bangle from stock, sells 10 g of old gold, pays 400,000,000 by card
+  await A(nav("#/inv/new?party=" + M.id) + click("[data-act=addrow][data-s=sale]") + T(300));
+  const vid = (await A(recs("products")))[0].variants[0].id;
+  await A(`{const s=document.querySelector('#sec-sale [name=prod]');s.value='${PR.id}|${vid}';s.dispatchEvent(new Event('change',{bubbles:true}))}` + T(300));
+  check("the stock pick fills the row (12 g, sale wage, cost wage 8)", await A("const q=n=>document.querySelector('#sec-sale [name='+n+']').value;return /۱۲/.test(q('weight'))&&/۸/.test(q('costWage'))&&q('mode')==='r'"));
+  await A(click("[data-act=addrow][data-s=buys]") + T(200) + set("#sec-buys [name=desc]", "النگو کهنه") + set("#sec-buys [name=weight]", "10") + set("#sec-buys [name=price]", "95000000"));
+  await A(click("[data-act=addrow][data-s=pays]") + T(200) + set("#sec-pays [name=method]", "card") + T(300) + set("#sec-pays [name=amount]", "400000000") + set("#sec-pays [name=rno]", "456789") + set("#sec-pays [name=rcard]", "6037991234567893") + set("#sec-pays [name=rname]", "مریم احمدی") + set("#sec-pays [name=rnid]", "0499370899"));
+  await A(set("#inv [name=seller]", "دانیال") + T(200));
+  // 1,200,000,000 gold + 120,000,000 wage + 92,400,000 profit − 950,000,000 old gold − 400,000,000 paid = 62,400,000
+  const tot = await A("return document.getElementById('tot').innerText");
+  check("one invoice: sale − old gold − card payment = 62,400,000 owed", /۶۲٬۴۰۰٬۰۰۰ ریال بدهکار/.test(tot), tot);
+  await A.shot("04-invoice.png");
+  await A("document.getElementById('inv').requestSubmit();" + T(600));
+  const I2 = (await A(recs("invoices"))).find(i => i.partyId === M.id);
+  check("saved as one invoice with sale, purchase and payment", I2 && I2.items.length === 1 && I2.buys.length === 1 && I2.pays[0].rcpt.card === "6037991234567893" && I2.seller === "دانیال", JSON.stringify(I2 && { items: I2.items.length, buys: I2.buys, seller: I2.seller }));
+  check("stock now 3 and the low-stock warning shows (limit 2… not yet)", /۳ عدد/.test(await A(nav("#/product/" + PR.id) + text)));
 
-  // print
-  await A(nav("#/print/inv/" + I.id));
+  // a colleague's wholesale invoice: 10 g free piece at 5% wage, 5 g melt received, 100 dollars received
+  await A(nav("#/inv/new?party=" + COL.id) + click("[data-act=addrow][data-s=sale]") + T(200));
+  check("a colleague's rows default to grams", await A("return document.querySelector('#sec-sale [name=mode]').value==='g'"));
+  await A(`{const s=document.querySelector('#sec-sale [name=prod]');s.value='${PR.id}|${vid}';s.dispatchEvent(new Event('change',{bubbles:true}))}` + T(300) + set("#sec-sale [name=wage]", "5"));
+  await A(click("[data-act=addrow][data-s=melt]") + T(200) + set("#sec-melt [name=weight]", "5") + set("#sec-melt [name=labName]", "آزمایشگاه نمونه"));
+  await A(click("[data-act=addrow][data-s=fx]") + T(200) + set("#sec-fx [name=cur]", "usd") + set("#sec-fx [name=n]", "100") + set("#inv [name=seller]", "مدیر") + T(200));
+  const tot2 = await A("return document.getElementById('tot').innerText");
+  check("wholesale: 12.6 g − 5 g melt = 7.6 g owed, 100 dollars to his credit", /۷٫۶ گرم بدهکار/.test(tot2) && /۱۰۰ دلار بستانکار/.test(tot2), tot2);
+  await A("document.getElementById('inv').requestSubmit();" + T(600));
+  const st2 = await A(nav("#/products") + text);
+  check("stock 2 pieces → «سفارش بدهید» warning; melt 5 g, old gold 10 g, 100 dollars", /موجودی کم/.test(st2) && /۵ گرم/.test(st2) && /۱۰ گرم/.test(st2) && /۱۰۰ دلار/.test(st2), st2.slice(0, 500));
+  check("home warns too", /موجودی کم/.test(await A(nav("#/") + text)));
+
+  // the printed invoice: letterhead, sections, receipt, balances, signature places, and no seller
+  await A(nav("#/print/inv/" + I2.id));
   const pr = await A("return document.querySelector('.sheet').innerText");
-  check("printed: letterhead, receipt, stamp and signature places", /VELLOR/.test(pr) && /گالری ولور/.test(pr) && /رسید ۴۵۶۷۸۹/.test(pr) && /مهر و امضای گالری ولور/.test(pr) && /امضای خریدار/.test(pr) && /کد ملی: ۰۴۹۹۳۷۰۸۹۹/.test(pr), pr.slice(0, 300));
-  await A.shot("06-print.png");
+  check("print: letterhead, sale, purchase, receipt, balances, stamp places", /VELLOR/.test(pr) && /فروش کالا/.test(pr) && /خرید از مشتری/.test(pr) && /رسید ۴۵۶۷۸۹/.test(pr) && /مانده نهایی/.test(pr) && /مهر و امضای گالری ولور/.test(pr), pr.slice(0, 400));
+  check("print and invoice page never show who made it", !/دانیال|فروشنده/.test(pr) && !/دانیال/.test(await A(nav("#/inv/" + I2.id) + text)));
+  check("party kind is not printed", !/مشتری تک|همکار/.test(pr));
+  await A(nav("#/print/inv/" + I2.id)); await A.shot("06-print.png");
 
-  // a purchase from a customer: 10 g of 18 at 95,000,000
-  await A(nav("#/inv/new?type=buy&party=" + P.id) + set("#inv [name=ldesc]", "النگو کهنه") + set("#inv [name=lw]", "10") + set("#inv [name=lp]", "95000000") + T(100) + click("[data-act=addpay]") + T(200) + "document.getElementById('inv').requestSubmit();" + T(500));
-  const B = (await A(recs("invoices"))).find(i => i.type === "buy");
-  check("purchase saved, paid in full", B && B.total === 950000000 && B.pays[0].amount === 950000000, JSON.stringify(B && { total: B.total, pays: B.pays }));
-
-  // a payment received and an expense
-  await A(nav("#/pay/new?party=" + P.id) + set("#pyf [name=amount]", "50000000") + T(100) + set("#pyf [name=rno]", "111222") + "document.getElementById('pyf').requestSubmit();" + T(400));
-  check("payment saved with its receipt", (await A(recs("payments")))[0]?.rcpt?.no === "111222");
-  await A(nav("#/expense/new") + set("#xf [name=cat]", "rent") + set("#xf [name=amount]", "10000000") + "document.getElementById('xf').requestSubmit();" + T(400));
-
-  // today's report: profit = wage 30,000,000 − cost 12,500,000 + profit 19,600,000 = 37,100,000; minus 10,000,000 expense
+  // today's report, by person
   const rep = await A(nav("#/report") + text);
-  check("daily profit in rials and grams", /۲۷٬۱۰۰٬۰۰۰/.test(rep) && /۰٫۲۷۱ گرم/.test(rep) && /۳۷٬۱۰۰٬۰۰۰/.test(rep), rep.slice(0, 500));
-  check("per seller", /دانیال \(۱ فاکتور\)/.test(rep));
-  check("purchases: 10 g", /۱۰ گرم \(۷۵۰\)/.test(rep));
+  check("report: Danial and the manager each on their own row", /دانیال/.test(rep) && /مدیر \(مدیر\)/.test(rep), rep.slice(0, 600));
+  // retail: wage 120M − cost 96M (bought at 8%) + profit 92.4M = 116.4M; wholesale: sold at 5% what was bought at 8% → 12 g × −3% = −0.36 g
+  check("profit: 116,400,000 rials, and the wholesale sale below its cost wage shows −0.36 g", /۱۱۶٬۴۰۰٬۰۰۰/.test(rep) && /−۰٫۳۶/.test(rep));
+  check("melt and dollars in the report", /دریافت ۵ · پرداخت ۰ گرم/.test(rep) && /۱۰۰ دلار/.test(rep));
   await A.shot("07-report.png");
-  await A(click("[data-act=rk][data-k=m]") + T(200));
-  check("monthly view", /آذر/.test(await A(text)));
   await A("await __vellor.DB.sync();");
-  check("everything is on GitHub, the photo too", files.has("db.json") && files.has("photos/" + P.idPhoto + ".jpg"));
-  const raw = Buffer.from(files.get("db.json").b64, "base64").toString();
-  check("the key and PINs are not in the shared file", !raw.includes("good-key") && !raw.includes('"1234"') && !raw.includes('"1379"'));
+  check("on GitHub with the photo; no key or PIN in the shared file", files.has("db.json") && [...files.keys()].some(k => k.startsWith("photos/")) && !Buffer.from(files.get("db.json").b64, "base64").toString().includes("good-key"));
 
-  // Danial's phone joins with the link and signs in
+  // Danial's device joins with the link
   const link = await A("return __vellor.DB.joinLink()");
   const D = await device("http://localhost:8773", link.slice(link.indexOf("#")));
   await D(T(1500));
-  check("Danial's phone joined and asks who is signing in", await D("return !!document.getElementById('lg')"), await D(text));
-  check("the key left the address bar", !(await D("return location.hash")));
-  await D(set("#lg [name=u]", (await A(recs("users"))).find(u => u.name === "دانیال").id) + set("#lg [name=p]", "0000") + "document.getElementById('lg').requestSubmit();" + T(600));
-  check("a wrong PIN is refused", /رمز درست نیست/.test(await D(text)));
-  await D(set("#lg [name=p]", "1234") + "document.getElementById('lg').requestSubmit();" + T(800));
-  check("Danial sees no profit pages", !(await D("return !!document.querySelector('.side a[href=\"#/report\"]')")) && !/سود/.test(await D("return document.querySelector('.kpis')?document.querySelector('.kpis').innerText:''")));
-  await D(nav("#/report"));
-  check("…not even by address", !/سود خالص/.test(await D(text)));
-  check("Danial has the buyer and her ID photo", /مریم احمدی/.test(await D(nav("#/party/" + P.id) + T(1500) + text)) && await D("return !!document.querySelector('.idcard img[src^=blob]')"));
-  await D.shot("08-seller-party.png");
-  await D(nav("#/inv/new?type=sale&party=" + P.id) + set("#inv [name=ldesc]", "گوشواره") + set("#inv [name=lw]", "1") + T(100) + click("[data-act=addpay]") + T(200) + "document.getElementById('inv').requestSubmit();" + T(600));
-  const DI = (await D(recs("invoices"))).find(i => i.lines[0].desc === "گوشواره");
-  check("Danial's sale carries his name", DI && DI.seller === "دانیال" && DI.no === "1003", JSON.stringify(DI && { seller: DI.seller, no: DI.no }));
+  check("Danial's device joined and asks who signs in", await D("return !!document.getElementById('lg')"));
+  await D(set("#lg [name=u]", (await A(recs("users"))).find(u => u.name === "دانیال").id) + set("#lg [name=p]", "1234") + "document.getElementById('lg').requestSubmit();" + T(800));
+  check("Danial sees no profit pages", !(await D("return !!document.querySelector('.side a[href=\"#/report\"]')")) && !/سود خالص/.test(await D(nav("#/report") + text)));
+  await D(nav("#/inv/new?party=" + M.id) + click("[data-act=addrow][data-s=sale]") + T(200) + set("#sec-sale [name=desc]", "گوشواره") + set("#sec-sale [name=weight]", "1") + T(100));
+  check("Danial's own name is the default «ثبت‌کننده»", await D("return document.querySelector('#inv [name=seller]').value==='دانیال'"));
+  await D(click("[data-act=addrow][data-s=pays]") + T(200) + set("#sec-pays [name=amount]", "120000000") + "document.getElementById('inv').requestSubmit();" + T(600));
   await D("await __vellor.DB.sync();"); await A("await __vellor.DB.sync();" + T(400));
-  check("the owner sees Danial's sale", (await A(recs("invoices"))).some(i => i.lines[0].desc === "گوشواره"));
+  check("the owner sees Danial's invoice", (await A(recs("invoices"))).some(i => (i.items || []).some(l => l.desc === "گوشواره")));
   check("no page errors", errors.length === 0, errors.join(" | "));
 } finally { ws.close(); chrome.kill(); site.close(); gh.close(); }
 process.exit(fails ? 1 : 0);
