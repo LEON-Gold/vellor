@@ -20,7 +20,7 @@ export const XCAT = { rent: "اجاره", wage: "حقوق و دستمزد", bill
 
 // ---------- state ----------
 const st = () => ({ invoices: DB.all("invoices"), payments: DB.all("payments"), prices: DB.all("prices"), expenses: DB.all("expenses") });
-const shop = () => DB.get("settings", "shop") || { name: "گالری ولور", tax: 0, wage: 0, profit: 7, terms: "" };
+const shop = () => DB.get("settings", "shop") || { name: "گالری ولور", tax: 0, wage: 0, profit: 0, terms: "" };
 const todayPrice = () => priceOn(DB.all("prices"), day());
 const me = () => { const u = DB.get("users", lsGet("vellor.user") || ""); return u && !u.off ? u : null; };
 const isOwner = () => (me() || {}).role === "owner";
@@ -79,7 +79,7 @@ function ownerSetup() {
   $("#ow").onsubmit = async e => { e.preventDefault(); const f = e.target, n = f.n.value.trim(), p = digits(f.p.value);
     if (!n || !/^\d{4,8}$/.test(p)) { $(".err", f).textContent = "نام و یک رمز ۴ تا ۸ رقمی بنویسید."; return; }
     const u = DB.save("users", await setPin({ name: n, role: "owner" }, p)); lsSet("vellor.user", u.id);
-    if (!DB.get("settings", "shop")) DB.save("settings", { id: "shop", name: "گالری ولور", tax: 0, wage: 0, profit: 7, terms: "" });
+    if (!DB.get("settings", "shop")) DB.save("settings", { id: "shop", name: "گالری ولور", tax: 0, wage: 0, profit: 0, terms: "" });
     go("#/"); };
 }
 function loginView() {
