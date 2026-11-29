@@ -338,7 +338,7 @@ function invView(id) {
 function letterhead() {
   const s = shop();
   return `<header class="lh-top"><div class="lh-brand">${s.logo ? `<img data-photo="${esc(s.logo)}" alt="">` : `<div class="mark">V</div>`}<div><b>VELLOR</b><span>${esc(s.name || "گالری ولور")}</span></div></div>
-    <div class="lh-contact">${s.phone ? `<span>تلفن: ${esc(faDigits(s.phone))}</span>` : ""}${s.instagram ? `<span dir="ltr">${esc(s.instagram)}</span>` : ""}${s.address ? `<span>${esc(s.address)}</span>` : ""}</div></header>`;
+    <div class="lh-contact">${phonesOf(s).map(x => `<span>${esc(x.label || "تلفن")}: <bdi>${esc(faDigits(x.n))}</bdi></span>`).join("")}${s.instagram ? `<span dir="ltr">${esc(s.instagram)}</span>` : ""}${s.address ? `<span>${esc(s.address)}</span>` : ""}</div></header>`;
 }
 const signs = (a, b) => `<div class="signs"><div><span>${a}</span></div><div><span>${b}</span></div></div>`;
 const balTxt = b => effectHTML(b).replace(/<br>/g, " · ");
@@ -587,15 +587,21 @@ function moreView() {
   shell("بیشتر", `<div class="list">${items.filter(x => !x[2] || isOwner()).map(([h, t]) => `<a class="row" href="${h}"><span class="t">${t}</span></a>`).join("")}
     <button class="row" data-act="logout"><span class="t">خروج (${esc(me().name)})</span></button><button class="row" data-act="theme"><span class="t">حالت روشن / تیره</span></button></div>`);
 }
+const phonesOf = s => (s.phones && s.phones.length ? s.phones : s.phone ? [{ n: s.phone, label: "" }] : []).filter(x => x.n);
+const phonesHTML = () => S.phones.map((x, i) => `<div class="vrow ph-row"><label class="f"><span>عنوان (اختیاری)</span><input data-ph="${i}" name="label" value="${esc(x.label || "")}" placeholder="مثلاً فروشگاه، همراه، واتساپ"></label>
+  <label class="f"><span>شماره</span><input data-ph="${i}" name="n" class="num" inputmode="tel" value="${esc(faDigits(x.n || ""))}"></label>${S.phones.length > 1 ? `<button type="button" class="ic" data-act="delphone" data-i="${i}" aria-label="حذف شماره">✕</button>` : ""}</div>`).join("");
 function settingsView() {
-  const s = shop(); if (S.lgFor !== 1) { S.lgFor = 1; S.logo = s.logo || ""; }
+  const s = shop(); if (S.lgFor !== 1) { S.lgFor = 1; S.logo = s.logo || ""; S.phones = phonesOf(s).map(x => ({ ...x })); if (!S.phones.length) S.phones = [{ n: "", label: "" }]; }
   shell("سربرگ و تنظیمات", `<form id="stf" class="stack"><section class="card"><h2>سربرگ فاکتور</h2><div class="grid">${field("نام مغازه", "name", s.name || "گالری ولور", { wide: 1 })}
-    ${field("تلفن", "phone", faDigits(s.phone || ""), { tel: 1 })}${field("اینستاگرام", "instagram", s.instagram)}${field("نشانی", "address", s.address, { wide: 1 })}
+    <div class="f wide"><span>شماره‌های تماس</span><div id="phs">${phonesHTML()}</div><button type="button" class="btn ghost sm" data-act="addphone">+ شماره‌ی دیگر</button></div>${field("اینستاگرام", "instagram", s.instagram)}${field("نشانی", "address", s.address, { wide: 1 })}
     <label class="f wide"><span>شرایط پایین فاکتور (هر خط یک بند)</span><textarea name="terms" rows="3">${esc(s.terms || "")}</textarea></label></div></section>
     <section class="card"><h2>لوگو</h2><div id="lgb">${S.logo ? `<figure class="ph logo"><img data-photo="${esc(S.logo)}" alt=""></figure>` : `<p class="note">لوگو ندارد؛ نشان V چاپ می‌شود.</p>`}</div><label class="btn"><input type="file" accept="image/*" id="lgf" hidden>انتخاب لوگو</label></section>
     <div class="actions"><button class="btn pri">ذخیره</button></div></form>`, { back: 1 });
   $("#lgf").onchange = async e => { const fl = e.target.files[0]; if (!fl) return; S.logo = await DB.addPhoto(fl); $("#lgb").innerHTML = `<figure class="ph logo"><img data-photo="${esc(S.logo)}" alt=""></figure>`; hydratePhotos($("#lgb")); };
-  $("#stf").onsubmit = e => { e.preventDefault(); const f = e.target; DB.save("settings", { ...shop(), id: "shop", name: f.name.value.trim() || "گالری ولور", phone: digits(f.phone.value), instagram: f.instagram.value.trim(), address: f.address.value.trim(), terms: f.terms.value.trim(), logo: S.logo || "" }); toast("ذخیره شد"); };
+  $("#stf").addEventListener("input", e => { const t = e.target, i = t.dataset.ph; if (i == null) return; S.phones[+i][t.name] = t.name === "n" ? latin(t.value).replace(/[^\d+\s-]/g, "").trim() : t.value.trim(); });
+  $("#stf").onsubmit = e => { e.preventDefault(); const f = e.target, phones = S.phones.filter(x => digits(x.n).length >= 5);
+    if (S.phones.some(x => x.n && digits(x.n).length < 5)) return toast("یکی از شماره‌ها کامل نیست", 1);
+    DB.save("settings", { ...shop(), id: "shop", name: f.name.value.trim() || "گالری ولور", phones, phone: phones[0] ? phones[0].n : "", instagram: f.instagram.value.trim(), address: f.address.value.trim(), terms: f.terms.value.trim(), logo: S.logo || "" }); toast("ذخیره شد"); };
 }
 /* «پنل مدیر» (owner, 2026-11-29: the shop's own people take it over and must be able to run it): add a manager or a seller,
    remove a user (only here, only a manager), and add a device: a link and a QR code that carry this device's GitHub key,
@@ -676,6 +682,8 @@ document.addEventListener("click", async e => {
     case "delprod": if (DB.all("invoices").some(i => (normalize(i).items || []).some(l => l.productId === id))) return toast("این کالا در فاکتورها آمده و حذف نمی‌شود", 1); if (conf("این کالا حذف شود؟")) { DB.remove("products", id); go("#/products"); } break;
     case "delexp": if (conf("این هزینه حذف شود؟")) { DB.remove("expenses", id); go("#/expenses"); } break;
     case "cam": openCamera(); break;
+    case "addphone": S.phones.push({ n: "", label: "" }); $("#phs").innerHTML = phonesHTML(); $$("#phs input[name=n]").pop().focus(); break;
+    case "delphone": S.phones.splice(+b.dataset.i, 1); $("#phs").innerHTML = phonesHTML(); break;
     case "rmid": S.idPhoto = ""; $("#idb").innerHTML = idBox(); b.remove(); break;
     case "print": window.print(); break;
     case "logout": lsSet("vellor.user", null); render(); break;
@@ -731,7 +739,7 @@ export function render() {
     default: return homeView();
   }
 }
-addEventListener("hashchange", () => { animate = true; if (!/^#\/inv\/(new|[^/]+\/edit)/.test(location.hash)) S.inv = null; if (!/^#\/(party\/[^/]+\/edit|party\/new)/.test(location.hash)) S.pfFor = null; if (!/^#\/pay\//.test(location.hash)) S.payFor = null; if (!/^#\/product\/[^/]+\/edit/.test(location.hash)) S.prFor = null; S.devOpen = false; render(); scrollTo(0, 0); });
+addEventListener("hashchange", () => { animate = true; if (location.hash !== "#/settings") S.lgFor = null; if (!/^#\/inv\/(new|[^/]+\/edit)/.test(location.hash)) S.inv = null; if (!/^#\/(party\/[^/]+\/edit|party\/new)/.test(location.hash)) S.pfFor = null; if (!/^#\/pay\//.test(location.hash)) S.payFor = null; if (!/^#\/product\/[^/]+\/edit/.test(location.hash)) S.prFor = null; S.devOpen = false; render(); scrollTo(0, 0); });
 let rt = 0;
 DB.subscribe(w => { // another device's change, or the sync light: repaint unless someone is typing in a form
   if (w === "status") { const s = $(".sync"); if (s) { const i = DB.info(); s.className = "sync " + { ok: "ok", sync: "busy", offline: "warn", error: "bad", auth: "bad", local: "off" }[i.status]; } if (!$("form") || !me()) { clearTimeout(rt); rt = setTimeout(render, 100); } return; }

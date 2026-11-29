@@ -164,12 +164,18 @@ try {
   await A(`__vellor.DB.save('payments',{partyId:'${COL.id}',dir:'in',unit:'r',method:'cash',amount:5000000,day:${(await A(recs("invoices")))[0].day},note:'قدیمی'});` + T(300) + nav("#/invoices"));
   const mig = (await A(recs("invoices"))).find(i => i.note === "قدیمی");
   check("an old payment moved into an invoice of its own", !(await A(recs("payments"))).length && mig && mig.pays[0].amount === 5000000 && mig.pays[0].dir === "in", JSON.stringify(mig));
+  // the letterhead holds several numbers, each with an optional label
+  await A(nav("#/settings") + "{const i=document.querySelector('#phs input[name=n]');i.value='02166112233';i.dispatchEvent(new Event('input',{bubbles:true}))}" + click("[data-act=addphone]") + T(200)
+    + "{const r=document.querySelectorAll('#phs .vrow')[1];const l=r.querySelector('[name=label]'),n=r.querySelector('[name=n]');l.value='واتساپ';l.dispatchEvent(new Event('input',{bubbles:true}));n.value='09121112233';n.dispatchEvent(new Event('input',{bubbles:true}))}"
+    + "document.getElementById('stf').requestSubmit();" + T(400));
+  check("two numbers saved", (await A(recs("settings"))).find(x => x.id === "shop").phones.length === 2);
   // the printed invoice: letterhead, sections, receipt, balances, signature places, and no seller
   await A(nav("#/print/inv/" + I2.id));
   const pr = await A("return document.querySelector('.sheet').innerText");
   check("print: letterhead, sale, purchase, receipt, balances, stamp places", /VELLOR/.test(pr) && /فروش کالا/.test(pr) && /خرید از مشتری/.test(pr) && /رسید ۴۵۶۷۸۹/.test(pr) && /مانده نهایی/.test(pr) && /مهر و امضای گالری ولور/.test(pr), pr.slice(0, 400));
   check("print and invoice page never show who made it", !/دانیال|فروشنده/.test(pr) && !/دانیال/.test(await A(nav("#/inv/" + I2.id) + text)));
   check("party kind is not printed", !/مشتری تک|همکار/.test(pr));
+  check("the letterhead prints both numbers", /تلفن: ۰۲۱۶۶۱۱۲۲۳۳/.test(pr) && /واتساپ: ۰۹۱۲۱۱۱۲۲۳۳/.test(pr), pr.slice(0, 200));
   await A(nav("#/print/inv/" + I2.id)); await A.shot("06-print.png");
 
   // today's report, by person

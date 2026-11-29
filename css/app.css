@@ -313,3 +313,5 @@ dialog.cam-dlg::backdrop { background: rgb(10 12 18 / .6); }
 .cam { position: relative; border-radius: 12px; overflow: hidden; background: #000; aspect-ratio: 16 / 9; }
 .cam video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .cam-frame { position: absolute; inset: 14% 18%; border: 2px dashed rgb(255 255 255 / .8); border-radius: 12px; }
+.ph-row { grid-template-columns: 1fr 1fr auto; }
+.lh-contact bdi { unicode-bidi: isolate; direction: ltr; }
