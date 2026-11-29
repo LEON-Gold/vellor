@@ -164,18 +164,20 @@ try {
   await A(`__vellor.DB.save('payments',{partyId:'${COL.id}',dir:'in',unit:'r',method:'cash',amount:5000000,day:${(await A(recs("invoices")))[0].day},note:'قدیمی'});` + T(300) + nav("#/invoices"));
   const mig = (await A(recs("invoices"))).find(i => i.note === "قدیمی");
   check("an old payment moved into an invoice of its own", !(await A(recs("payments"))).length && mig && mig.pays[0].amount === 5000000 && mig.pays[0].dir === "in", JSON.stringify(mig));
-  // the letterhead holds several numbers, each with an optional label
-  await A(nav("#/settings") + "{const i=document.querySelector('#phs input[name=n]');i.value='02166112233';i.dispatchEvent(new Event('input',{bubbles:true}))}" + click("[data-act=addphone]") + T(200)
-    + "{const r=document.querySelectorAll('#phs .vrow')[1];const l=r.querySelector('[name=label]'),n=r.querySelector('[name=n]');l.value='واتساپ';l.dispatchEvent(new Event('input',{bubbles:true}));n.value='09121112233';n.dispatchEvent(new Event('input',{bubbles:true}))}"
-    + "document.getElementById('stf').requestSubmit();" + T(400));
-  check("two numbers saved", (await A(recs("settings"))).find(x => x.id === "shop").phones.length === 2);
-  // the printed invoice: letterhead, sections, receipt, balances, signature places, and no seller
+  // printing onto the shop's own A5 paper: only the values, each in its box; nothing of the letterhead, no seller
+  await A(nav("#/settings") + set("#stf [name=dx]", "1.5") + set("#stf [name=dy]", "-2") + "document.getElementById('stf').requestSubmit();" + T(400));
+  const sh = (await A(recs("settings"))).find(x => x.id === "shop");
+  check("print adjustment saved (1.5 mm right, 2 mm up)", sh.printDx === 1.5 && sh.printDy === -2, JSON.stringify(sh));
   await A(nav("#/print/inv/" + I2.id));
-  const pr = await A("return document.querySelector('.sheet').innerText");
-  check("print: letterhead, sale, purchase, receipt, balances, stamp places", (await A("return !!document.querySelector('.phd-seal img[src=\"logo.jpg\"]')")) && /تاریخ:/.test(pr) && /شماره:/.test(pr) && /فروش کالا/.test(pr) && /خرید از مشتری/.test(pr) && /رسید ۴۵۶۷۸۹/.test(pr) && /مانده نهایی/.test(pr) && /مهر و امضای فروشنده/.test(pr) && /امضای خریدار/.test(pr), pr.slice(0, 400));
+  const vals = await A("return [...document.querySelectorAll('.form-vals .fv')].map(e=>e.textContent)");
+  check("the values: date, number, buyer, phone, national id, rows, total, gram price", vals.includes("۱۰۰۲") && vals.includes("مریم احمدی") && vals.includes("۰۹۱۲۱۲۳۴۵۶۷") && vals.includes("۰۴۹۹۳۷۰۸۹۹")
+    && vals.some(v => /النگو/.test(v)) && vals.includes("۱۲") && vals.some(v => /خرید طلای شما/.test(v)) && vals.some(v => /کسر ۹۵۰٬۰۰۰٬۰۰۰/.test(v)) && vals.some(v => /کارت به کارت · ۴۵۶۷۸۹/.test(v)) && vals.includes("۱۰٬۰۰۰"), JSON.stringify(vals));
+  check("A5 sheet, the adjustment applied", await A("const s=document.querySelector('.form-sheet').getBoundingClientRect(),v=document.querySelector('.form-vals').style.transform;return Math.abs(s.width/s.height-148/210)<0.01&&/1.5mm, -2mm/.test(v)"));
+  const pr = await A("return document.querySelector('.form-vals').innerText");
+  check("nothing of the letterhead is printed (no logo, title, phones)", !(await A("return !!document.querySelector('.form-sheet img')")) && !/فاکتور|ولور|VELOR/.test(pr));
   check("print and invoice page never show who made it", !/دانیال/.test(pr) && !/دانیال/.test(await A(nav("#/inv/" + I2.id) + text)));
   check("party kind is not printed", !/مشتری تک|همکار/.test(pr));
-  check("the letterhead prints both numbers", /۰۲۱۶۶۱۱۲۲۳۳/.test(pr) && /واتساپ: ۰۹۱۲۱۱۱۲۲۳۳/.test(pr), pr.slice(0, 200));
+  check("the guide lines are for the screen only", await A("const st=[...document.styleSheets].flatMap(s=>{try{return [...s.cssRules]}catch(e){return []}}).filter(r=>r.media&&/print/.test(r.media.mediaText)).map(r=>r.cssText).join(' ');return /form-guide/.test(st)"));
   await A(nav("#/print/inv/" + I2.id)); await A.shot("06-print.png");
 
   // today's report, by person

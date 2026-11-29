@@ -355,3 +355,20 @@ dialog.cam-dlg::backdrop { background: rgb(10 12 18 / .6); }
 .sheet bdi { unicode-bidi: isolate; direction: ltr; }
 @media (max-width: 600px) { .phd-row { margin-top: 13mm; } }
 img.emb { border-radius: 50%; object-fit: cover; background: #3a4637; }
+
+/* ---------- values onto the shop's printed A5 paper ---------- */
+.fnote { max-width: 148mm; margin: 0 auto 10px; padding: 0 16px; }
+.form-sheet { position: relative; width: 148mm; height: 210mm; margin: 0 auto 24px; background: #fff; color: #111; box-shadow: 0 2px 20px rgb(0 0 0 / .15); overflow: hidden; direction: rtl; }
+.form-vals { position: absolute; inset: 0; }
+.fv { position: absolute; height: 4.2mm; line-height: 4.2mm; font: 600 11pt/4.2mm Vazirmatn, Tahoma, sans-serif; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0; }
+.fv.r { text-align: right; } .fv.sm { font-size: 10pt; } .fv.b { font-weight: 800; }
+.form-guide i { position: absolute; border: 1px dashed #c8c4b4; }
+.form-guide span { position: absolute; font-size: 8pt; color: #b3ae9c; white-space: nowrap; }
+.sheet.onpaper { padding-top: 46mm; padding-bottom: 42mm; min-height: 210mm; }
+.st-title { display: flex; justify-content: space-between; margin-bottom: 4mm; } .st-title b { font-size: 13px; }
+@media (max-width: 600px) { .form-sheet { zoom: .62; } }
+@media print {
+  .form-guide, .fnote { display: none !important; }
+  .form-sheet { box-shadow: none; margin: 0; zoom: 1; page-break-after: always; break-after: page; }
+  .form-sheet:last-child { page-break-after: auto; break-after: auto; }
+}

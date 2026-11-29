@@ -54,7 +54,7 @@ const NAV = [["#/", "خانه", "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 
   ["#/report", "سود و گزارش", "M4 20V10M10 20V4M16 20v-7M22 20H2", 1, ""],
 ["#/products", "موجودی کالا", "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8", 0, "d"],
   ["#/expenses", "هزینه‌های مغازه", "M3 7h18v12H3zM3 11h18M16 15h2", 1, "d"], ["#/prices", "تعیین قیمت", "M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6", 1, "d"],
-  ["#/users", "پنل مدیر", "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z", 1, "d"], ["#/settings", "سربرگ و تنظیمات", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z", 1, "d"],
+  ["#/users", "پنل مدیر", "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z", 1, "d"], ["#/settings", "تنظیمات چاپ", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z", 1, "d"],
   ["#/sync", "همگام‌سازی و پشتیبان", "M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3M20 4v4h-4M4 20v-4h4", 0, "d"], ["#/more", "بیشتر", "M4 6h16M4 12h16M4 18h16", 0, "m"]];
 const SYNC = { ok: "همگام", sync: "در حال همگام‌سازی", offline: "بدون اینترنت", error: "خطا", auth: "کلید نامعتبر", local: "فقط این دستگاه" };
 const DOT = { ok: "ok", sync: "busy", offline: "warn", error: "bad", auth: "bad", local: "off" };
@@ -338,41 +338,60 @@ function invView(id) {
 }
 
 // ---------- printing (letterhead with stamp and signature; the person who made it is never printed) ----------
-function letterhead(title, meta) {
-  const s = shop();
-  return `<header class="phd"><div class="phd-band"></div><div class="phd-seal">${s.logo ? `<img data-photo="${esc(s.logo)}" alt="">` : emblem()}</div>
-    <div class="phd-row"><b class="phd-title">${title}</b><table class="phd-meta">${meta.map(([k, v]) => `<tr><th>${k}:</th><td>${v}</td></tr>`).join("")}</table></div></header>`;
+/* ---------- printing onto the shop's own A5 paper (owner, 2026-11-30: «خودشون سر برگ چاپ شده دارن و تو پرینتر میذارن»):
+   the header, logo, table lines, terms and contacts are already printed, so only the values go out, each at its place on
+   that paper (measured from the shop's invoice in millimetres from the top-left corner). «تنظیم چاپ» in settings moves
+   everything together if a printer feeds the sheet a little off. ---------- */
+const FORM = { date: [12, 31.4, 25.7], no: [12, 35.2, 25.7], name: [72, 46.4, 50], phone: [12, 48.4, 35.5], nid: [12, 52.3, 35.5],
+  rows: [63.8, 70.4, 77.2, 83.9, 90.6], total: 97.8, desc: [74, 54.5], weight: [50.4, 23.6], amount: [12.7, 37.7], price: [95, 109.3, 25], karat: [124.4, 113.6, 10] };
+function formRows(i) {
+  const out = [], sold = i.items.filter(l => l.dir !== "in"), recv = i.items.filter(l => l.dir === "in");
+  for (const l of sold) out.push([faDigits((l.desc || catName(l.cat)) + (l.size ? " سایز " + l.size : "") + (l.qty > 1 ? ` (${l.qty} عدد)` : "")), gr(l.weight), l.mode === "g" ? gr(l.totalG) + " گرم" : fa(l.amount)]);
+  for (const l of recv) out.push(["دریافت: " + faDigits(l.desc || ""), gr(l.weight), l.mode === "g" ? gr(l.totalG) + " گرم" : fa(l.amount)]);
+  for (const l of i.buys) out.push(["خرید طلای شما: " + (l.desc || "طلا") + (+l.karat !== 18 ? ` عیار ${fa(l.karat)}` : ""), gr(l.weight), l.mode === "g" ? "به حساب گرمی" : "کسر " + fa(l.amount)]);
+  for (const l of i.melt) out.push([(l.dir === "in" ? "آبشده‌ی دریافتی" : "آبشده‌ی پرداختی") + (l.labName ? " · " + l.labName : ""), gr(l.weight), `عیار ${fa(l.purity || 750)}`]);
+  for (const l of i.misc) out.push([(l.dir === "in" ? "متفرقه‌ی دریافتی" : "متفرقه‌ی پرداختی") + (l.desc ? " · " + l.desc : ""), gr(l.weight), `عیار ${fa(l.karat)}`]);
+  for (const l of i.fx) out.push([(l.dir === "in" ? "دریافت " : "پرداخت ") + fxName(l.cur), "", fxFmt(l.cur, l.n)]);
+  for (const x of i.pays) out.push([(x.dir === "out" ? "پرداخت به شما: " : "پرداخت: ") + (PAY[x.method] || "") + (x.rcpt && x.rcpt.no ? " · " + faDigits(x.rcpt.no) : ""), "", fa(x.amount)]);
+  if (i.disc) out.push(["تخفیف", "", fa(i.disc)]);
+  return out;
 }
-function footer() {
-  const s = shop(), ph = phonesOf(s);
-  const ic = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
-  return `<footer class="lf">${s.thanks ? `<p class="lf-thanks">${esc(s.thanks)}</p>` : ""}${s.address ? `<p class="lf-addr">نشانی: ${esc(s.address)}</p>` : ""}
-    <div class="lf-band"><div class="lf-ph">${ph.length ? ic("M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z") : ""}<div>${ph.map(x => `<span>${x.label ? esc(x.label) + ": " : ""}<bdi>${esc(faDigits(x.n))}</bdi></span>`).join("")}</div></div>
-      <div class="lf-web">${s.website ? `<span>${ic("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z")}<bdi>${esc(s.website)}</bdi></span>` : ""}${s.instagram ? `<span>${ic("M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM17.5 6.5h.01")}<bdi>${esc(s.instagram)}</bdi></span>` : ""}</div></div></footer>`;
-}
-const signs = (a, b) => `<div class="signs"><div><span>${a}</span></div><div><span>${b}</span></div></div>`;
-const balTxt = b => effectHTML(b).replace(/<br>/g, " · ");
 function printInv(id) {
   const raw = DB.get("invoices", id); if (!raw) return go("#/invoices");
-  const i = invCalc(raw), p = DB.get("parties", i.partyId) || {}, s = shop(), before = balance(i.partyId, DB.all("invoices"), DB.all("payments"), p, raw), after = addBal({ ...before, fx: { ...before.fx } }, i);
-  printShell(`${letterhead("فاکتور", [["تاریخ", dstr(i.day)], ["شماره", faDigits(i.no)]])}
-    <div class="who"><span>خریدار محترم: <b>${esc(p.name || "")}</b></span>${p.nid ? `<span>کد ملی: ${faDigits(p.nid)}</span>` : ""}${p.phone ? `<span>تلفن: ${faDigits(p.phone)}</span>` : ""}${p.address ? `<span>نشانی: ${esc(p.address)}</span>` : ""}</div>
-    ${sectionsView(i, 1)}
-    <div class="sum"><div class="pays">${i.price ? `<div>قیمت هر گرم طلای ۱۸ عیار: ${fa(i.price)} ریال</div>` : ""}${i.disc ? `<div>تخفیف: ${fa(i.disc)} ریال</div>` : ""}${i.note ? `<div>توضیحات: ${esc(i.note)}</div>` : ""}</div>
-      <div class="nums"><div><span>مانده قبلی</span><b>${balTxt(before)}</b></div><div class="g"><span>این فاکتور</span><b>${balTxt({ r: i.r, g: i.g, fx: i.fxd })}</b></div><div class="g"><span>مانده نهایی</span><b>${balTxt(after)}</b></div></div></div>
-    ${s.terms ? `<div class="terms-h">توضیحات:</div><ol class="terms">${s.terms.split("\n").filter(x => x.trim()).map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
-    ${signs("مهر و امضای فروشنده", "امضای خریدار")}${footer()}`);
+  const i = invCalc(raw), p = DB.get("parties", i.partyId) || {}, rows = formRows(i), F = FORM;
+  const at = (x, y, w, txt, cls = "") => txt === "" || txt == null ? "" : `<div class="fv ${cls}" style="left:${x}mm;top:${y}mm;width:${w}mm">${txt}</div>`;
+  const page = (part, first) => { let h = "";
+    if (first) { h += at(F.date[0], F.date[1], F.date[2], dstr(i.day)) + at(F.no[0], F.no[1], F.no[2], faDigits(i.no)) + at(F.name[0], F.name[1], F.name[2], esc(p.name || ""), "r")
+      + at(F.phone[0], F.phone[1], F.phone[2], p.phone ? faDigits(p.phone) : "") + at(F.nid[0], F.nid[1], F.nid[2], p.nid ? faDigits(p.nid) : ""); }
+    part.forEach((r, k) => { const y = F.rows[k] - 2; h += at(F.desc[0], y, F.desc[1], esc(r[0]), "r sm") + at(F.weight[0], y, F.weight[1], r[1]) + at(F.amount[0], y, F.amount[1], r[2]); });
+    if (first) { const sold = i.items.filter(l => l.dir !== "in"), w = sold.reduce((a, l) => a + (+l.weight || 0), 0);
+      h += at(F.weight[0], F.total - 2, F.weight[1], w ? gr(w) : "", "b") + at(F.amount[0], F.total - 2, F.amount[1], i.goodsR ? fa(i.goodsR) : i.saleG ? gr(i.saleG) + " گرم" : "", "b");
+      const ks = [...new Set(sold.map(l => lab(l.karat)))];
+      h += at(F.price[0], F.price[1], F.price[2], i.price ? fa(Math.round(i.price / 10000)) : "", "b r") + at(F.karat[0], F.karat[1], F.karat[2], ks.length === 1 ? fa(ks[0]) : "", "b r"); }
+    return h; };
+  const pages = []; for (let k = 0; k < Math.max(1, rows.length); k += 5) pages.push(rows.slice(k, k + 5));
+  const s = shop(), dx = +s.printDx || 0, dy = +s.printDy || 0;
+  main().innerHTML = `<div class="noprint bar"><button class="btn" data-act="back">بازگشت</button><button class="btn pri" data-act="print">چاپ روی سربرگ (A5)</button></div>
+    <p class="noprint note fnote">فقط مقدارها چاپ می‌شوند؛ سربرگ خود مغازه را در پرینتر بگذارید (A5). اگر جابه‌جا افتاد، از «سربرگ و تنظیمات ← تنظیم چاپ» درستش کنید.${pages.length > 1 ? ` این فاکتور ${fa(rows.length)} ردیف دارد و روی ${fa(pages.length)} برگ چاپ می‌شود.` : ""}</p>
+    ${pages.map((part, n) => `<article class="form-sheet"><div class="form-guide" aria-hidden="true">${formGuide()}</div><div class="form-vals" style="transform:translate(${dx}mm,${dy}mm)">${page(part, n === 0)}</div></article>`).join("")}`;
+}
+/* thin lines of the paper's boxes, on screen only, so the values can be checked against them before printing */
+function formGuide() {
+  const F = FORM, box = (x, y, w, h) => `<i style="left:${x}mm;top:${y}mm;width:${w}mm;height:${h}mm"></i>`;
+  return box(10, 30, 32, 9) + box(10, 45, 125, 12) + F.rows.map(y => box(10, y - 3.3, 125, 6.7)).join("") + box(10, F.total - 3.3, 125, 6.7) + box(10, 104, 125, 46)
+    + `<span style="left:121mm;top:108.3mm">قیمت روز طلا:</span><span style="left:135.5mm;top:112.6mm">عیار</span><span style="left:126mm;top:46mm">خریدار محترم</span><span style="left:48mm;top:47.4mm">شماره تماس</span><span style="left:52mm;top:51.3mm">کد ملی</span><span style="left:44mm;top:30.4mm">تاریخ:</span><span style="left:44mm;top:34.2mm">شماره:</span>`;
 }
 function printParty(id) {
   const p = DB.get("parties", id); if (!p) return go("#/parties");
   const b = balance(id, DB.all("invoices"), DB.all("payments"), p), rows = statement(id);
-  printShell(`${letterhead("صورت‌حساب", [["تاریخ", dstr(day())], ["طرف‌حساب", esc(p.name)]])}
-    <table class="items"><thead><tr><th>تاریخ</th><th>شرح</th><th>ریال</th><th>گرم</th></tr></thead><tbody>${rows.map(r => `<tr><td>${dstr(r.day)}</td><td>${esc(r.t)}</td><td>${r.r ? fa(Math.abs(r.r)) + (r.r > 0 ? " بد" : " بس") : ""}</td><td>${Math.abs(r.g) >= 0.0005 ? gr(Math.abs(r.g)) + (r.g > 0 ? " بد" : " بس") : ""}</td></tr>`).join("")}</tbody></table>
-    <div class="sum"><div class="pays"><div>بد = بدهکار، بس = بستانکار</div></div><div class="nums"><div class="g"><span>مانده</span><b>${balTxt(b)}</b></div></div></div>
-    ${signs("مهر و امضای فروشنده", "امضای طرف‌حساب")}${footer()}`);
+  // also on the shop's paper: below its printed header and above its printed footer
+  printShell(`<div class="st-title"><b>صورت‌حساب ${esc(p.name)}</b><span>${dstr(day())}</span></div>
+    <table class="items"><thead><tr><th>تاریخ</th><th>شرح</th><th>ریال</th><th>گرم</th></tr></thead><tbody>${rows.map(r => `<tr><td>${dstr(r.day)}</td><td>${esc(faDigits(r.t))}</td><td>${r.r ? fa(Math.abs(r.r)) + (r.r > 0 ? " بد" : " بس") : ""}</td><td>${Math.abs(r.g) >= 0.0005 ? gr(Math.abs(r.g)) + (r.g > 0 ? " بد" : " بس") : ""}</td></tr>`).join("")}</tbody></table>
+    <div class="sum"><div class="pays"><div>بد = بدهکار، بس = بستانکار</div></div><div class="nums"><div class="g"><span>مانده</span><b>${balTxt(b)}</b></div></div></div>`);
 }
+const balTxt = b => effectHTML(b).replace(/<br>/g, " · ");
 function printShell(html) {
-  main().innerHTML = `<div class="noprint bar"><button class="btn" data-act="back">بازگشت</button><button class="btn pri" data-act="print">چاپ / ذخیره PDF</button></div><article class="sheet">${html}</article>`;
+  main().innerHTML = `<div class="noprint bar"><button class="btn" data-act="back">بازگشت</button><button class="btn pri" data-act="print">چاپ / ذخیره PDF</button></div><article class="sheet onpaper">${html}</article>`;
   hydratePhotos(main());
 }
 
@@ -593,25 +612,20 @@ function pricesView() {
 
 // ---------- more, settings, users ----------
 function moreView() {
-  const items = [["#/products", "موجودی"], ["#/cats", "دسته‌های کالا", 1], ["#/prices", "تعیین قیمت", 1], ["#/expenses", "هزینه‌های مغازه", 1], ["#/settings", "سربرگ و تنظیمات", 1], ["#/users", "پنل مدیر: کاربران و دستگاه‌ها", 1], ["#/sync", "همگام‌سازی و پشتیبان"]];
+  const items = [["#/products", "موجودی"], ["#/cats", "دسته‌های کالا", 1], ["#/prices", "تعیین قیمت", 1], ["#/expenses", "هزینه‌های مغازه", 1], ["#/settings", "تنظیمات چاپ", 1], ["#/users", "پنل مدیر: کاربران و دستگاه‌ها", 1], ["#/sync", "همگام‌سازی و پشتیبان"]];
   shell("بیشتر", `<div class="list">${items.filter(x => !x[2] || isOwner()).map(([h, t]) => `<a class="row" href="${h}"><span class="t">${t}</span></a>`).join("")}
     <button class="row" data-act="logout"><span class="t">خروج (${esc(me().name)})</span></button><button class="row" data-act="theme"><span class="t">حالت روشن / تیره</span></button></div>`);
 }
-const phonesOf = s => (s.phones && s.phones.length ? s.phones : s.phone ? [{ n: s.phone, label: "" }] : []).filter(x => x.n);
-const phonesHTML = () => S.phones.map((x, i) => `<div class="vrow ph-row"><label class="f"><span>عنوان (اختیاری)</span><input data-ph="${i}" name="label" value="${esc(x.label || "")}" placeholder="مثلاً فروشگاه، همراه، واتساپ"></label>
-  <label class="f"><span>شماره</span><input data-ph="${i}" name="n" class="num" inputmode="tel" value="${esc(faDigits(x.n || ""))}"></label>${S.phones.length > 1 ? `<button type="button" class="ic" data-act="delphone" data-i="${i}" aria-label="حذف شماره">✕</button>` : ""}</div>`).join("");
 function settingsView() {
-  const s = shop(); if (S.lgFor !== 1) { S.lgFor = 1; S.logo = s.logo || ""; S.phones = phonesOf(s).map(x => ({ ...x })); if (!S.phones.length) S.phones = [{ n: "", label: "" }]; }
-  shell("سربرگ و تنظیمات", `<form id="stf" class="stack"><section class="card"><h2>سربرگ فاکتور</h2><div class="grid">${field("نام مغازه", "name", s.name || "گالری ولور", { wide: 1 })}
-    <div class="f wide"><span>شماره‌های تماس</span><div id="phs">${phonesHTML()}</div><button type="button" class="btn ghost sm" data-act="addphone">+ شماره‌ی دیگر</button></div>${field("اینستاگرام", "instagram", s.instagram)}${field("وب‌سایت", "website", s.website)}${field("نشانی", "address", s.address, { wide: 1 })}
-    <label class="f wide"><span>شرایط پایین فاکتور (هر خط یک بند)</span><textarea name="terms" rows="4">${esc(s.terms || "")}</textarea></label>${field("جمله‌ی پایان فاکتور", "thanks", s.thanks, { wide: 1, ph: "مثلاً خرسندیم که میزبان شما بودیم" })}</div></section>
-    <section class="card"><h2>لوگو</h2><div id="lgb">${S.logo ? `<figure class="ph logo"><img data-photo="${esc(S.logo)}" alt=""></figure>` : `<p class="note">لوگو ندارد؛ نشان V چاپ می‌شود.</p>`}</div><label class="btn"><input type="file" accept="image/*" id="lgf" hidden>انتخاب لوگو</label></section>
+  const s = shop();
+  shell("تنظیمات چاپ", `<form id="stf" class="stack"><section class="card"><h2>مغازه</h2><div class="grid">${field("نام مغازه", "name", s.name || "ولور", { wide: 1 })}</div></section>
+    <section class="card"><h2>تنظیم چاپ روی سربرگ</h2><p class="note">فاکتور روی سربرگ چاپ‌شده‌ی خود مغازه (A5) چاپ می‌شود و فقط مقدارها بیرون می‌آیند. اگر نوشته‌ها کمی جابه‌جا افتادند، همه را با هم جابه‌جا کنید. هر ۱ میلی‌متر تقریباً ضخامت یک خط خودکار است.</p>
+    <div class="grid">${field("به چپ (منفی) یا راست (مثبت)، میلی‌متر", "dx", s.printDx ? fa(s.printDx, 1) : "", { num: 1, ph: "مثلاً ۲ یا -۱٫۵" })}${field("به بالا (منفی) یا پایین (مثبت)، میلی‌متر", "dy", s.printDy ? fa(s.printDy, 1) : "", { num: 1, ph: "مثلاً ۳" })}</div>
+    <p class="note">در چاپ مرورگر: اندازه‌ی کاغذ A5، حاشیه «None» یا «هیچ»، و «Scale» صد درصد (Actual size).</p></section>
     <div class="actions"><button class="btn pri">ذخیره</button></div></form>`, { back: 1 });
-  $("#lgf").onchange = async e => { const fl = e.target.files[0]; if (!fl) return; S.logo = await DB.addPhoto(fl); $("#lgb").innerHTML = `<figure class="ph logo"><img data-photo="${esc(S.logo)}" alt=""></figure>`; hydratePhotos($("#lgb")); };
-  $("#stf").addEventListener("input", e => { const t = e.target, i = t.dataset.ph; if (i == null) return; S.phones[+i][t.name] = t.name === "n" ? latin(t.value).replace(/[^\d+\s-]/g, "").trim() : t.value.trim(); });
-  $("#stf").onsubmit = e => { e.preventDefault(); const f = e.target, phones = S.phones.filter(x => digits(x.n).length >= 5);
-    if (S.phones.some(x => x.n && digits(x.n).length < 5)) return toast("یکی از شماره‌ها کامل نیست", 1);
-    DB.save("settings", { ...shop(), id: "shop", name: f.name.value.trim() || "گالری ولور", phones, phone: phones[0] ? phones[0].n : "", instagram: f.instagram.value.trim(), website: f.website.value.trim(), thanks: f.thanks.value.trim(), address: f.address.value.trim(), terms: f.terms.value.trim(), logo: S.logo || "" }); toast("ذخیره شد"); };
+  $("#stf").onsubmit = e => { e.preventDefault(); const f = e.target, sg = v => { const t = latin(v).trim(); return t.startsWith("-") || t.startsWith("−") ? -num(t.replace(/^[-−]/, "")) : num(t); };
+    const dx = sg(f.dx.value), dy = sg(f.dy.value); if (Math.abs(dx) > 30 || Math.abs(dy) > 30) return toast("جابه‌جایی بیش از ۳ سانت نمی‌شود", 1);
+    DB.save("settings", { ...shop(), id: "shop", name: f.name.value.trim() || "ولور", printDx: Math.round(dx * 10) / 10, printDy: Math.round(dy * 10) / 10 }); toast("ذخیره شد"); };
 }
 /* «پنل مدیر» (owner, 2026-11-29: the shop's own people take it over and must be able to run it): add a manager or a seller,
    remove a user (only here, only a manager), and add a device: a link and a QR code that carry this device's GitHub key,
@@ -692,8 +706,6 @@ document.addEventListener("click", async e => {
     case "delprod": if (DB.all("invoices").some(i => (normalize(i).items || []).some(l => l.productId === id))) return toast("این کالا در فاکتورها آمده و حذف نمی‌شود", 1); if (conf("این کالا حذف شود؟")) { DB.remove("products", id); go("#/products"); } break;
     case "delexp": if (conf("این هزینه حذف شود؟")) { DB.remove("expenses", id); go("#/expenses"); } break;
     case "cam": openCamera(); break;
-    case "addphone": S.phones.push({ n: "", label: "" }); $("#phs").innerHTML = phonesHTML(); $$("#phs input[name=n]").pop().focus(); break;
-    case "delphone": S.phones.splice(+b.dataset.i, 1); $("#phs").innerHTML = phonesHTML(); break;
     case "rmid": S.idPhoto = ""; $("#idb").innerHTML = idBox(); b.remove(); break;
     case "print": window.print(); break;
     case "logout": lsSet("vellor.user", null); render(); break;
