@@ -184,7 +184,10 @@ try {
   check("Danial sees no profit pages", !(await D("return !!document.querySelector('.side a[href=\"#/report\"]')")) && !/سود خالص/.test(await D(nav("#/report") + text)));
   await D(nav("#/inv/new?party=" + M.id) + click("[data-act=addrow][data-s=sale]") + T(200) + set("#sec-sale [name=desc]", "گوشواره") + set("#sec-sale [name=weight]", "1") + T(100));
   check("Danial's own name is the default «ثبت‌کننده»", await D("return document.querySelector('#inv [name=seller]').value==='دانیال'"));
-  await D(click("[data-act=addrow][data-s=pays]") + T(200) + set("#sec-pays [name=amount]", "120000000") + "document.getElementById('inv').requestSubmit();" + T(600));
+  await D(click("[data-act=addrow][data-s=pays]") + T(200) + set("#sec-pays [name=method]", "snapp") + T(300));
+  check("اسنپ‌پی is a payment method and asks only for its order number", await D("return [...document.querySelectorAll('#sec-pays [name=method] option')].map(o=>o.textContent).join()==='نقد,کارتخوان,کارت به کارت,چک,اسنپ‌پی,دیجی‌پی,تارا,ازکی‌پی,ترب‌پی'&&!!document.querySelector('#sec-pays [name=rno]')&&!document.querySelector('#sec-pays [name=rcard]')"));
+  await D(set("#sec-pays [name=amount]", "120000000") + set("#sec-pays [name=rno]", "998877") + "document.getElementById('inv').requestSubmit();" + T(600));
+  check("saved with its order number", (await D(recs("invoices"))).some(i => (i.pays || []).some(p => p.method === "snapp" && p.rcpt && p.rcpt.no === "998877")));
   await D("await __vellor.DB.sync();"); await A("await __vellor.DB.sync();" + T(400));
   check("the owner sees Danial's invoice", (await A(recs("invoices"))).some(i => (i.items || []).some(l => l.desc === "گوشواره")));
   check("no page errors", errors.length === 0, errors.join(" | "));

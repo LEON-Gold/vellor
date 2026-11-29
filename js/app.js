@@ -15,8 +15,10 @@ const moneyC = n => `${cnt(n)} <small>ریال</small>`;
 const bal = (v, u) => { const z = u === "g" ? Math.abs(v) < 0.0005 : Math.abs(v) < 1; if (z) return `<span class="bal zero">تسویه</span>`;
   return `<span class="bal ${v > 0 ? "dr" : "cr"}">${u === "g" ? gr(Math.abs(v)) + " گرم" : fa(Math.abs(v)) + " ریال"} ${v > 0 ? "بدهکار" : "بستانکار"}</span>`; };
 
-export const PAY = { cash: "نقد", pos: "کارتخوان", card: "کارت به کارت", check: "چک" };
+export const PAY = { cash: "نقد", pos: "کارتخوان", card: "کارت به کارت", check: "چک", snapp: "اسنپ‌پی", digi: "دیجی‌پی", tara: "تارا", azki: "ازکی‌پی", torob: "ترب‌پی" };
 const RECEIPT = new Set(["pos", "card"]);
+// buy now, pay later services (owner, 2026-11-29): the order or tracking number is kept, no card details
+const TRACK = new Set(["snapp", "digi", "tara", "azki", "torob"]);
 export const XCAT = { rent: "اجاره", wage: "حقوق و دستمزد", bills: "قبض‌ها", repair: "تعمیر و ساخت", pack: "بسته‌بندی", ads: "تبلیغات", tax: "مالیات و عوارض", bank: "کارمزد بانک", other: "سایر" };
 
 // ---------- state ----------
@@ -206,7 +208,7 @@ function rowHTML(sec, l, i) {
   if (sec === "misc") body = `${f("dir", "", { opts: DIR })}${f("desc", "شرح")}${f("weight", "وزن (گرم)", { num: 1 })}${f("karat", "عیار", { num: 1 })}`;
   if (sec === "fx") body = `${f("dir", "", { opts: DIR })}${f("cur", "ارز یا سکه", { opts: Object.fromEntries(Object.entries(FX).map(([k, v]) => [k, v.n])) })}${f("n", "تعداد / مبلغ", { num: 1 })}`;
   if (sec === "pays") { const r = l.rcpt || {}; body = `${f("dir", "", { opts: DIR })}${f("method", "روش", { opts: PAY })}${f("amount", "مبلغ (ریال)", { money: 1 })}
-    ${RECEIPT.has(l.method) ? fld(sec, i, "rno", "شماره رسید / پیگیری", r.no, { tel: 1 }) + fld(sec, i, "rcard", "شماره کارت", r.card, { tel: 1, ph: "۱۶ رقم" }) + fld(sec, i, "rname", "نام صاحب کارت", r.name) + fld(sec, i, "rnid", "کد ملی صاحب کارت", r.nid, { tel: 1 }) : ""}`; }
+    ${TRACK.has(l.method) ? fld(sec, i, "rno", "شماره سفارش / پیگیری", r.no, { tel: 1 }) : ""}${RECEIPT.has(l.method) ? fld(sec, i, "rno", "شماره رسید / پیگیری", r.no, { tel: 1 }) + fld(sec, i, "rcard", "شماره کارت", r.card, { tel: 1, ph: "۱۶ رقم" }) + fld(sec, i, "rname", "نام صاحب کارت", r.name) + fld(sec, i, "rnid", "کد ملی صاحب کارت", r.nid, { tel: 1 }) : ""}`; }
   return `<div class="line" data-s="${sec}" data-i="${i}"><div class="lh"><b>ردیف ${fa(i + 1)}</b><button type="button" class="ic" data-act="delrow" data-s="${sec}" data-i="${i}" aria-label="حذف ردیف">✕</button></div><div class="grid">${body}</div><p class="lsum" id="ls-${sec}-${i}"></p></div>`;
 }
 const secHTML = sec => { const L = S.inv[sec]; return L.length ? `<section class="card isec" id="sec-${sec}"><h2>${SEC[sec].t}</h2>${L.map((l, i) => rowHTML(sec, l, i)).join("")}<button type="button" class="btn ghost sm" data-act="addrow" data-s="${sec}">${SEC[sec].add.replace("+ ", "+ ردیف ")}</button></section>` : ""; };
@@ -241,7 +243,7 @@ function readField(t) {
   if (n === "rno" || n === "rcard" || n === "rname" || n === "rnid") { l.rcpt = l.rcpt || {}; l.rcpt[n.slice(1) === "card" ? "card" : n === "rno" ? "no" : n === "rname" ? "name" : "nid"] = n === "rname" ? t.value.trim() : digits(t.value); return; }
   if (n === "prod") return;
   l[n] = NUMF.has(n) ? (t.value.trim() === "" ? "" : num(t.value)) : n === "code" ? latin(t.value.trim()) : t.value;
-  if (n === "method" && !RECEIPT.has(l.method)) delete l.rcpt;
+  if (n === "method" && !RECEIPT.has(l.method) && !TRACK.has(l.method)) delete l.rcpt;
 }
 function pickProduct(sec, i, v) {
   const l = S.inv[sec][i], [pid, vid] = String(v || "").split("|"), p = DB.get("products", pid);
