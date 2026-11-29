@@ -354,3 +354,4 @@ dialog.cam-dlg::backdrop { background: rgb(10 12 18 / .6); }
 .sheet .signs { margin-top: 8mm; }
 .sheet bdi { unicode-bidi: isolate; direction: ltr; }
 @media (max-width: 600px) { .phd-row { margin-top: 13mm; } }
+img.emb { border-radius: 50%; object-fit: cover; background: #3a4637; }

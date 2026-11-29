@@ -45,16 +45,7 @@ const back = () => history.length > 1 ? history.back() : go("#/");
 const go = h => { if (location.hash === h) render(); else location.hash = h; };
 
 // ---------- the emblem (owner, 2026-11-29: the shop's paper invoice) ----------
-function emblem(cls = "") {
-  // laurel: leaves along the lower sides, rising up beside the diamond
-  const leaves = side => { let o = ""; for (let k = 0; k < 7; k++) { const t = (side > 0 ? 78 - k * 15 : 102 + k * 15) * Math.PI / 180, x = 60 + 31 * Math.cos(t), y = 50 + 31 * Math.sin(t), rot = t * 180 / Math.PI + 90 + side * 28;
-    o += `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="4.4" ry="1.9" transform="rotate(${rot.toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})"/>`; } return o; };
-  return `<svg class="emb ${cls}" viewBox="0 0 120 120" role="img" aria-label="ولور"><circle cx="60" cy="60" r="58" class="emb-bg"/><circle cx="60" cy="60" r="54.5" class="emb-ring"/>
-    <g class="emb-gold">${leaves(1)}${leaves(-1)}</g>
-    <g class="emb-line" fill="none" stroke-width="1.5" stroke-linejoin="round"><path d="M50 37h20l6 7-16 19-16-19z"/><path d="M44 44h32M54 37l-3 7 9 19 9-19-3-7"/></g>
-    <g class="emb-gold"><path d="M77 25l1.1 3 3 1.1-3 1.1L77 33.2l-1.1-3-3-1.1 3-1.1z"/><path d="M84 31l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></g>
-    <text x="60" y="95" text-anchor="middle" class="emb-fa">ولور</text><text x="60" y="106" text-anchor="middle" class="emb-en">VELOR GOLD</text></svg>`;
-}
+function emblem(cls = "") { return `<img class="emb ${cls}" src="logo.jpg" alt="ولور" width="120" height="120">`; } // the shop's own seal, cut from its paper invoice
 
 // ---------- layout ----------
 // [href, label, icon path, managers only, where: "" both · "m" phone tabs only · "d" side menu only]
