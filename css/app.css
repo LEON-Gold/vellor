@@ -3,17 +3,17 @@
 @font-face { font-family: "Marcellus"; src: url(../fonts/marcellus-latin.woff2) format("woff2"); font-display: swap; }
 
 :root {
-  --bg: #f5f1ea; --surface: #fffdf9; --surface2: #f0ebe1; --ink: #1e2230; --muted: #6c6a73; --line: #e3dccf;
-  --accent: #8a6a3e; --accent-ink: #fffaf1; --accent-soft: #efe4d2; --navy: #24304a;
+  --bg: #f3f2ec; --surface: #fffefa; --surface2: #ecebe2; --ink: #1d221c; --muted: #676b62; --line: #dfddd0;
+  --accent: #9c7a35; --accent-ink: #fffaf0; --accent-soft: #ece4cf; --navy: #46533f; --gold: #c9a24e;
   --dr: #a0462f; --cr: #2f6b57; --warn: #a36b12; --shadow: 0 1px 2px rgb(30 34 48 / .05), 0 8px 24px -16px rgb(30 34 48 / .25);
   --r: 16px; color-scheme: light;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --bg: #121318; --surface: #1b1d24; --surface2: #23262f; --ink: #ede7dc; --muted: #9c98a2; --line: #2e313b;
-  --accent: #c9a56e; --accent-ink: #19150f; --accent-soft: #2c2720; --navy: #c9d3ea; --dr: #e58c72; --cr: #7cc7a9; --warn: #e1b05a; --shadow: none; color-scheme: dark; } }
+  --bg: #111411; --surface: #191d19; --surface2: #222822; --ink: #ecebe2; --muted: #9a9e95; --line: #2c332c;
+  --accent: #cfab62; --accent-ink: #17140c; --accent-soft: #2b2a1f; --navy: #c9d6c2; --gold: #cfab62; --dr: #e58c72; --cr: #7cc7a9; --warn: #e1b05a; --shadow: none; color-scheme: dark; } }
 :root[data-theme="dark"] {
-  --bg: #121318; --surface: #1b1d24; --surface2: #23262f; --ink: #ede7dc; --muted: #9c98a2; --line: #2e313b;
-  --accent: #c9a56e; --accent-ink: #19150f; --accent-soft: #2c2720; --navy: #c9d3ea; --dr: #e58c72; --cr: #7cc7a9; --warn: #e1b05a; --shadow: none; color-scheme: dark; }
+  --bg: #111411; --surface: #191d19; --surface2: #222822; --ink: #ecebe2; --muted: #9a9e95; --line: #2c332c;
+  --accent: #cfab62; --accent-ink: #17140c; --accent-soft: #2b2a1f; --navy: #c9d6c2; --gold: #cfab62; --dr: #e58c72; --cr: #7cc7a9; --warn: #e1b05a; --shadow: none; color-scheme: dark; }
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -175,7 +175,7 @@ dialog.sheet-dlg .list { margin-bottom: 10px; }
 .bar { display: flex; gap: 8px; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; position: sticky; top: 0; background: var(--bg); z-index: 3; }
 .bar .btn { flex: 1; }
 .sheet { background: #fff; color: #1e2230; margin: 0 auto 24px; width: min(100% - 16px, 148mm); padding: 10mm 9mm; box-shadow: 0 2px 20px rgb(0 0 0 / .15); font-size: 11.5px; line-height: 1.6;
-  --accent: #8a6a3e; --navy: #24304a; --line: #e3dccf; --muted: #6c6a73; --dr: #a0462f; --cr: #2f6b57; --ink: #1e2230; display: flex; flex-direction: column; min-height: 200mm; }
+  --accent: #9c7a35; --navy: #56634f; --gold: #c9a24e; --line: #dcd9cb; --muted: #676b62; --dr: #a0462f; --cr: #2f6b57; --ink: #1d221c; display: flex; flex-direction: column; min-height: 200mm; padding-top: 0; padding-bottom: 0; overflow: hidden; }
 .lh-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-bottom: 8px; border-bottom: 2px solid var(--navy); }
 .lh-brand { display: flex; align-items: center; gap: 8px; }
 .lh-brand img { width: 44px; height: 44px; object-fit: contain; }
@@ -315,3 +315,42 @@ dialog.cam-dlg::backdrop { background: rgb(10 12 18 / .6); }
 .cam-frame { position: absolute; inset: 14% 18%; border: 2px dashed rgb(255 255 255 / .8); border-radius: 12px; }
 .ph-row { grid-template-columns: 1fr 1fr auto; }
 .lh-contact bdi { unicode-bidi: isolate; direction: ltr; }
+
+/* ---------- the emblem ---------- */
+.emb { display: block; width: 36px; height: 36px; flex: none; }
+.emb.big { width: 104px; height: 104px; }
+.emb-bg { fill: #3f4b3a; } .emb-ring { fill: none; stroke: #c9a24e; stroke-width: 1; opacity: .7; }
+.emb-gold { fill: #d4ae5c; stroke: #d4ae5c; } .emb-line { stroke: #e8cf8f; }
+.emb-fa { font: 800 19px Vazirmatn, Tahoma, sans-serif; fill: #e3c272; } .emb-en { font: 7.4px Marcellus, serif; letter-spacing: .14em; fill: #e3c272; }
+.mark.m { background: none; width: auto; height: auto; }
+.gate .brand .emb { margin-bottom: 4px; }
+.side .sbrand .emb { width: 42px; height: 42px; }
+.side .sbrand b { font-size: 14px !important; letter-spacing: .18em !important; }
+
+/* ---------- printed invoice, after the shop's paper: a green band, the seal over it, date/number boxed, contacts in a green band at the foot ---------- */
+.phd { position: relative; margin: 0 -9mm 5mm; padding: 0 9mm; }
+.phd-band { height: 19mm; background: var(--navy); margin: 0 -9mm; }
+.phd-seal { position: absolute; top: 3mm; left: 50%; transform: translateX(-50%); width: 27mm; height: 27mm; border-radius: 50%; box-shadow: 0 0 0 1mm #fff; background: #fff; }
+.phd-seal .emb, .phd-seal img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.phd-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 30mm; margin-top: 3mm; min-height: 15mm; }
+.phd-title { font-size: 15px; color: var(--navy); }
+.phd-meta { border-collapse: collapse; font-size: 10.5px; }
+.phd-meta th, .phd-meta td { border: 1px solid #9a9a8c; padding: 1px 8px; font-weight: 500; }
+.phd-meta th { color: var(--muted); text-align: right; } .phd-meta td { min-width: 24mm; text-align: center; }
+.sheet .sum { grid-template-columns: 1fr 54%; }
+.sheet .who { border: 1px solid #9a9a8c; background: none; border-radius: 0; }
+.sheet .items th { background: none; color: var(--ink); border: 1px solid #9a9a8c; }
+.sheet .items td { border: 1px solid #b9b8aa; }
+.sheet .items { margin-bottom: 4px; }
+.terms-h { margin-top: 10px; font-weight: 700; font-size: 11px; }
+.sheet .terms { color: var(--ink); margin-top: 2px; }
+.lf { margin: auto -9mm 0; padding-top: 6mm; text-align: center; }
+.lf-thanks { margin: 0 9mm 2mm; font-size: 10.5px; }
+.lf-addr { margin: 0 9mm 3mm; font-size: 10.5px; color: var(--muted); }
+.lf-band { background: var(--navy); color: #fff; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 4mm 9mm; font-size: 11px; }
+.lf-band svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.lf-ph { display: flex; align-items: center; gap: 8px; } .lf-ph > div { display: grid; text-align: right; font-weight: 700; letter-spacing: .04em; }
+.lf-web { display: grid; gap: 2px; } .lf-web span { display: flex; align-items: center; gap: 6px; direction: ltr; }
+.sheet .signs { margin-top: 8mm; }
+.sheet bdi { unicode-bidi: isolate; direction: ltr; }
+@media (max-width: 600px) { .phd-row { margin-top: 13mm; } }

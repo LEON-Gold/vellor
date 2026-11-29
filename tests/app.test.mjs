@@ -172,10 +172,10 @@ try {
   // the printed invoice: letterhead, sections, receipt, balances, signature places, and no seller
   await A(nav("#/print/inv/" + I2.id));
   const pr = await A("return document.querySelector('.sheet').innerText");
-  check("print: letterhead, sale, purchase, receipt, balances, stamp places", /VELLOR/.test(pr) && /فروش کالا/.test(pr) && /خرید از مشتری/.test(pr) && /رسید ۴۵۶۷۸۹/.test(pr) && /مانده نهایی/.test(pr) && /مهر و امضای گالری ولور/.test(pr), pr.slice(0, 400));
-  check("print and invoice page never show who made it", !/دانیال|فروشنده/.test(pr) && !/دانیال/.test(await A(nav("#/inv/" + I2.id) + text)));
+  check("print: letterhead, sale, purchase, receipt, balances, stamp places", /VELOR GOLD/.test(pr) && /تاریخ:/.test(pr) && /شماره:/.test(pr) && /فروش کالا/.test(pr) && /خرید از مشتری/.test(pr) && /رسید ۴۵۶۷۸۹/.test(pr) && /مانده نهایی/.test(pr) && /مهر و امضای فروشنده/.test(pr) && /امضای خریدار/.test(pr), pr.slice(0, 400));
+  check("print and invoice page never show who made it", !/دانیال/.test(pr) && !/دانیال/.test(await A(nav("#/inv/" + I2.id) + text)));
   check("party kind is not printed", !/مشتری تک|همکار/.test(pr));
-  check("the letterhead prints both numbers", /تلفن: ۰۲۱۶۶۱۱۲۲۳۳/.test(pr) && /واتساپ: ۰۹۱۲۱۱۱۲۲۳۳/.test(pr), pr.slice(0, 200));
+  check("the letterhead prints both numbers", /۰۲۱۶۶۱۱۲۲۳۳/.test(pr) && /واتساپ: ۰۹۱۲۱۱۱۲۲۳۳/.test(pr), pr.slice(0, 200));
   await A(nav("#/print/inv/" + I2.id)); await A.shot("06-print.png");
 
   // today's report, by person

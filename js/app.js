@@ -44,6 +44,18 @@ async function hydratePhotos(root = document) { for (const img of $$("img[data-p
 const back = () => history.length > 1 ? history.back() : go("#/");
 const go = h => { if (location.hash === h) render(); else location.hash = h; };
 
+// ---------- the emblem (owner, 2026-11-29: the shop's paper invoice) ----------
+function emblem(cls = "") {
+  // laurel: leaves along the lower sides, rising up beside the diamond
+  const leaves = side => { let o = ""; for (let k = 0; k < 7; k++) { const t = (side > 0 ? 78 - k * 15 : 102 + k * 15) * Math.PI / 180, x = 60 + 31 * Math.cos(t), y = 50 + 31 * Math.sin(t), rot = t * 180 / Math.PI + 90 + side * 28;
+    o += `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="4.4" ry="1.9" transform="rotate(${rot.toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})"/>`; } return o; };
+  return `<svg class="emb ${cls}" viewBox="0 0 120 120" role="img" aria-label="ولور"><circle cx="60" cy="60" r="58" class="emb-bg"/><circle cx="60" cy="60" r="54.5" class="emb-ring"/>
+    <g class="emb-gold">${leaves(1)}${leaves(-1)}</g>
+    <g class="emb-line" fill="none" stroke-width="1.5" stroke-linejoin="round"><path d="M50 37h20l6 7-16 19-16-19z"/><path d="M44 44h32M54 37l-3 7 9 19 9-19-3-7"/></g>
+    <g class="emb-gold"><path d="M77 25l1.1 3 3 1.1-3 1.1L77 33.2l-1.1-3-3-1.1 3-1.1z"/><path d="M84 31l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></g>
+    <text x="60" y="95" text-anchor="middle" class="emb-fa">ولور</text><text x="60" y="106" text-anchor="middle" class="emb-en">VELOR GOLD</text></svg>`;
+}
+
 // ---------- layout ----------
 // [href, label, icon path, managers only, where: "" both · "m" phone tabs only · "d" side menu only]
 const NAV = [["#/", "خانه", "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z", 0, ""], ["#/invoices", "فاکتورها", "M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5", 0, ""],
@@ -59,11 +71,11 @@ let animate = true; // a new page slides in and its numbers count up; a repaint 
 function shell(title, body, o = {}) {
   const i = DB.info(), h = location.hash || "#/", u = me() || {};
   const on = href => href === "#/" ? h === "#/" || h === "" : h.startsWith(href) || (href === "#/invoices" && h.startsWith("#/inv/")) || (href === "#/parties" && h.startsWith("#/party/")) || (href === "#/payments" && h.startsWith("#/pay/")) || (href === "#/products" && h.startsWith("#/product/")) || (href === "#/expenses" && h.startsWith("#/expense/"));
-  main().innerHTML = `<nav class="side${o.noNav ? " nonav" : ""}" aria-label="بخش‌ها"><div class="sbrand"><div class="mark">V</div><div><b>VELLOR</b><span>${esc(shop().name || "گالری ولور")}</span></div></div>
+  main().innerHTML = `<nav class="side${o.noNav ? " nonav" : ""}" aria-label="بخش‌ها"><div class="sbrand">${emblem("sm")}<div><b>VELOR GOLD</b><span>${esc(shop().name || "گالری ولور")}</span></div></div>
       <button class="btn pri snew" data-act="newdoc">+ سند جدید</button>
       ${NAV.filter(n => !n[3] || isOwner()).map(([href, t, d, , w]) => `<a href="${href}" class="${w}${on(href) ? " on" : ""}"${on(href) ? ' aria-current="page"' : ""}><svg viewBox="0 0 24 24"><path d="${d}"/></svg><span>${t}</span></a>`).join("")}
       <div class="sfoot"><span>${esc(u.name || "")} · ${u.role === "owner" ? "مدیر" : "فروشنده"}</span><button class="lnk" data-act="logout">خروج</button></div></nav>
-    <div class="page"><header class="top"><div class="ttl">${o.back ? `<button class="ic back" data-act="back" aria-label="بازگشت"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>` : `<div class="mark m" aria-hidden="true">V</div>`}<div><h1>${esc(title)}</h1>${o.sub ? `<p>${o.sub}</p>` : ""}</div></div>
+    <div class="page"><header class="top"><div class="ttl">${o.back ? `<button class="ic back" data-act="back" aria-label="بازگشت"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>` : `<span class="mark m" aria-hidden="true">${emblem("sm")}</span>`}<div><h1>${esc(title)}</h1>${o.sub ? `<p>${o.sub}</p>` : ""}</div></div>
       <button class="sync ${DOT[i.status]}" data-act="syncinfo" aria-label="همگام‌سازی: ${SYNC[i.status]}"><i></i><span>${SYNC[i.status]}</span></button></header>
     <div class="body${animate ? " enter" : ""}${o.wide ? " wide" : ""}">${body}</div></div>
     ${o.noNav ? "" : `<button class="fab" data-act="newdoc" aria-label="سند جدید"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>`}`;
@@ -85,7 +97,7 @@ function countUp(root) {
 
 // ---------- first run: connection, owner, sign-in ----------
 function connectView(msg = "") {
-  main().innerHTML = `<div class="gate"><div class="brand"><div class="mark big">V</div><b>VELLOR</b><span>حسابداری گالری ولور</span></div>
+  main().innerHTML = `<div class="gate"><div class="brand">${emblem("big")}<span>حسابداری ولور</span></div>
     <form id="cn" class="card"><h2>همگام‌سازی دستگاه‌ها</h2><p class="note">اطلاعات همه‌ی دستگاه‌های مغازه در یک مخزن خصوصی گیت‌هاب نگه داشته می‌شود. کلید گیت‌هاب را بچسبانید، یا لینکی را که از دستگاه دیگر گرفته‌اید باز کنید.</p>
     <label class="f wide"><span>کلید گیت‌هاب</span><input name="k" type="password" dir="ltr" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
     <p class="err">${esc(msg)}</p><button class="btn pri wide">اتصال</button>
@@ -100,7 +112,7 @@ async function hashPin(pin, salt) {
 }
 async function setPin(u, pin) { const salt = DB.newId() + DB.newId(); return { ...u, salt, pin: await hashPin(pin, salt) }; }
 function ownerSetup() {
-  main().innerHTML = `<div class="gate"><div class="brand"><div class="mark big">V</div><b>VELLOR</b><span>حسابداری گالری ولور</span></div>
+  main().innerHTML = `<div class="gate"><div class="brand">${emblem("big")}<span>حسابداری ولور</span></div>
     <form id="ow" class="card"><h2>مدیر مغازه</h2><p class="note">اولین کاربر، مدیر است: همه‌ی بخش‌ها را می‌بیند و فروشنده‌ها را اضافه می‌کند.</p>
     ${field("نام", "n", "", { wide: 1, req: 1 })}${field("رمز (۴ تا ۸ رقم)", "p", "", { wide: 1, tel: 1, type: "password" })}<p class="err"></p><button class="btn pri wide">شروع</button></form></div>`;
   $("#ow").onsubmit = async e => { e.preventDefault(); const f = e.target, n = f.n.value.trim(), p = digits(f.p.value);
@@ -111,7 +123,7 @@ function ownerSetup() {
 }
 function loginView() {
   const us = DB.all("users").filter(u => !u.off);
-  main().innerHTML = `<div class="gate"><div class="brand"><div class="mark big">V</div><b>VELLOR</b><span>حسابداری گالری ولور</span></div>
+  main().innerHTML = `<div class="gate"><div class="brand">${emblem("big")}<span>حسابداری ولور</span></div>
     <form id="lg" class="card"><h2>ورود</h2>${select("کاربر", "u", Object.fromEntries(us.map(u => [u.id, u.name + (u.role === "owner" ? " (مدیر)" : "")])), us[0] && us[0].id, { wide: 1 })}
     ${field("رمز", "p", "", { wide: 1, tel: 1, type: "password" })}<p class="err"></p><button class="btn pri wide">ورود</button></form></div>`;
   $("#lg").onsubmit = async e => { e.preventDefault(); const f = e.target, u = DB.get("users", f.u.value);
@@ -335,31 +347,38 @@ function invView(id) {
 }
 
 // ---------- printing (letterhead with stamp and signature; the person who made it is never printed) ----------
-function letterhead() {
+function letterhead(title, meta) {
   const s = shop();
-  return `<header class="lh-top"><div class="lh-brand">${s.logo ? `<img data-photo="${esc(s.logo)}" alt="">` : `<div class="mark">V</div>`}<div><b>VELLOR</b><span>${esc(s.name || "گالری ولور")}</span></div></div>
-    <div class="lh-contact">${phonesOf(s).map(x => `<span>${esc(x.label || "تلفن")}: <bdi>${esc(faDigits(x.n))}</bdi></span>`).join("")}${s.instagram ? `<span dir="ltr">${esc(s.instagram)}</span>` : ""}${s.address ? `<span>${esc(s.address)}</span>` : ""}</div></header>`;
+  return `<header class="phd"><div class="phd-band"></div><div class="phd-seal">${s.logo ? `<img data-photo="${esc(s.logo)}" alt="">` : emblem()}</div>
+    <div class="phd-row"><b class="phd-title">${title}</b><table class="phd-meta">${meta.map(([k, v]) => `<tr><th>${k}:</th><td>${v}</td></tr>`).join("")}</table></div></header>`;
+}
+function footer() {
+  const s = shop(), ph = phonesOf(s);
+  const ic = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+  return `<footer class="lf">${s.thanks ? `<p class="lf-thanks">${esc(s.thanks)}</p>` : ""}${s.address ? `<p class="lf-addr">نشانی: ${esc(s.address)}</p>` : ""}
+    <div class="lf-band"><div class="lf-ph">${ph.length ? ic("M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z") : ""}<div>${ph.map(x => `<span>${x.label ? esc(x.label) + ": " : ""}<bdi>${esc(faDigits(x.n))}</bdi></span>`).join("")}</div></div>
+      <div class="lf-web">${s.website ? `<span>${ic("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z")}<bdi>${esc(s.website)}</bdi></span>` : ""}${s.instagram ? `<span>${ic("M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM17.5 6.5h.01")}<bdi>${esc(s.instagram)}</bdi></span>` : ""}</div></div></footer>`;
 }
 const signs = (a, b) => `<div class="signs"><div><span>${a}</span></div><div><span>${b}</span></div></div>`;
 const balTxt = b => effectHTML(b).replace(/<br>/g, " · ");
 function printInv(id) {
   const raw = DB.get("invoices", id); if (!raw) return go("#/invoices");
   const i = invCalc(raw), p = DB.get("parties", i.partyId) || {}, s = shop(), before = balance(i.partyId, DB.all("invoices"), DB.all("payments"), p, raw), after = addBal({ ...before, fx: { ...before.fx } }, i);
-  printShell(`${letterhead()}<div class="doc-title"><b>فاکتور</b><span>شماره ${faDigits(i.no)} · ${dstr(i.day)}</span></div>
-    <div class="who"><span>طرف‌حساب: <b>${esc(p.name || "")}</b></span>${p.nid ? `<span>کد ملی: ${faDigits(p.nid)}</span>` : ""}${p.phone ? `<span>تلفن: ${faDigits(p.phone)}</span>` : ""}${p.address ? `<span>نشانی: ${esc(p.address)}</span>` : ""}</div>
+  printShell(`${letterhead("فاکتور", [["تاریخ", dstr(i.day)], ["شماره", faDigits(i.no)]])}
+    <div class="who"><span>خریدار محترم: <b>${esc(p.name || "")}</b></span>${p.nid ? `<span>کد ملی: ${faDigits(p.nid)}</span>` : ""}${p.phone ? `<span>تلفن: ${faDigits(p.phone)}</span>` : ""}${p.address ? `<span>نشانی: ${esc(p.address)}</span>` : ""}</div>
     ${sectionsView(i, 1)}
     <div class="sum"><div class="pays">${i.price ? `<div>قیمت هر گرم طلای ۱۸ عیار: ${fa(i.price)} ریال</div>` : ""}${i.disc ? `<div>تخفیف: ${fa(i.disc)} ریال</div>` : ""}${i.note ? `<div>توضیحات: ${esc(i.note)}</div>` : ""}</div>
       <div class="nums"><div><span>مانده قبلی</span><b>${balTxt(before)}</b></div><div class="g"><span>این فاکتور</span><b>${balTxt({ r: i.r, g: i.g, fx: i.fxd })}</b></div><div class="g"><span>مانده نهایی</span><b>${balTxt(after)}</b></div></div></div>
-    ${s.terms ? `<ol class="terms">${s.terms.split("\n").filter(x => x.trim()).map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
-    ${signs("مهر و امضای گالری ولور", "امضای طرف‌حساب")}`);
+    ${s.terms ? `<div class="terms-h">توضیحات:</div><ol class="terms">${s.terms.split("\n").filter(x => x.trim()).map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
+    ${signs("مهر و امضای فروشنده", "امضای خریدار")}${footer()}`);
 }
 function printParty(id) {
   const p = DB.get("parties", id); if (!p) return go("#/parties");
   const b = balance(id, DB.all("invoices"), DB.all("payments"), p), rows = statement(id);
-  printShell(`${letterhead()}<div class="doc-title"><b>صورت‌حساب</b><span>${esc(p.name)} · ${dstr(day())}</span></div>
+  printShell(`${letterhead("صورت‌حساب", [["تاریخ", dstr(day())], ["طرف‌حساب", esc(p.name)]])}
     <table class="items"><thead><tr><th>تاریخ</th><th>شرح</th><th>ریال</th><th>گرم</th></tr></thead><tbody>${rows.map(r => `<tr><td>${dstr(r.day)}</td><td>${esc(r.t)}</td><td>${r.r ? fa(Math.abs(r.r)) + (r.r > 0 ? " بد" : " بس") : ""}</td><td>${Math.abs(r.g) >= 0.0005 ? gr(Math.abs(r.g)) + (r.g > 0 ? " بد" : " بس") : ""}</td></tr>`).join("")}</tbody></table>
     <div class="sum"><div class="pays"><div>بد = بدهکار، بس = بستانکار</div></div><div class="nums"><div class="g"><span>مانده</span><b>${balTxt(b)}</b></div></div></div>
-    ${signs("مهر و امضای گالری ولور", "امضای طرف‌حساب")}`);
+    ${signs("مهر و امضای فروشنده", "امضای طرف‌حساب")}${footer()}`);
 }
 function printShell(html) {
   main().innerHTML = `<div class="noprint bar"><button class="btn" data-act="back">بازگشت</button><button class="btn pri" data-act="print">چاپ / ذخیره PDF</button></div><article class="sheet">${html}</article>`;
@@ -593,15 +612,15 @@ const phonesHTML = () => S.phones.map((x, i) => `<div class="vrow ph-row"><label
 function settingsView() {
   const s = shop(); if (S.lgFor !== 1) { S.lgFor = 1; S.logo = s.logo || ""; S.phones = phonesOf(s).map(x => ({ ...x })); if (!S.phones.length) S.phones = [{ n: "", label: "" }]; }
   shell("سربرگ و تنظیمات", `<form id="stf" class="stack"><section class="card"><h2>سربرگ فاکتور</h2><div class="grid">${field("نام مغازه", "name", s.name || "گالری ولور", { wide: 1 })}
-    <div class="f wide"><span>شماره‌های تماس</span><div id="phs">${phonesHTML()}</div><button type="button" class="btn ghost sm" data-act="addphone">+ شماره‌ی دیگر</button></div>${field("اینستاگرام", "instagram", s.instagram)}${field("نشانی", "address", s.address, { wide: 1 })}
-    <label class="f wide"><span>شرایط پایین فاکتور (هر خط یک بند)</span><textarea name="terms" rows="3">${esc(s.terms || "")}</textarea></label></div></section>
+    <div class="f wide"><span>شماره‌های تماس</span><div id="phs">${phonesHTML()}</div><button type="button" class="btn ghost sm" data-act="addphone">+ شماره‌ی دیگر</button></div>${field("اینستاگرام", "instagram", s.instagram)}${field("وب‌سایت", "website", s.website)}${field("نشانی", "address", s.address, { wide: 1 })}
+    <label class="f wide"><span>شرایط پایین فاکتور (هر خط یک بند)</span><textarea name="terms" rows="4">${esc(s.terms || "")}</textarea></label>${field("جمله‌ی پایان فاکتور", "thanks", s.thanks, { wide: 1, ph: "مثلاً خرسندیم که میزبان شما بودیم" })}</div></section>
     <section class="card"><h2>لوگو</h2><div id="lgb">${S.logo ? `<figure class="ph logo"><img data-photo="${esc(S.logo)}" alt=""></figure>` : `<p class="note">لوگو ندارد؛ نشان V چاپ می‌شود.</p>`}</div><label class="btn"><input type="file" accept="image/*" id="lgf" hidden>انتخاب لوگو</label></section>
     <div class="actions"><button class="btn pri">ذخیره</button></div></form>`, { back: 1 });
   $("#lgf").onchange = async e => { const fl = e.target.files[0]; if (!fl) return; S.logo = await DB.addPhoto(fl); $("#lgb").innerHTML = `<figure class="ph logo"><img data-photo="${esc(S.logo)}" alt=""></figure>`; hydratePhotos($("#lgb")); };
   $("#stf").addEventListener("input", e => { const t = e.target, i = t.dataset.ph; if (i == null) return; S.phones[+i][t.name] = t.name === "n" ? latin(t.value).replace(/[^\d+\s-]/g, "").trim() : t.value.trim(); });
   $("#stf").onsubmit = e => { e.preventDefault(); const f = e.target, phones = S.phones.filter(x => digits(x.n).length >= 5);
     if (S.phones.some(x => x.n && digits(x.n).length < 5)) return toast("یکی از شماره‌ها کامل نیست", 1);
-    DB.save("settings", { ...shop(), id: "shop", name: f.name.value.trim() || "گالری ولور", phones, phone: phones[0] ? phones[0].n : "", instagram: f.instagram.value.trim(), address: f.address.value.trim(), terms: f.terms.value.trim(), logo: S.logo || "" }); toast("ذخیره شد"); };
+    DB.save("settings", { ...shop(), id: "shop", name: f.name.value.trim() || "گالری ولور", phones, phone: phones[0] ? phones[0].n : "", instagram: f.instagram.value.trim(), website: f.website.value.trim(), thanks: f.thanks.value.trim(), address: f.address.value.trim(), terms: f.terms.value.trim(), logo: S.logo || "" }); toast("ذخیره شد"); };
 }
 /* «پنل مدیر» (owner, 2026-11-29: the shop's own people take it over and must be able to run it): add a manager or a seller,
    remove a user (only here, only a manager), and add a device: a link and a QR code that carry this device's GitHub key,
