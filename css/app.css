@@ -398,3 +398,11 @@ img.emb { border-radius: 50%; object-fit: cover; background: #3a4637; }
   .paper::before, .paper::after { display: none; }
   .paper-in { padding: 0; }
 }
+/* the end of a printed invoice: terms, closing line, small signature places, kept together */
+.paper .pt-tail { break-inside: avoid; page-break-inside: avoid; margin-top: 3mm; }
+.paper .terms-h { font-weight: 700; font-size: 10.5px; margin: 0; }
+.paper .terms { margin: 1mm 0 0; padding-inline-start: 4mm; font-size: 9.5px; color: #1d221c; line-height: 1.55; }
+.paper .thanks { margin: 1.5mm 0 0; font-size: 9.5px; text-align: center; }
+.paper .signs { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; margin-top: 2.5mm; }
+.paper .signs div { height: 12mm; border: 1px dashed #bdb9a8; border-radius: 4px; display: flex; align-items: flex-end; justify-content: center; padding: 1mm; font-size: 9px; color: #5f635a; }
+.terms { list-style-type: persian; }

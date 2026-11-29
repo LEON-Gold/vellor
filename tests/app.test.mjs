@@ -166,12 +166,13 @@ try {
   const mig = (await A(recs("invoices"))).find(i => i.note === "قدیمی");
   check("an old payment moved into an invoice of its own", !(await A(recs("payments"))).length && mig && mig.pays[0].amount === 5000000 && mig.pays[0].dir === "in", JSON.stringify(mig));
   // printing on the shop's own A5 paper: nothing of a letterhead or logo, only between the paper's printed header and footer
-  await A(nav("#/settings") + set("#stf [name=top]", "45") + set("#stf [name=bottom]", "55") + set("#stf [name=side]", "8") + "document.getElementById('stf').requestSubmit();" + T(400));
+  await A(nav("#/settings") + set("#stf [name=terms]", "پس از صدور فاکتور امکان عودت وجود ندارد.") + set("#stf [name=thanks]", "خرسندیم که میزبان شما بودیم.") + set("#stf [name=top]", "45") + set("#stf [name=bottom]", "55") + set("#stf [name=side]", "8") + "document.getElementById('stf').requestSubmit();" + T(400));
   const sh = (await A(recs("settings"))).find(x => x.id === "shop");
   check("the letterhead's space saved (45 top, 55 bottom, 8 sides)", sh.mTop === 45 && sh.mBottom === 55 && sh.mSide === 8, JSON.stringify(sh));
   await A(nav("#/print/inv/" + I2.id));
   const pr = await A("return document.querySelector('.paper-in').innerText");
-  check("the invoice: number, date, buyer, sale, purchase, receipt, balances", /شماره ۱۰۰۲/.test(pr) && /مریم احمدی/.test(pr) && /فروش کالا/.test(pr) && /خرید از مشتری/.test(pr) && /رسید ۴۵۶۷۸۹/.test(pr) && /مانده نهایی/.test(pr), pr.slice(0, 300));
+  check("the invoice: number, date, buyer, sale, purchase, receipt, balances, terms, closing line", /امکان عودت/.test(pr) && /خرسندیم/.test(pr) && /شماره ۱۰۰۲/.test(pr) && /مریم احمدی/.test(pr) && /فروش کالا/.test(pr) && /خرید از مشتری/.test(pr) && /رسید ۴۵۶۷۸۹/.test(pr) && /مانده نهایی/.test(pr), pr.slice(0, 300));
+  check("terms, closing line and two small signature places are printed", await A("const t=document.querySelector('.pt-tail');return !!t&&t.querySelectorAll('.signs div').length===2&&/مهر و امضای فروشنده/.test(t.innerText)&&/امضای خریدار/.test(t.innerText)&&Math.round(t.querySelector('.signs div').getBoundingClientRect().height)<70"));
   check("no logo or letterhead on the print page", !(await A("return !!document.querySelector('main img, .paper svg')")) && !/ولور|VELOR/.test(pr));
   check("the page margins are the letterhead's, on every sheet", /@page \{[^}]*size: A5 portrait;[^}]*margin: 45mm 8mm 55mm/.test(await A("return document.getElementById('pagecss').textContent")));
   check("print and invoice page never show who made it", !/دانیال/.test(pr) && !/دانیال/.test(await A(nav("#/inv/" + I2.id) + text)));

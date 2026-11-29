@@ -349,14 +349,20 @@ function printInv(id) {
     <div class="who"><span>خریدار: <b>${esc(p.name || "")}</b></span>${p.phone ? `<span>تلفن: ${faDigits(p.phone)}</span>` : ""}${p.nid ? `<span>کد ملی: ${faDigits(p.nid)}</span>` : ""}</div>
     ${sectionsView(i, 1)}
     <div class="sum"><div class="pays">${i.price ? `<div>قیمت روز طلا (هر گرم ۱۸ عیار): ${fa(i.price)} ریال</div>` : ""}${i.disc ? `<div>تخفیف: ${fa(i.disc)} ریال</div>` : ""}${i.note ? `<div>توضیحات: ${esc(i.note)}</div>` : ""}</div>
-      <div class="nums"><div><span>مانده قبلی</span><b>${balTxt(before)}</b></div><div class="g"><span>این فاکتور</span><b>${balTxt({ r: i.r, g: i.g, fx: i.fxd })}</b></div><div class="g"><span>مانده نهایی</span><b>${balTxt(after)}</b></div></div></div>`);
+      <div class="nums"><div><span>مانده قبلی</span><b>${balTxt(before)}</b></div><div class="g"><span>این فاکتور</span><b>${balTxt({ r: i.r, g: i.g, fx: i.fxd })}</b></div><div class="g"><span>مانده نهایی</span><b>${balTxt(after)}</b></div></div></div>
+    ${tail("امضای خریدار")}`);
 }
+// the end of every printed document: the shop's terms, its closing line and two small places to sign
+function tail(other) { const s = shop();
+  return `<div class="pt-tail">${s.terms ? `<div class="terms-h">توضیحات:</div><ol class="terms">${s.terms.split("\n").filter(x => x.trim()).map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
+    ${s.thanks ? `<p class="thanks">${esc(s.thanks)}</p>` : ""}<div class="signs"><div><span>مهر و امضای فروشنده</span></div><div><span>${other}</span></div></div></div>`; }
 function printParty(id) {
   const p = DB.get("parties", id); if (!p) return go("#/parties");
   const b = balance(id, DB.all("invoices"), DB.all("payments"), p), rows = statement(id);
   printShell(`<div class="pt-head"><b>صورت‌حساب</b><span>${esc(p.name)}</span><span>${dstr(day())}</span></div>
     <table class="items"><thead><tr><th>تاریخ</th><th>شرح</th><th>ریال</th><th>گرم</th></tr></thead><tbody>${rows.map(r => `<tr><td>${dstr(r.day)}</td><td>${esc(faDigits(r.t))}</td><td>${r.r ? fa(Math.abs(r.r)) + (r.r > 0 ? " بد" : " بس") : ""}</td><td>${Math.abs(r.g) >= 0.0005 ? gr(Math.abs(r.g)) + (r.g > 0 ? " بد" : " بس") : ""}</td></tr>`).join("")}</tbody></table>
-    <div class="sum"><div class="pays"><div>بد = بدهکار، بس = بستانکار</div></div><div class="nums"><div class="g"><span>مانده</span><b>${balTxt(b)}</b></div></div></div>`);
+    <div class="sum"><div class="pays"><div>بد = بدهکار، بس = بستانکار</div></div><div class="nums"><div class="g"><span>مانده</span><b>${balTxt(b)}</b></div></div></div>
+    ${tail("امضای طرف‌حساب")}`);
 }
 const balTxt = b => effectHTML(b).replace(/<br>/g, " · ");
 function printShell(html) {
@@ -591,14 +597,15 @@ function moreView() {
 }
 function settingsView() {
   const s = shop(), m = PM();
-  shell("تنظیمات چاپ", `<form id="stf" class="stack"><section class="card"><h2>مغازه</h2><div class="grid">${field("نام مغازه", "name", s.name || "ولور", { wide: 1 })}</div></section>
+  shell("تنظیمات چاپ", `<form id="stf" class="stack"><section class="card"><h2>مغازه</h2><div class="grid">${field("نام مغازه", "name", s.name || "ولور", { wide: 1 })}
+    <label class="f wide"><span>توضیحات پایین فاکتور (هر خط یک بند)</span><textarea name="terms" rows="4">${esc(s.terms || "")}</textarea></label>${field("جمله‌ی پایان فاکتور", "thanks", s.thanks, { wide: 1 })}</div></section>
     <section class="card"><h2>جای سربرگ روی کاغذ A5</h2><p class="note">فاکتور روی سربرگ چاپ‌شده‌ی مغازه چاپ می‌شود. بنویسید چند میلی‌متر از بالا و پایین برگه را سربرگ گرفته؛ فاکتور فقط بین این دو چاپ می‌شود و اگر جا نشد به برگه‌ی دوم می‌رود (با همین فاصله‌ها). برگه‌ی A5 ‏۲۱۰ میلی‌متر بلندی و ۱۴۸ میلی‌متر پهنا دارد.</p>
     <div class="grid">${field("از بالا (میلی‌متر)", "top", fa(m.top, 1), { num: 1 })}${field("از پایین (میلی‌متر)", "bottom", fa(m.bottom, 1), { num: 1 })}${field("حاشیه‌ی دو کناره (میلی‌متر)", "side", fa(m.side, 1), { num: 1 })}</div>
     <p class="note">در پنجره‌ی چاپ مرورگر: کاغذ A5، و اندازه ۱۰۰٪ (Actual size). حاشیه‌ها را خود اپ می‌دهد.</p></section>
     <div class="actions"><button class="btn pri">ذخیره</button></div></form>`, { back: 1 });
   $("#stf").onsubmit = e => { e.preventDefault(); const f = e.target, t = num(f.top.value), b = num(f.bottom.value), sd = num(f.side.value);
     if (t < 0 || b < 0 || sd < 0 || t + b > 170 || sd > 40) return toast("این فاصله‌ها جای فاکتور را نمی‌گذارند؛ از بالا و پایین با هم کمتر از ۱۷ سانت باشد", 1);
-    DB.save("settings", { ...shop(), id: "shop", name: f.name.value.trim() || "ولور", mTop: Math.round(t * 10) / 10, mBottom: Math.round(b * 10) / 10, mSide: Math.round(sd * 10) / 10 }); toast("ذخیره شد"); };
+    DB.save("settings", { ...shop(), id: "shop", name: f.name.value.trim() || "ولور", terms: f.terms.value.trim(), thanks: f.thanks.value.trim(), mTop: Math.round(t * 10) / 10, mBottom: Math.round(b * 10) / 10, mSide: Math.round(sd * 10) / 10 }); toast("ذخیره شد"); };
 }
 /* «پنل مدیر» (owner, 2026-11-29: the shop's own people take it over and must be able to run it): add a manager or a seller,
    remove a user (only here, only a manager), and add a device: a link and a QR code that carry this device's GitHub key,
