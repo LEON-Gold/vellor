@@ -3,7 +3,7 @@
 // invoice and pays by card with its receipt, a colleague's wholesale invoice has melt and dollars, the report splits by
 // person, the print shows no seller; Danial's device joins by link and sells. A stand-in plays GitHub.
 // node tests/app.test.mjs   (Chrome; WIDTH=1366 for a laptop browser, SHOT_DIR=<dir> for screenshots)
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -38,7 +38,10 @@ const gh = http.createServer(async (q, r) => {
   r.writeHead(200, { ...H, "Content-Type": "application/json" }); r.end(JSON.stringify({ content: { sha: s } }));
 }).listen(8791);
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".png": "image/png", ".webmanifest": "application/manifest+json" };
-const site = http.createServer((q, r) => { const p = decodeURIComponent(new URL(q.url, "http://x").pathname), f = path.join(root, p === "/" ? "index.html" : p);
+const POUT = fs.mkdtempSync(path.join(os.tmpdir(), "vellor-p-")), PDATA = fs.mkdtempSync(path.join(os.tmpdir(), "vellor-d-"));
+const site = http.createServer((q, r) => { const p = decodeURIComponent(new URL(q.url, "http://x").pathname); let f = p.startsWith("/p/") ? path.join(POUT, p.slice(3)) : path.join(root, p === "/" ? "index.html" : p);
+  if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, "index.html");
+  if (p.startsWith("/p/") && fs.existsSync(f)) { r.writeHead(200, { "Content-Type": f.endsWith(".jpg") ? "image/jpeg" : "application/json" }); return r.end(fs.readFileSync(f)); }
   if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory() || p.includes("/tests/")) { r.writeHead(404); return r.end(); }
   r.writeHead(200, { "Content-Type": TYPES[path.extname(f)] || "application/octet-stream" }); r.end(fs.readFileSync(f)); }).listen(8773);
 
@@ -46,10 +49,11 @@ const prof = fs.mkdtempSync(path.join(os.tmpdir(), "vellor-app-"));
 const chrome = spawn(CHROME, ["--headless=new", "--disable-gpu", `--user-data-dir=${prof}`, "--remote-debugging-port=9343", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "about:blank"], { stdio: "ignore" });
 let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); try { ver = await (await fetch("http://127.0.0.1:9343/json/version")).json(); } catch {} }
 const ws = new WebSocket(ver.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
-let id = 0; const wait = new Map(), errors = [];
+let id = 0; const wait = new Map(), errors = [], asked = [];
 ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && wait.has(m.id)) { wait.get(m.id)(m); wait.delete(m.id); }
   if (m.method === "Runtime.exceptionThrown") errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
   if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") errors.push(m.params.args.map(a => a.value || a.description).join(" "));
+  if (m.method === "Fetch.requestPaused") { asked.push(m.params.request.url); send("Fetch.failRequest", { requestId: m.params.requestId, errorReason: "Aborted" }, m.sessionId); }
   if (m.method === "Page.javascriptDialogOpening") send("Page.handleJavaScriptDialog", { accept: true, promptText: "5678" }, m.sessionId); };
 const send = (method, params = {}, sessionId) => new Promise(r => { const i = ++id; wait.set(i, r); ws.send(JSON.stringify({ id: i, method, params, sessionId })); });
 async function device(origin, hash = "") {
@@ -64,8 +68,9 @@ async function device(origin, hash = "") {
     if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || "eval failed"); return r.result.result.value; };
   ev.pdf = async name => { if (!SHOTS) return; const { result } = await send("Page.printToPDF", { preferCSSPageSize: true, printBackground: true }, sessionId); fs.writeFileSync(path.join(SHOTS, name), Buffer.from(result.data, "base64")); };
   ev.shot = async name => { if (!SHOTS) return; const { result } = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: W < 900 }, sessionId); fs.writeFileSync(path.join(SHOTS, name), Buffer.from(result.data, "base64")); };
-  return ev;
+  ev.sid = sessionId; return ev;
 }
+const document_has_form = t => /ثبت و ارسال برای ولور/.test(t);
 const T = ms => `await new Promise(r=>setTimeout(r,${ms}));`;
 const set = (sel, v) => `{const e=document.querySelector(${JSON.stringify(sel)});e.value=${JSON.stringify(v)};e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))}`;
 const click = sel => `document.querySelector(${JSON.stringify(sel)}).click();`;
@@ -186,6 +191,58 @@ try {
   await A.pdf("06-print-bw.pdf"); await A.shot("06-print-bw.png");
   await A("document.querySelector('[data-act=pmode][data-m=c]').click();" + T(150));
   check("back to colour", await A("return !document.querySelector('.paper').classList.contains('bw')"));
+
+  // «حساب من»: the shop makes Maryam's link; the site is built from the shared data; she sees her invoice and the vitrin,
+  // is asked for her missing address first, sends it on WhatsApp, and the shop adds it with one tap
+  await A(`const b=await (await fetch('../icon-180.png'.replace('../',''))).blob();const ph=await __vellor.DB.addPhoto(b);const p=__vellor.DB.all('products')[0];__vellor.DB.save('products',{...p,photo:ph});const sh=__vellor.DB.get('settings','shop');__vellor.DB.save('settings',{...sh,phones:[{n:'02122223333',label:'تلفن'},{n:'09120001122',label:'واتساپ'}]});` + T(200));
+  await A(nav("#/party/" + M.id));
+  check("party page offers a «حساب من» link and says the address is missing", /حساب من/.test(await A(text)) && /نشانی/.test(await A("return document.querySelector('[data-act=hmake]').closest('.card').innerText")));
+  await A(click("[data-act=hmake]") + T(300));
+  const key = (await A(recs("parties"))).find(x => x.id === M.id).portal.k;
+  check("link made, with WhatsApp and copy buttons", key && key.length >= 20 && await A("return !!document.querySelector('a[href^=\"https://wa.me/989121234567\"]')&&!!document.querySelector('[data-act=hcopy]')"));
+  await A("await __vellor.DB.sync();" + T(300));
+  fs.writeFileSync(path.join(PDATA, "db.json"), Buffer.from(files.get("db.json").b64, "base64")); fs.mkdirSync(path.join(PDATA, "photos"), { recursive: true });
+  for (const [k, f] of files) if (k.startsWith("photos/")) fs.writeFileSync(path.join(PDATA, k), Buffer.from(f.b64, "base64"));
+  const build = () => execFileSync(process.execPath, [path.join(root, "tools/portal.mjs"), PDATA, POUT], { encoding: "utf8" });
+  const built = build();
+  check("built: one vitrin piece, one customer page", /vitrin 1 pieces, 1 customer page/.test(built), built);
+  const pub = fs.readdirSync(path.join(POUT, "i")).map(f => fs.readFileSync(path.join(POUT, "i", f), "utf8")).join() + fs.readFileSync(path.join(POUT, "v.json"), "utf8");
+  check("nothing readable about a customer is published; no ID photo", !/مریم|0499370899|09121234567/.test(pub) && !fs.readdirSync(path.join(POUT, "ph")).includes(M.idPhoto + ".jpg") && fs.readdirSync(path.join(POUT, "ph")).length === 1);
+  const C = await device("http://localhost:8773", `hesab/#${M.id}.${key}`); await C(T(800));
+  await send("Fetch.enable", { patterns: [{ urlPattern: "*wa.me*" }] }, C.sid);
+  check("customer: asked first for the missing address only", await C("return !!document.querySelector('#hf [name=address]')&&!document.querySelector('#hf [name=nid]')&&/مریم احمدی/.test(document.body.innerText)"));
+  await C(set("#hf [name=address]", "کوتاه") + "document.getElementById('hf').requestSubmit();" + T(300));
+  check("a too-short address is refused", await C("return !document.getElementById('he').hidden"));
+  await C(set("#hf [name=address]", "تهران، خیابان صادقیه، کوچه‌ی یاس، پلاک ۱۲") + "document.getElementById('hf').requestSubmit();" + T(900));
+  const wa = decodeURIComponent((asked.find(u => u.includes("wa.me")) || "").split("text=")[1] || "");
+  check("WhatsApp opens to the shop with her details and a link for the app", /^https:\/\/wa\.me\/98/.test(asked[0] || "") && /صادقیه/.test(wa) && /#fill=/.test(wa), (asked[0] || "").slice(0, 80));
+  await send("Page.navigate", { url: `http://localhost:8773/hesab/?r=${Date.now()}#${M.id}.${key}` }, C.sid); await C(T(1200));
+  const ct = await C("return document.body.innerText");
+  check("then straight to her invoices: number, date, total", /فاکتور ۱۰۰۲/.test(ct) && /ریال/.test(ct) && !document_has_form(ct), ct.slice(0, 200));
+  await C(click("[data-a=inv]") + T(300));
+  const it = await C("return document.body.innerText");
+  check("an invoice opens: its pieces, the old gold bought from her, the card payment, the effect", /کالاها/.test(it) && /طلای شما/.test(it) && /کارت به کارت/.test(it) && /اثر در حساب شما/.test(it) && !/دانیال|سود خالص|مشتری تک/.test(it), it.slice(0, 300));
+  await C("history.back();" + T(300) + click("[data-a=tab][data-k=vit]") + T(300));
+  check("the vitrin shows the piece with its photo", await C("return document.querySelectorAll('.hs-piece img').length===1"));
+  await C(click("[data-a=piece]") + T(300));
+  check("a piece: models, weights and a WhatsApp question", await C("return /گرم/.test(document.body.innerText)&&!!document.querySelector('a[href^=\"https://wa.me/\"]')"));
+  await C("history.back();" + T(300) + click("[data-a=tab][data-k=me]") + T(300));
+  check("her account: balance and the sent address «در حال ثبت»", await C("return /بدهی شما به ولور|طلب شما از ولور|تسویه/.test(document.body.innerText)&&/در حال ثبت/.test(document.body.innerText)"));
+  await C.shot("09-hesab-me.png");
+  // the shop opens the link from her message
+  await A(nav("#fill=" + wa.split("#fill=")[1].trim()) + T(500));
+  check("the shop sees her address, checked as genuine", /صادقیه/.test(await A(text)) && await A("return !!document.querySelector('[data-act=hfill]')"));
+  await A(click("[data-act=hfill]") + T(300));
+  check("one tap adds it to her record", /صادقیه/.test((await A(recs("parties"))).find(x => x.id === M.id).address || ""));
+  await A(nav("#fill=" + wa.split("#fill=")[1].trim().replace(/.$/, c => c === "A" ? "B" : "A")) + T(500));
+  check("a changed message is refused", !(await A("return !!document.querySelector('[data-act=hfill]')")));
+  // a new link stops the old one
+  await A(nav("#/party/" + M.id) + click("[data-act=hnew]") + T(300) + "await __vellor.DB.sync();" + T(300));
+  fs.writeFileSync(path.join(PDATA, "db.json"), Buffer.from(files.get("db.json").b64, "base64")); build();
+  await send("Page.navigate", { url: `http://localhost:8773/hesab/?r=${Date.now()}#${M.id}.${key}` }, C.sid); await C(T(1200));
+  check("the old link no longer opens her account", /دیگر کار نمی‌کند/.test(await C("return document.body.innerText")));
+  await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }, C.sid);
+  await C("localStorage.clear();"); await send("Page.navigate", { url: `http://localhost:8773/hesab/` }, C.sid); await C(T(1200)); await C.shot("09-hesab-vitrin.png");
 
   // today's report, by person
   const rep = await A(nav("#/report") + text);

@@ -1,6 +1,7 @@
 // Vellor gallery accounting: screens. Data lives in store.js, arithmetic in calc.js.
 import * as DB from "./store.js";
 import * as J from "./jalali.js";
+import { newSecret, unpackFill } from "./portal-crypto.js";
 import { num, digits, fa, gr, r0, g3, faDigits, lab, FX, fxName, fxFmt, itemCalc, buyCalc, meltCalc, invCalc, normalize, addBal, balance, priceOn, period, report, stock, holdings, nidOk, cardOk, latin } from "./calc.js";
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -388,7 +389,7 @@ function partiesView() {
     <div class="seg">${[["all", "همه"], ["retail", "مشتری تک"], ["colleague", "همکار"], ["supplier", "تأمین‌کننده"]].map(([x, t]) => `<button data-act="pkind" data-k="${x}" class="${k === x ? "on" : ""}">${t}</button>`).join("")}</div>
     <div class="seg">${[["all", "همه"], ["dr", "بدهکار"], ["cr", "بستانکار"], ["zero", "تسویه"]].map(([x, t]) => `<button data-act="pfilt" data-k="${x}" class="${f === x ? "on" : ""}">${t}</button>`).join("")}</div>
     <select id="ps" aria-label="ترتیب"><option value="az">ترتیب الفبا</option><option value="new"${S.ps === "new" ? " selected" : ""}>تازه‌ترین</option><option value="big"${S.ps === "big" ? " selected" : ""}>بیشترین مانده</option></select></div>
-    <a class="btn wide" href="#/party/new/edit">+ طرف‌حساب جدید</a>
+    <div class="quick"><a class="btn" href="#/party/new/edit">+ طرف‌حساب جدید</a><a class="btn ghost" href="#/fill">ثبت پیام مشتری</a></div>
     ${L.length ? `<div class="list">${L.map(({ p, b }) => `<a class="row" href="#/party/${p.id}"><span class="t">${esc(p.name)}<em class="tag">${KIND[kindOf(p)]}</em></span><span class="s">${esc(faDigits(p.phone || ""))}</span><span class="v">${balParts(b)}</span></a>`).join("")}</div>` : `<p class="empty">طرف‌حسابی پیدا نشد.</p>`}`);
   const pq = $("#pq"); pq.oninput = () => { S.pq = pq.value; const c = pq.selectionStart; partiesView(); const n = $("#pq"); n.focus(); n.setSelectionRange(c, c); };
   $("#ps").onchange = e => { S.ps = e.target.value; partiesView(); };
@@ -406,8 +407,39 @@ function partyView(id) {
   shell(p.name, `<section class="card"><div class="balrow">${balParts(b)}</div><div class="kv"><span>نوع</span><b>${KIND[kindOf(p)]}</b></div>
     ${p.phone ? `<div class="kv"><span>تلفن</span><a href="tel:${esc(digits(p.phone))}">${esc(faDigits(p.phone))}</a></div>` : ""}${p.nid ? `<div class="kv"><span>کد ملی</span><b>${faDigits(p.nid)}</b></div>` : ""}${p.address ? `<div class="kv"><span>نشانی</span><b>${esc(p.address)}</b></div>` : ""}${p.note ? `<div class="kv"><span>یادداشت</span><b>${esc(p.note)}</b></div>` : ""}
     ${p.idPhoto ? `<figure class="ph idcard"><img data-photo="${esc(p.idPhoto)}" alt="تصویر کارت ملی"><figcaption>کارت ملی</figcaption></figure>` : `<p class="note">تصویر کارت ملی ندارد.</p>`}</section>
+    ${portalCard(p)}
     <div class="quick"><a class="btn pri" href="#/inv/new?party=${id}">+ فاکتور</a><a class="btn" href="#/party/${id}/edit">ویرایش</a><a class="btn" href="#/print/party/${id}">چاپ صورت‌حساب</a></div>
     <section class="card"><h2>گردش حساب</h2>${rows.length ? `<div class="list">${rows.map(r => `<a class="row" href="${r.href}"><span class="t">${esc(faDigits(r.t))}</span><span class="s">${dstr(r.day)}</span><span class="v"><small>${effect(r.r, r.g, r.fxd)}</small></span></a>`).join("")}</div>` : `<p class="empty">هنوز سندی ندارد.</p>`}</section>`, { back: 1 });
+}
+/* «حساب من» (owner, 2026-12-02): a customer's own page with the vitrin, their invoices and balance, opened by a link that
+   carries a secret only they get. Made and sent from here; a new link stops the old one. What changes here reaches their
+   page within a few minutes (it is rebuilt on GitHub every few minutes). */
+const portalOn = p => !!(p && p.portal && !p.portal.off && p.portal.k);
+const portalLink = p => new URL("hesab/", location.href).href.split("#")[0] + "#" + p.id + "." + p.portal.k;
+const waTo = (phone, text) => { const d = digits(phone); return /^0?9\d{9}$/.test(d) ? `https://wa.me/98${d.replace(/^0/, "")}?text=${encodeURIComponent(text)}` : ""; };
+const portalMsg = p => `سلام ${p.name}،\nاین لینک «حساب من» شما در ولور است. فاکتورهای خرید، حساب و ویترین ولور را این‌جا می‌بینید:\n${portalLink(p)}`;
+function portalCard(p) {
+  const need = [!/^0?9\d{9}$|^0\d{10}$/.test(p.phone || "") && "موبایل", !/^\d{10}$/.test(p.nid || "") && "کد ملی", !(p.address || "").trim() && "نشانی"].filter(Boolean);
+  if (!portalOn(p)) return `<section class="card"><h2>حساب من</h2><p class="note">یک لینک برای مشتری: فاکتورهای خرید، حساب و ویترین ولور را روی گوشی خودش می‌بیند.${need.length ? ` بار اول از او خواسته می‌شود ${need.join("، ")} را بنویسد.` : ""}</p>
+    <button class="btn pri wide" data-act="hmake" data-id="${p.id}">ساختن لینک حساب من</button></section>`;
+  const wa = waTo(p.phone, portalMsg(p));
+  return `<section class="card"><h2>حساب من</h2><p class="note">لینک ساخته شده. تغییرها چند دقیقه بعد در صفحه‌ی مشتری دیده می‌شود.${need.length ? ` ناقص: ${need.join("، ")}؛ بار اول از مشتری خواسته می‌شود.` : ""}</p>
+    <div class="quick">${wa ? `<a class="btn pri" href="${esc(wa)}" target="_blank" rel="noopener">فرستادن در واتساپ</a>` : ""}<button class="btn" data-act="hcopy" data-id="${p.id}">کپی لینک</button>${isOwner() ? `<button class="btn ghost" data-act="hnew" data-id="${p.id}">لینک تازه</button><button class="btn danger" data-act="hoff" data-id="${p.id}">بستن</button>` : ""}</div><p class="note" id="hl"></p></section>`;
+}
+// what a customer sent from «حساب من» (their missing details, signed with their link's secret): checked, shown, added with one tap
+async function fillView(pack) {
+  const j = pack ? await unpackFill(pack, pid => { const x = DB.get("parties", pid); return portalOn(x) ? x.portal.k : ""; }) : null;
+  const p = j && DB.get("parties", j.p), L = { phone: "موبایل", nid: "کد ملی", address: "نشانی" };
+  if (!p) return shell("اطلاعات مشتری", `${pack ? `<section class="card"><p class="note">این پیام درست نیست، یا لینک «حساب من» این مشتری بعد از آن عوض شده.</p></section>` : ""}
+    <form id="fpf" class="stack"><section class="card"><h2>ثبت پیام مشتری</h2><p class="note">پیام واتساپ مشتری را (یا فقط لینکِ آخرش را) این‌جا بچسبانید.</p><label class="f wide"><textarea name="m" rows="4" dir="ltr"></textarea></label></section>
+    <div class="actions"><button class="btn pri">بررسی</button></div></form>`, { back: 1 }), ($("#fpf").onsubmit = e => { e.preventDefault(); const m = /#fill=([\w-]+\.[\w-]+)/.exec(e.target.m.value) || /([\w-]{20,}\.[\w-]{20,22})/.exec(e.target.m.value); fillView(m ? m[1] : "x.y"); });
+  const F = Object.fromEntries(Object.entries(j.f || {}).filter(([k, v]) => L[k] && String(v || "").trim()).map(([k, v]) => [k, k === "address" ? String(v).trim().slice(0, 300) : digits(v)]));
+  const bad = (F.nid && !nidOk(F.nid)) || (F.phone && !/^0?9\d{9}$/.test(F.phone)), dup = F.nid && DB.all("parties").find(x => x.nid === F.nid && x.id !== p.id);
+  shell("اطلاعات مشتری", `<section class="card"><h2>${esc(p.name)}</h2><p class="note">از «حساب من» فرستاده شده، ${dstr(J.dayOf(new Date(j.t)))}.</p>
+    ${Object.entries(F).map(([k, v]) => `<div class="kv"><span>${L[k]}</span><b>${esc(k === "address" ? v : faDigits(v))}${p[k] && p[k] !== v ? `<small class="sub">الان: ${esc(k === "address" ? p[k] : faDigits(p[k]))}</small>` : ""}</b></div>`).join("") || `<p class="note">چیزی در آن نیست.</p>`}</section>
+    ${bad ? `<p class="note dr">کد ملی یا موبایل درست نیست؛ ثبت نمی‌شود.</p>` : dup ? `<p class="note dr">این کد ملی برای «${esc(dup.name)}» ثبت شده.</p>` : ""}
+    <div class="actions">${!bad && !dup && Object.keys(F).length ? `<button class="btn pri" data-act="hfill">ثبت در پرونده</button>` : ""}<a class="btn ghost" href="#/party/${p.id}">پرونده‌ی مشتری</a></div>`, { back: 1 });
+  S.fill = { id: p.id, F };
 }
 function partyForm(id, params) {
   const old = id !== "new" ? DB.get("parties", id) : null, p = old || { name: params.get("name") || "" };
@@ -512,7 +544,7 @@ function productForm(id) {
     ${field("حد سفارش (وقتی موجودی به این عدد رسید)", "minQty", p.minQty ? faDigits(p.minQty) : "", { num: 1 })}</div></section>
     <section class="card"><h2>مدل‌ها (سایز، وزن، تعداد)</h2><p class="note">هر مدل یک ردیف: مثلاً النگو سایز ۶۰، ۱۲ گرم، ۳ عدد. «تعداد اول» یعنی چند عدد الان دارید؛ ورود و فروش بعدی از فاکتورها خودش حساب می‌شود.</p>
       <div id="vars">${varsHTML()}</div><button type="button" class="btn ghost sm" data-act="addvar">+ ردیف مدل</button></section>
-    <section class="card"><h2>عکس</h2><div id="prb">${S.prPhoto ? `<figure class="ph"><img data-photo="${esc(S.prPhoto)}" alt=""></figure>` : `<p class="note">عکسی ندارد.</p>`}</div><label class="btn"><input type="file" accept="image/*" id="prp" hidden>انتخاب عکس</label></section>
+    <section class="card"><h2>عکس</h2><label class="chk"><input type="checkbox" name="vitrin"${p.vitrin === false ? "" : " checked"}> در ویترین «حساب من» نشان داده شود (وقتی عکس دارد)</label><div id="prb">${S.prPhoto ? `<figure class="ph"><img data-photo="${esc(S.prPhoto)}" alt=""></figure>` : `<p class="note">عکسی ندارد.</p>`}</div><label class="btn"><input type="file" accept="image/*" id="prp" hidden>انتخاب عکس</label></section>
     <div class="actions"><button class="btn pri">ذخیره</button><button type="button" class="btn ghost" data-act="back">انصراف</button>${old ? `<button type="button" class="btn danger" data-act="delprod" data-id="${old.id}">حذف</button>` : ""}</div></form>`, { back: 1, noNav: 1 });
   const f = $("#prf");
   f.addEventListener("input", e => { const t = e.target, i = t.dataset.v; if (i == null) return; S.vars[+i][t.name] = t.name === "size" ? t.value.trim() : num(t.value); });
@@ -522,7 +554,7 @@ function productForm(id) {
     if (!vars.length) return toast("دست‌کم یک مدل با وزن بنویسید", 1);
     let code = latin(f.code.value.trim()); if (!code) code = String(DB.all("products").reduce((m, x) => Math.max(m, +x.code || 0), 100) + 1);
     if (DB.all("products").some(x => x.code === code && x.id !== (old && old.id))) return toast("این کد قبلاً ثبت شده", 1);
-    const rec = DB.save("products", { ...(old || {}), code, name: f.name.value.trim(), cat: f.cat.value, karat: num(f.karat.value) || 18, wage: f.wage.value === "" ? "" : num(f.wage.value), costWage: f.costWage.value === "" ? "" : num(f.costWage.value), minQty: r0(num(f.minQty.value)), variants: vars, photo: S.prPhoto || "" });
+    const rec = DB.save("products", { ...(old || {}), code, name: f.name.value.trim(), cat: f.cat.value, karat: num(f.karat.value) || 18, wage: f.wage.value === "" ? "" : num(f.wage.value), costWage: f.costWage.value === "" ? "" : num(f.costWage.value), minQty: r0(num(f.minQty.value)), variants: vars, photo: S.prPhoto || "", vitrin: f.vitrin.checked });
     S.prFor = null; toast("ذخیره شد"); go("#/product/" + rec.id); };
   hydratePhotos(f);
 }
@@ -691,6 +723,11 @@ document.addEventListener("click", async e => {
     case "cam": openCamera(); break;
     case "rmid": S.idPhoto = ""; $("#idb").innerHTML = idBox(); b.remove(); break;
     case "print": window.print(); break;
+    case "hmake": case "hnew": { const p = DB.get("parties", id); if (!p) break; if (b.dataset.act === "hnew" && !conf("لینک تازه ساخته شود؟ لینک قبلی دیگر باز نمی‌شود.")) break;
+      DB.save("parties", { ...p, portal: { k: newSecret(), at: Date.now() } }); toast("لینک ساخته شد"); render(); break; }
+    case "hoff": { const p = DB.get("parties", id); if (p && conf("«حساب من» این مشتری بسته شود؟ لینکش دیگر باز نمی‌شود.")) { DB.save("parties", { ...p, portal: { off: true } }); render(); } break; }
+    case "hcopy": { const p = DB.get("parties", id), L = portalLink(p); let ok = false; try { await navigator.clipboard.writeText(portalMsg(p)); ok = true; } catch {} $("#hl").textContent = ok ? "کپی شد؛ برای خود مشتری بفرستید." : L; break; }
+    case "hfill": { const f = S.fill, p = f && DB.get("parties", f.id); if (!p) break; DB.save("parties", { ...p, ...f.F }); S.fill = null; toast("در پرونده ثبت شد"); go("#/party/" + p.id); break; }
     case "pmode": { const bw = b.dataset.m === "bw"; lsSet("vellor.print", bw ? "bw" : "c"); $(".paper")?.classList.toggle("bw", bw); $$(".pmode button").forEach(x => { const on = (x.dataset.m === "bw") === bw; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); }); break; }
     case "logout": lsSet("vellor.user", null); render(); break;
     case "theme": { const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = t; lsSet("vellor.theme", t); break; }
@@ -719,6 +756,7 @@ export function render() {
   if (!DB.info().connected && !lsGet("vellor.local") && !DB.count()) return connectView();
   if (!DB.all("users").length) return DB.info().status === "sync" ? (main().innerHTML = `<div class="gate"><p class="note">در حال دریافت اطلاعات…</p></div>`) : ownerSetup();
   if (!me()) return loginView();
+  if (h.startsWith("#fill=")) return fillView(h.slice(6));
   movePayments();
   const [path, qs] = h.slice(1).split("?"), P = new URLSearchParams(qs || ""), seg = path.split("/").filter(Boolean);
   const owner = isOwner(), R = (fn, own) => own && !owner ? homeView() : fn();
@@ -741,6 +779,7 @@ export function render() {
     case "settings": return R(settingsView, 1);
     case "users": return R(usersView, 1);
     case "sync": return syncView();
+    case "fill": return fillView("");
     case "more": return moreView();
     default: return homeView();
   }
