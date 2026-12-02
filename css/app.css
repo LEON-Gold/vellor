@@ -418,3 +418,13 @@ img.emb { border-radius: 50%; object-fit: cover; background: #3a4637; }
 /* «حساب من» on the shop side */
 .chk { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 14px; cursor: pointer; }
 .chk input { width: 20px; height: 20px; accent-color: var(--navy); flex: none; }
+
+/* the vitrin page: pieces with their two ticks */
+.vlist { display: grid; gap: 10px; }
+.vrow2 { display: grid; grid-template-columns: 72px 1fr; gap: 12px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line); }
+.vrow2 .ph { margin: 0; width: 72px; height: 72px; border-radius: 12px; overflow: hidden; background: var(--surface2); display: grid; place-items: center; }
+.vrow2 .ph img { width: 100%; height: 100%; object-fit: cover; } .vrow2 .ph.none span { font-size: 11px; color: var(--muted); }
+.vrow2 .vi { display: grid; gap: 4px; min-width: 0; } .vrow2 .vi a { text-decoration: none; } .vrow2 .vi > span { font-size: 12.5px; color: var(--muted); } .vrow2 .chk { margin: 0; font-size: 13.5px; }
+.row select { min-height: 36px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font-size: 13px; }
+@media (min-width: 900px) { .vlist { grid-template-columns: 1fr 1fr; column-gap: 24px; } }
+.card .list + .btn { margin-top: 26px; }

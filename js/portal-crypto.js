@@ -25,16 +25,17 @@ export async function open(secret, text) {
 
 const hmacKey = async secret => C.subtle.importKey("raw", await sha(`vellor-portal-sign|${secret}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
 export const sign = async (secret, text) => b64u(new Uint8Array(await C.subtle.sign("HMAC", await hmacKey(secret), enc.encode(text)))).slice(0, 22);
-/** what a customer sends: their details, signed with their link's secret */
-export async function packFill(pid, secret, fields) {
-  const body = b64u(enc.encode(JSON.stringify({ p: pid, f: fields, t: Date.now() })));
+/** what a customer sends (`k`: "fill" = their missing details, "order" = an order), signed with their link's secret */
+export async function packMsg(pid, secret, k, data) {
+  const body = b64u(enc.encode(JSON.stringify({ p: pid, k, f: data, t: Date.now(), n: b64u(C.getRandomValues(new Uint8Array(6))) })));
   return body + "." + await sign(secret, body);
 }
+export const packFill = (pid, secret, fields) => packMsg(pid, secret, "fill", fields);
 /** the shop's side: reads a sent pack; `secretOf(pid)` gives that customer's current secret. null when it is not genuine */
 export async function unpackFill(pack, secretOf) {
   try {
     const [body, sig] = String(pack).split("."), j = JSON.parse(dec.decode(unb64u(body))), s = secretOf(j.p);
     if (!s || sig !== await sign(s, body)) return null;
-    return j;
+    return { k: "fill", ...j };
   } catch { return null; }
 }

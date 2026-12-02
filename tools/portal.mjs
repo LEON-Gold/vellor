@@ -8,7 +8,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { invCalc, balance, fa, gr, faDigits, lab, meltCalc, fxName, fxFmt, FX } from "../js/calc.js";
+import { invCalc, balance, stock, fa, gr, faDigits, lab, meltCalc, fxName, fxFmt, FX } from "../js/calc.js";
 import * as J from "../js/jalali.js";
 import { seal, fileOf } from "../js/portal-crypto.js";
 
@@ -60,12 +60,16 @@ fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(path.join(out, "i"), { recursive: true }); fs.mkdirSync(path.join(out, "ph"), { recursive: true });
 
 // ---- the vitrin ----
+// a piece is in it when it has a photo and «در ویترین» is ticked; out of stock it stays, tagged «ناموجود · قابل سفارش»,
+// when «وقتی تمام شد هم نشان بده» is ticked (owner, 2026-12-02: a customer may want to order it again), else it leaves
 const photoIn = id => path.join(src, "photos", id + ".jpg");
-const pieces = all("products").filter(p => p.photo && p.vitrin !== false && fs.existsSync(photoIn(p.photo)))
-  .sort((a, b) => (b.c || b.u || 0) - (a.c || a.u || 0))
-  .map(p => { fs.copyFileSync(photoIn(p.photo), path.join(out, "ph", p.photo + ".jpg"));
-    return { id: p.id, code: faDigits(p.code || ""), name: p.name || "", cat: p.cat || "", catName: catName(p.cat), karat: fa(p.karat || 18), photo: "ph/" + p.photo + ".jpg",
-      models: (p.variants || []).filter(v => +v.weight > 0).map(v => ({ size: faDigits(v.size || ""), weight: gr(v.weight) })) }; });
+const PRODS = all("products"), SK = stock(PRODS, all("invoices"));
+const pubPhoto = id => { if (!id || !fs.existsSync(photoIn(id))) return ""; const f = path.join(out, "ph", id + ".jpg"); if (!fs.existsSync(f)) fs.copyFileSync(photoIn(id), f); return "ph/" + id + ".jpg"; };
+const pieceOf = p => { const X = SK[p.id] || { qty: 0, v: {} };
+  return { id: p.id, code: faDigits(p.code || ""), name: p.name || "", cat: p.cat || "", catName: catName(p.cat), karat: fa(p.karat || 18), photo: pubPhoto(p.photo), out: X.qty <= 0,
+    models: (p.variants || []).filter(v => +v.weight > 0).map(v => ({ id: v.id, size: faDigits(v.size || ""), weight: gr(v.weight), out: (X.v[v.id] || 0) <= 0 })) }; };
+const pieces = PRODS.filter(p => p.photo && p.vitrin !== false && fs.existsSync(photoIn(p.photo)) && ((SK[p.id] || {}).qty > 0 || p.vOrder !== false))
+  .sort((a, b) => ((SK[a.id] || {}).qty <= 0) - ((SK[b.id] || {}).qty <= 0) || (b.c || b.u || 0) - (a.c || a.u || 0)).map(pieceOf);
 const at = new Date().toISOString();
 fs.writeFileSync(path.join(out, "v.json"), JSON.stringify({ at, shop: shopPub, cats: [...new Set(pieces.map(p => p.cat))].map(k => ({ k, name: catName(k) })).filter(c => c.name), pieces }));
 
@@ -79,12 +83,21 @@ for (const p of all("parties")) {
     total: i.saleR ? rial(i.saleR) : i.saleG ? gr(i.saleG) + " گرم" : "", pieces: i.items.filter(l => l.dir !== "in").reduce((a, l) => a + (+l.qty || 1), 0),
     price: i.price ? rial(i.price) : "", disc: i.disc ? rial(i.disc) : "", note: i.note || "", effect: effectWords({ r: i.r, g: i.g, fx: i.fxd }), secs: sections(i),
     first: (i.items.map(l => l.dir !== "in" && l.productId && pieces.find(x => x.id === l.productId)).find(Boolean) || {}).photo || "" }));
+  // «کلکسیون»: every piece they bought from the shop, newest first, to look at again and order again
+  const coll = new Map();
+  for (const { i } of mine) for (const l of i.items) { if (l.dir === "in") continue; const pr = l.productId && get("products", l.productId), key = pr ? pr.id : "d:" + (l.desc || l.cat);
+    if (!coll.has(key)) coll.set(key, { key, productId: pr ? pr.id : "", name: pr ? pr.name : faDigits(l.desc || catName(l.cat)), code: pr ? faDigits(pr.code || "") : "", photo: pr ? pubPhoto(pr.photo) : "",
+      size: faDigits(l.size || ""), variantId: l.variantId || "", weight: gr(l.weight), karat: fa(l.karat || 18), day: dstr(i.day), n: 0, models: pr ? pieceOf(pr).models : [] });
+    coll.get(key).n += +l.qty || 1; }
+  const ST = { new: "ثبت شد", make: "در حال ساخت", ready: "آماده‌ی تحویل", done: "تحویل شد", cancel: "لغو شد" };
+  const orders = all("orders").filter(o => o.partyId === p.id).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 30)
+    .map(o => ({ id: o.id, n: o.n || "", day: o.day ? dstr(o.day) : "", name: o.name || "", size: faDigits(o.size || ""), qty: fa(o.qty || 1), st: o.status || "new", stName: ST[o.status || "new"] || "", photo: o.productId ? pubPhoto((get("products", o.productId) || {}).photo) : "" }));
   const need = [["phone", !/^0?9\d{9}$|^0\d{10}$/.test(String(p.phone || ""))], ["nid", !/^\d{10}$/.test(String(p.nid || ""))], ["address", !String(p.address || "").trim()]].filter(x => x[1]).map(x => x[0]);
   const doc = { v: 1, at, shop: shopPub, me: { id: p.id, name: p.name || "", phone: faDigits(p.phone || ""), nid: faDigits(p.nid || ""), address: p.address || "" }, need,
-    bal: balWords(balance(p.id, INV, PAYS, p)), invoices };
+    bal: balWords(balance(p.id, INV, PAYS, p)), invoices, coll: [...coll.values()], orders };
   fs.writeFileSync(path.join(out, "i", await fileOf(p.id, k) + ".json"), await seal(k, doc)); n++;
 }
 // the inputs' fingerprint: the data and the photos used (not the encrypted files, which differ on every run)
-const stamp = crypto.createHash("sha256").update(raw).update(pieces.map(p => p.photo).join()).update(process.env.APP_SHA || "").digest("hex");
+const stamp = crypto.createHash("sha256").update(raw).update(fs.readdirSync(path.join(out, "ph")).sort().join()).update(process.env.APP_SHA || "").digest("hex");
 fs.writeFileSync(path.join(out, "stamp.txt"), stamp);
 console.log(`vitrin ${pieces.length} pieces, ${n} customer page(s), stamp ${stamp.slice(0, 12)}`);

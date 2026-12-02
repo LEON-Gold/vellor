@@ -5,7 +5,7 @@
 // Photos (ID cards, products) are separate files under photos/ in the same repo.
 
 const CFG = { owner: "LEON-Gold", repo: "vellor-data", branch: "main", file: "db.json" };
-export const COLS = ["parties", "invoices", "payments", "products", "expenses", "prices", "users", "settings"];
+export const COLS = ["parties", "invoices", "payments", "products", "expenses", "prices", "users", "settings", "orders"];
 const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
 // tests point this at a stand-in for GitHub
