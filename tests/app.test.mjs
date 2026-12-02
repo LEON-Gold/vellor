@@ -179,6 +179,13 @@ try {
   check("party kind is not printed", !/مشتری تک|همکار/.test(pr));
   await A(nav("#/print/inv/" + I2.id)); await A.pdf("06-print.pdf");
   await A(nav("#/print/inv/" + I2.id)); await A.shot("06-print.png");
+  // colour or black-and-white print, remembered on the device
+  await A("document.querySelector('[data-act=pmode][data-m=bw]').click();" + T(150));
+  check("black-and-white: no colour left on the sheet", await A("const p=document.querySelector('.paper');if(!p.classList.contains('bw'))return false;return [...p.querySelectorAll('.paper-in *')].every(e=>{const s=getComputedStyle(e);return /^rgba?\\(0, 0, 0/.test(s.color)&&(s.backgroundColor==='rgba(0, 0, 0, 0)'||s.backgroundColor==='rgb(255, 255, 255)')})"));
+  check("the choice is remembered", await A(nav("#/print/inv/" + I2.id) + "return document.querySelector('.paper').classList.contains('bw')&&document.querySelector('[data-m=bw]').classList.contains('on')"));
+  await A.pdf("06-print-bw.pdf"); await A.shot("06-print-bw.png");
+  await A("document.querySelector('[data-act=pmode][data-m=c]').click();" + T(150));
+  check("back to colour", await A("return !document.querySelector('.paper').classList.contains('bw')"));
 
   // today's report, by person
   const rep = await A(nav("#/report") + text);

@@ -341,6 +341,8 @@ function invView(id) {
 /* ---------- printing on the shop's own A5 paper (owner, 2026-11-30): its header and footer are already printed there, so
    nothing of a letterhead or logo is printed; the invoice flows in the part of the sheet they leave free and goes on to a
    second sheet with the same margins when it is long. The free part is set in «تنظیمات چاپ» (millimetres). ---------- */
+// colour or black-and-white (owner, 2026-12-02: often only a black-and-white printer is at hand); remembered on this device
+const PBW = () => lsGet("vellor.print") === "bw";
 const PM = () => { const s = shop(); return { top: s.mTop ?? 40, bottom: s.mBottom ?? 60, side: s.mSide ?? 10 }; };
 function printInv(id) {
   const raw = DB.get("invoices", id); if (!raw) return go("#/invoices");
@@ -370,8 +372,9 @@ function printShell(html) {
   // the page margins are the letterhead's own: the browser keeps them on every sheet, the second one too
   main().innerHTML = `<style id="pagecss">@media print { @page { size: A5 portrait; margin: ${m.top}mm ${m.side}mm ${m.bottom}mm ${m.side}mm; } }</style>
     <div class="noprint bar"><button class="btn" data-act="back">بازگشت</button><button class="btn pri" data-act="print">چاپ روی سربرگ (A5)</button></div>
+    <div class="noprint pmode"><div class="seg" role="group" aria-label="نوع چاپ">${[["c", "رنگی"], ["bw", "سیاه‌سفید"]].map(([k, t]) => `<button type="button" data-act="pmode" data-m="${k}" class="${PBW() === (k === "bw") ? "on" : ""}" aria-pressed="${PBW() === (k === "bw")}">${t}</button>`).join("")}</div></div>
     <p class="noprint note fnote">قسمت هاشورخورده جای سربرگ چاپ‌شده‌ی مغازه است و چیزی آن‌جا چاپ نمی‌شود. اندازه‌اش در «تنظیمات چاپ» است.</p>
-    <article class="paper" style="--mt:${m.top}mm;--mb:${m.bottom}mm;--ms:${m.side}mm"><div class="paper-in">${html}</div></article>`;
+    <article class="paper${PBW() ? " bw" : ""}" style="--mt:${m.top}mm;--mb:${m.bottom}mm;--ms:${m.side}mm"><div class="paper-in">${html}</div></article>`;
 }
 
 // ---------- parties ----------
@@ -688,6 +691,7 @@ document.addEventListener("click", async e => {
     case "cam": openCamera(); break;
     case "rmid": S.idPhoto = ""; $("#idb").innerHTML = idBox(); b.remove(); break;
     case "print": window.print(); break;
+    case "pmode": { const bw = b.dataset.m === "bw"; lsSet("vellor.print", bw ? "bw" : "c"); $(".paper")?.classList.toggle("bw", bw); $$(".pmode button").forEach(x => { const on = (x.dataset.m === "bw") === bw; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); }); break; }
     case "logout": lsSet("vellor.user", null); render(); break;
     case "theme": { const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = t; lsSet("vellor.theme", t); break; }
     case "syncnow": await DB.sync(); syncView(); break;

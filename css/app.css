@@ -406,3 +406,11 @@ img.emb { border-radius: 50%; object-fit: cover; background: #3a4637; }
 .paper .signs { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; margin-top: 2.5mm; }
 .paper .signs div { height: 12mm; border: 1px dashed #bdb9a8; border-radius: 4px; display: flex; align-items: flex-end; justify-content: center; padding: 1mm; font-size: 9px; color: #5f635a; }
 .terms { list-style-type: persian; }
+
+/* black-and-white print (2026-12-02): pure black on white, no tints or greys, so a mono printer gives sharp lines and no grey wash */
+.pmode { padding: 0 16px 8px; max-width: 360px; margin: 0 auto; }
+.paper.bw { --navy: #000; --line: #000; --muted: #000; --dr: #000; --cr: #000; color: #000; }
+.paper.bw .paper-in *, .paper.bw .paper-in small { color: #000 !important; background: none !important; border-color: #000 !important; box-shadow: none !important; }
+.paper.bw .items th { font-weight: 800; }
+.paper.bw .sum .nums .g { font-weight: 800; }
+.paper.bw img { filter: grayscale(1) contrast(1.2); }
