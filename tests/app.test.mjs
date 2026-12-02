@@ -284,6 +284,27 @@ try {
   await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }, C.sid);
   await C("localStorage.clear();"); await send("Page.navigate", { url: `http://localhost:8773/hesab/` }, C.sid); await C(T(1200)); await C.shot("09-hesab-vitrin.png");
 
+  // «بازار»: Velor's own prices (a fixed copy of the feed's files), the coin bubbles, a chart, and today's price in one tap
+  { const now = Math.round(Date.now() / 60000), it = (name, p, dp, sub = "", group = "gold") => ({ name, sub, group, p, d: Math.round(p * dp / 100), dp, t: "" });
+    const items = { g18: it("طلای ۱۸ عیار", 263505000, 2.1, "هر گرم"), mithqal: it("مثقال طلا", 1141550000, 2.11), emami: it("سکه امامی", 2655300000, 1.57), bahar: it("سکه بهار آزادی", 2577400000, 1.48), nim: it("نیم سکه", 1404000000, 1.26), rob: it("ربع سکه", 763300000, -1.68), gerami: it("سکه گرمی", 389700000, 0),
+      usd: it("دلار", 2950000, 0.01), eur: it("یورو", 3243600, 0.77), aed: it("درهم امارات", 814670, 1.1), ounce: it("انس جهانی طلا", 3664.45, 1.38, "دلار") };
+    const pts = Object.fromEntries(Object.entries(items).map(([k, x]) => [k, Array.from({ length: 200 }, (_, i) => [now - (199 - i) * 10, Math.round(x.p * (1 + Math.sin(i / 17) * 0.01))])]));
+    const days = Object.fromEntries(Object.entries(items).map(([k, x]) => [k, Array.from({ length: 400 }, (_, i) => [new Date(Date.now() - (399 - i) * 864e5).toISOString().slice(0, 10), Math.round(x.p * (0.6 + i / 1000))])]));
+    fs.writeFileSync(path.join(POUT, "m.json"), JSON.stringify({ at: new Date().toISOString(), items, bubble: { emami: { value: 2571703398, r: 83596602, pct: 3.3 }, g18: { value: 260665058, r: 2839942, pct: 1.1 } }, pts }));
+    fs.writeFileSync(path.join(POUT, "mh.json"), JSON.stringify({ day: "x", d: days })); }
+  await A(nav("#/market") + T(600));
+  const mk = await A(text);
+  check("market: 18-karat gram, mithqal, five coins, currencies and the ounce", /۲۶۳٬۵۰۵٬۰۰۰/.test(mk) && /سکه امامی/.test(mk) && /ربع سکه/.test(mk) && /دلار/.test(mk) && /انس/.test(mk) && await A("return document.querySelectorAll('.mkt').length===9"), mk.slice(0, 200));
+  check("coin bubble and the 18-karat bubble against the world ounce", /حباب ۳٫۳٪/.test(mk) && /حباب نسبت به انس جهانی: ۱٫۱٪/.test(mk));
+  await A(click("[data-act=mkset]") + T(300));
+  check("one tap sets today's invoice price from the market", (await A(recs("prices"))).some(x => x.gram === 263505000));
+  await A.shot("10-market.png");
+  await A(nav("#/market/emami") + T(800));
+  check("an item's chart, its lowest, highest and change", await A("return !!document.querySelector('#mkch svg .ln')&&/کمترین/.test(document.body.innerText)&&/ارزش طلای خالص سکه/.test(document.body.innerText)"));
+  await A(click("[data-act=mkr][data-k='1y']") + T(500));
+  check("a year's chart from the daily closes", await A("return document.querySelector('#mkch svg .ln').getAttribute('d').split('L').length>300"));
+  await A.shot("10-market-emami.png");
+
   // today's report, by person
   const rep = await A(nav("#/report") + text);
   check("report: Danial and the manager each on their own row", /دانیال/.test(rep) && /مدیر \(مدیر\)/.test(rep), rep.slice(0, 600));

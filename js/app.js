@@ -53,7 +53,7 @@ function emblem(cls = "") { return `<img class="emb ${cls}" src="logo.jpg" alt="
 const NAV = [["#/", "خانه", "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z", 0, ""], ["#/invoices", "فاکتورها", "M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5", 0, ""],
   ["#/parties", "طرف‌حساب‌ها", "M16 19v-1a4 4 0 0 0-8 0v1M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM20 19v-1a3 3 0 0 0-2-2.8M17 5.2a3 3 0 0 1 0 5.6", 0, ""],
   ["#/report", "سود و گزارش", "M4 20V10M10 20V4M16 20v-7M22 20H2", 1, ""],
-["#/products", "موجودی کالا", "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8", 0, "d"], ["#/vitrin", "ویترین و سفارش‌ها", "M4 9h16l-1.5 10.5a1 1 0 0 1-1 .5h-11a1 1 0 0 1-1-.5zM8 9V7a4 4 0 0 1 8 0v2", 0, "d"],
+["#/products", "موجودی کالا", "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8", 0, "d"], ["#/market", "بازار", "M4 19h16M6 16l4-5 3 3 5-7", 0, "d"], ["#/vitrin", "ویترین و سفارش‌ها", "M4 9h16l-1.5 10.5a1 1 0 0 1-1 .5h-11a1 1 0 0 1-1-.5zM8 9V7a4 4 0 0 1 8 0v2", 0, "d"],
   ["#/expenses", "هزینه‌های مغازه", "M3 7h18v12H3zM3 11h18M16 15h2", 1, "d"], ["#/prices", "تعیین قیمت", "M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6", 1, "d"],
   ["#/users", "پنل مدیر", "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z", 1, "d"], ["#/settings", "تنظیمات چاپ", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z", 1, "d"],
   ["#/sync", "همگام‌سازی و پشتیبان", "M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3M20 4v4h-4M4 20v-4h4", 0, "d"], ["#/more", "بیشتر", "M4 6h16M4 12h16M4 18h16", 0, "m"]];
@@ -659,9 +659,78 @@ function pricesView() {
   $("#dfl").onsubmit = e => { e.preventDefault(); const f = e.target; DB.save("settings", { ...shop(), id: "shop", wage: num(f.wage.value), profit: num(f.profit.value), tax: num(f.tax.value) }); toast("ذخیره شد"); };
 }
 
+// ---------- «بازار» (owner, 2026-12-02): Velor's own market page. Prices come from Velor's own feed (tools/market.mjs on the
+// site workflow, every 10 minutes) as p/m.json (now and the last 48 hours) and p/mh.json (daily closes, two years). ----------
+const MK = { m: null, h: null, at: 0, range: "2d" };
+async function mkLoad(full) {
+  const f = u => fetch(u + "?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);
+  if (!MK.m || Date.now() - MK.at > 120000) { const m = await f("p/m.json"); if (m) { MK.m = m; MK.at = Date.now(); } }
+  if (full && !MK.h) MK.h = await f("p/mh.json");
+}
+const mkPct = v => `<span class="mkc ${v > 0 ? "up" : v < 0 ? "dn" : ""}">${v > 0 ? "+" : v < 0 ? "−" : ""}${fa(Math.abs(v), 2)}٪</span>`;
+function spark(P, w = 96, h = 30, dir) {
+  if (!P || P.length < 2) return "";
+  const xs = P.map(x => x[0]), ys = P.map(x => x[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const X = x => x1 === x0 ? w : (x - x0) / (x1 - x0) * w, Y = y => y1 === y0 ? h / 2 : h - 2 - (y - y0) / (y1 - y0) * (h - 4);
+  return `<svg class="spark ${(dir ?? ys[ys.length - 1] - ys[0]) >= 0 ? "up" : "dn"}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="${P.map((q, i) => (i ? "L" : "M") + X(q[0]).toFixed(1) + " " + Y(q[1]).toFixed(1)).join("")}"/></svg>`;
+}
+const mkVal = (k, v) => k === "ounce" ? fa(v, 2) + " <small>دلار</small>" : fa(v) + " <small>ریال</small>";
+async function marketView() {
+  if (!MK.m) shell("بازار", `<p class="empty">در حال گرفتن قیمت‌ها…</p>`);
+  await mkLoad(false); if ((location.hash || "") !== "#/market") return;
+  const m = MK.m; if (!m) return shell("بازار", `<p class="empty">قیمت‌ها نیامد. اینترنت را ببینید و دوباره باز کنید.</p>`);
+  const I = m.items, g = I.g18, b = m.bubble, tp = todayPrice();
+  const tile = k => { const x = I[k]; if (!x || !x.p) return ""; return `<a class="mkt" href="#/market/${k}"><span class="n">${esc(x.name)}${x.sub ? ` <small>${esc(x.sub)}</small>` : ""}</span><b>${mkVal(k, x.p)}</b>
+    <span class="r">${mkPct(x.dp)}${b[k] && k !== "g18" ? `<em class="bub">حباب ${fa(b[k].pct, 1)}٪</em>` : ""}</span>${spark(m.pts[k], 96, 30, x.dp)}</a>`; };
+  shell("بازار", `<a class="card mkhero" href="#/market/g18"><span class="n">طلای ۱۸ عیار · هر گرم</span><b>${cnt(g.p)} <small>ریال</small></b>
+      <span class="r">${mkPct(g.dp)}<span>${g.d ? (g.d > 0 ? "+" : "−") + fa(Math.abs(g.d)) + " امروز" : ""}</span></span>${spark(m.pts.g18, 320, 56, g.dp)}
+      <span class="mkline"><span>مثقال: ${fa(I.mithqal.p)}</span>${b.g18 ? `<span>حباب نسبت به انس جهانی: ${fa(b.g18.pct, 1)}٪</span>` : ""}</span></a>
+    ${isOwner() && g.p ? `<div class="mkset">${tp === g.p ? `<p class="note">قیمت امروز فاکتورها همین است.</p>` : `<p class="note">قیمت امروز فاکتورها: ${tp ? fa(tp) + " ریال" : "ثبت نشده"}</p><button class="btn" data-act="mkset">ثبت ${fa(g.p)} به عنوان قیمت امروز</button>`}</div>` : ""}
+    <h2 class="mkh">سکه</h2><div class="mkgrid">${["emami", "bahar", "nim", "rob", "gerami"].map(tile).join("")}</div>
+    <h2 class="mkh">ارز و جهانی</h2><div class="mkgrid">${["usd", "eur", "aed", "ounce"].map(tile).join("")}</div>
+    <p class="note mkfoot">منبع: tgju · به‌روزرسانی ${esc(new Date(m.at).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" }))}. حباب سکه یعنی قیمتش چقدر بیشتر از ارزش طلای خودش است.</p>`, { wide: 1 });
+}
+const RANGES = [["2d", "۲ روز"], ["1m", "ماه"], ["3m", "۳ ماه"], ["1y", "سال"], ["2y", "۲ سال"]];
+async function marketItem(k) {
+  await mkLoad(true); if ((location.hash || "") !== "#/market/" + k) return;
+  const m = MK.m, x = m && m.items[k]; if (!x) return go("#/market");
+  const days = { "1m": 31, "3m": 92, "1y": 366, "2y": 731 }[MK.range];
+  let P = MK.range === "2d" ? m.pts[k] || [] : ((MK.h && MK.h.d[k]) || []).map(([d, v]) => [Date.parse(d) / 60000, v]);
+  if (days) { const from = Date.now() / 60000 - days * 1440; P = P.filter(q => q[0] >= from); }
+  if (MK.range === "2d" && P.length < 3 && MK.h) P = ((MK.h.d[k]) || []).slice(-7).map(([d, v]) => [Date.parse(d) / 60000, v]);
+  const ys = P.map(q => q[1]), lo = ys.length ? Math.min(...ys) : 0, hi = ys.length ? Math.max(...ys) : 0, ch = ys.length > 1 ? (ys[ys.length - 1] - ys[0]) / ys[0] * 100 : 0, bb = m.bubble[k];
+  shell(x.name, `<section class="card mkhero"><span class="n">${esc(x.name)}${x.sub ? ` · ${esc(x.sub)}` : ""}</span><b>${mkVal(k, x.p)}</b><span class="r">${mkPct(x.dp)}<span>امروز</span></span></section>
+    <div class="seg mkr">${RANGES.map(([r, t]) => `<button data-act="mkr" data-k="${r}" class="${MK.range === r ? "on" : ""}">${t}</button>`).join("")}</div>
+    <section class="card"><div id="mkch" class="mkch">${P.length > 1 ? "" : `<p class="empty">برای این بازه داده‌ای نیست.</p>`}</div>
+      ${P.length > 1 ? `<div class="kpis mks"><div><small>کمترین</small><b>${k === "ounce" ? fa(lo, 2) : fa(lo)}</b></div><div><small>بیشترین</small><b>${k === "ounce" ? fa(hi, 2) : fa(hi)}</b></div><div><small>تغییر</small><b>${mkPct(ch)}</b></div></div>` : ""}</section>
+    ${bb ? `<section class="card"><h2>حباب</h2><div class="kv"><span>${k === "g18" ? "ارزش جهانی هر گرم ۱۸ (انس × دلار)" : "ارزش طلای خالص سکه"}</span><b>${fa(bb.value)} ریال</b></div><div class="kv"><span>حباب</span><b>${fa(bb.r)} ریال · ${fa(bb.pct, 1)}٪</b></div></section>` : ""}`, { back: 1, wide: 1 });
+  if (P.length > 1) chart($("#mkch"), P, k, MK.range === "2d");
+}
+// one line chart, drawn at the box's own width so it stays sharp; touch or hover shows the point
+function chart(el, P, k, intraday) {
+  const W = Math.max(280, el.clientWidth), H = 220, L = 6, R = 6, T = 14, B = 22, xs = P.map(q => q[0]), ys = P.map(q => q[1]);
+  const x0 = xs[0], x1 = xs[xs.length - 1], y0 = Math.min(...ys), y1 = Math.max(...ys), pad = (y1 - y0) * 0.08 || y1 * 0.01 || 1;
+  const X = x => L + (x - x0) / ((x1 - x0) || 1) * (W - L - R), Y = y => T + (1 - (y - (y0 - pad)) / ((y1 - y0) + 2 * pad)) * (H - T - B);
+  const d = P.map((q, i) => (i ? "L" : "M") + X(q[0]).toFixed(1) + " " + Y(q[1]).toFixed(1)).join("");
+  const lbl = t => { const dt = new Date(t * 60000); return intraday ? dt.toLocaleString("fa-IR", { weekday: "short", hour: "2-digit", minute: "2-digit" }) : faDigits(J.str(J.dayOf(dt))); };
+  const v = y => k === "ounce" ? fa(y, 2) : fa(y);
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="نمودار ${esc(k)}"><defs><linearGradient id="mkg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".28"/><stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>
+    ${[0, .5, 1].map(f => { const yy = T + f * (H - T - B); return `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" class="gl"/>`; }).join("")}
+    <path d="${d}L${X(x1).toFixed(1)} ${H - B}L${X(x0).toFixed(1)} ${H - B}Z" fill="url(#mkg)"/><path d="${d}" class="ln"/>
+    <text x="${L}" y="${H - 6}" text-anchor="start" class="ax">${lbl(x0)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end" class="ax">${lbl(x1)}</text>
+    <g id="mkp" style="display:none"><line class="cur" y1="${T}" y2="${H - B}"/><circle r="4.5" class="dot"/></g></svg><div class="mktip" id="mktip" hidden></div>`;
+  const svg = $("svg", el), g = $("#mkp", el), tip = $("#mktip", el);
+  const at = ev => { const r = svg.getBoundingClientRect(), px = ((ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left) * W / r.width;
+    let i = 0, best = 1e9; P.forEach((q, j) => { const dd = Math.abs(X(q[0]) - px); if (dd < best) { best = dd; i = j; } });
+    const q = P[i], cx = X(q[0]), cy = Y(q[1]); g.style.display = ""; $("line", g).setAttribute("x1", cx); $("line", g).setAttribute("x2", cx); $("circle", g).setAttribute("cx", cx); $("circle", g).setAttribute("cy", cy);
+    tip.hidden = false; tip.innerHTML = `<b>${v(q[1])}</b><span>${lbl(q[0])}</span>`; tip.style.left = Math.min(Math.max(cx / W * 100, 14), 86) + "%"; };
+  svg.addEventListener("pointermove", at); svg.addEventListener("touchmove", at, { passive: true }); svg.addEventListener("pointerdown", at);
+  svg.addEventListener("pointerleave", () => { g.style.display = "none"; tip.hidden = true; });
+}
+
 // ---------- more, settings, users ----------
 function moreView() {
-  const items = [["#/products", "موجودی"], ["#/vitrin", "ویترین و سفارش‌ها"], ["#/cats", "دسته‌های کالا", 1], ["#/prices", "تعیین قیمت", 1], ["#/expenses", "هزینه‌های مغازه", 1], ["#/settings", "تنظیمات چاپ", 1], ["#/users", "پنل مدیر: کاربران و دستگاه‌ها", 1], ["#/sync", "همگام‌سازی و پشتیبان"]];
+  const items = [["#/market", "بازار"], ["#/products", "موجودی"], ["#/vitrin", "ویترین و سفارش‌ها"], ["#/cats", "دسته‌های کالا", 1], ["#/prices", "تعیین قیمت", 1], ["#/expenses", "هزینه‌های مغازه", 1], ["#/settings", "تنظیمات چاپ", 1], ["#/users", "پنل مدیر: کاربران و دستگاه‌ها", 1], ["#/sync", "همگام‌سازی و پشتیبان"]];
   shell("بیشتر", `<div class="list">${items.filter(x => !x[2] || isOwner()).map(([h, t]) => `<a class="row" href="${h}"><span class="t">${t}</span></a>`).join("")}
     <button class="row" data-act="logout"><span class="t">خروج (${esc(me().name)})</span></button><button class="row" data-act="theme"><span class="t">حالت روشن / تیره</span></button></div>`);
 }
@@ -763,6 +832,8 @@ document.addEventListener("click", async e => {
     case "hoff": { const p = DB.get("parties", id); if (p && conf("«حساب من» این مشتری بسته شود؟ لینکش دیگر باز نمی‌شود.")) { DB.save("parties", { ...p, portal: { off: true } }); render(); } break; }
     case "hshare": { const p = DB.get("parties", id); if (!navigator.share) { $("[data-act=hcopy]").click(); break; } try { await navigator.share({ text: portalMsg(p) }); } catch {} break; }
     case "hcopy": { const p = DB.get("parties", id), L = portalLink(p); let ok = false; try { await navigator.clipboard.writeText(portalMsg(p)); ok = true; } catch {} $("#hl").textContent = ok ? "کپی شد؛ برای خود مشتری بفرستید." : L; break; }
+    case "mkset": { const g = MK.m && MK.m.items.g18.p; if (!g || !isOwner()) break; DB.save("prices", { id: "p" + day(), day: day(), gram: r0(g), by: me().id }); toast("قیمت امروز ثبت شد"); marketView(); break; }
+    case "mkr": MK.range = b.dataset.k; marketItem(location.hash.split("/")[2]); break;
     case "oadd": { if (!S.ord) break; DB.save("orders", S.ord); S.ord = null; toast("سفارش ثبت شد"); go("#/vitrin"); break; }
     case "hfill": { const f = S.fill, p = f && DB.get("parties", f.id); if (!p) break; DB.save("parties", { ...p, ...f.F }); S.fill = null; toast("در پرونده ثبت شد"); go("#/party/" + p.id); break; }
     case "pmode": { const bw = b.dataset.m === "bw"; lsSet("vellor.print", bw ? "bw" : "c"); $(".paper")?.classList.toggle("bw", bw); $$(".pmode button").forEach(x => { const on = (x.dataset.m === "bw") === bw; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); }); break; }
@@ -819,6 +890,7 @@ export function render() {
     case "sync": return syncView();
     case "fill": return fillView("");
     case "vitrin": return vitrinView();
+    case "market": return seg[1] ? marketItem(seg[1]) : marketView();
     case "more": return moreView();
     default: return homeView();
   }

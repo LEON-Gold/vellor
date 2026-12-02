@@ -1,6 +1,7 @@
 # Publishes the app and «حساب من» (2026-12-02). Every 10 minutes (and on every push) it reads the shop's data from the
 # PRIVATE repo LEON-Gold/vellor-data with a read-only deploy key (secret VELLOR_DATA_KEY), builds p/ with
-# tools/portal.mjs (the public vitrin, and one encrypted file per customer link) and deploys the site with it.
+# tools/portal.mjs (the public vitrin, and one encrypted file per customer link), fetches the market prices
+# (tools/market.mjs) and deploys the site with both.
 # A scheduled run whose data has not changed since the live copy deploys nothing.
 name: site
 on:
@@ -22,6 +23,8 @@ jobs:
       - name: build «حساب من»
         env: { APP_SHA: "${{ github.sha }}" }
         run: node tools/portal.mjs _data _p
+      - name: market prices
+        run: node tools/market.mjs _p || true
       - name: changed since the live copy?
         id: same
         run: |
