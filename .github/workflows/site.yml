@@ -1,12 +1,10 @@
-# Publishes the app and «حساب من» (2026-12-02). Every 10 minutes (and on every push) it reads the shop's data from the
+# Publishes the app, «حساب من» and «بازار» (2026-12-02). On every push, and when watch.yml sees a change, it reads the shop's data from the
 # PRIVATE repo LEON-Gold/vellor-data with a read-only deploy key (secret VELLOR_DATA_KEY), builds p/ with
 # tools/portal.mjs (the public vitrin, and one encrypted file per customer link), fetches the market prices
 # (tools/market.mjs) and deploys the site with both.
-# A scheduled run whose data has not changed since the live copy deploys nothing.
 name: site
 on:
   push: { branches: [main] }
-  schedule: [{ cron: "*/10 * * * *" }]
   workflow_dispatch:
 permissions: { contents: read, pages: write, id-token: write }
 concurrency: { group: pages, cancel-in-progress: false }
@@ -21,25 +19,16 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: build «حساب من»
-        env: { APP_SHA: "${{ github.sha }}" }
         run: node tools/portal.mjs _data _p
       - name: market prices
         run: node tools/market.mjs _p || true
-      - name: changed since the live copy?
-        id: same
-        run: |
-          live=$(curl -fsS "https://leon-gold.github.io/vellor/p/stamp.txt?t=$(date +%s)" || true)
-          if [ "${{ github.event_name }}" = "schedule" ] && [ "$live" = "$(cat _p/stamp.txt)" ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo "unchanged"; fi
       - name: assemble
-        if: steps.same.outputs.skip != '1'
         run: |
           mkdir _site
           rsync -a --exclude .git --exclude .github --exclude _data --exclude _p --exclude _site --exclude tools --exclude tests --exclude package.json ./ _site/
           mv _p _site/p
           touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
-        if: steps.same.outputs.skip != '1'
         with: { path: _site }
       - id: deploy
-        if: steps.same.outputs.skip != '1'
         uses: actions/deploy-pages@v4
