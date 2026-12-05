@@ -2,7 +2,7 @@
 // in (a product with its own code, models and the wage paid), a customer buys from stock and sells old gold in the same
 // invoice and pays by card with its receipt, a colleague's wholesale invoice has melt and dollars, the report splits by
 // person, the print shows no seller; Danial's device joins by link and sells. A stand-in plays GitHub.
-// node tests/app.test.mjs   (Chrome; WIDTH=1366 for a laptop browser, SHOT_DIR=<dir> for screenshots)
+// node tests/app.test.mjs   (Chrome; WIDTH=1366 for a laptop browser, SHOT_DIR=<dir> for screenshots, THEME=dark|light)
 import { spawn, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
@@ -62,6 +62,7 @@ async function device(origin, hash = "") {
   for (const d of ["Page", "Runtime"]) await send(d + ".enable", {}, sessionId);
   const W = +process.env.WIDTH || 390; // WIDTH=1366 runs it as a Windows laptop browser
   await send("Emulation.setDeviceMetricsOverride", { width: W, height: W < 900 ? 844 : 768, deviceScaleFactor: W < 900 ? 2 : 1, mobile: W < 900 }, sessionId);
+  if (process.env.THEME) await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: process.env.THEME }] }, sessionId); // THEME=dark|light
   await send("Page.addScriptToEvaluateOnNewDocument", { source: "localStorage.setItem('vellor.testApi','http://127.0.0.1:8791/repo')" }, sessionId);
   await send("Page.navigate", { url: origin + "/" + hash }, sessionId); await sleep(1800);
   const ev = async js => { const r = await send("Runtime.evaluate", { expression: `(async()=>{${js}})()`, awaitPromise: true, returnByValue: true }, sessionId);
@@ -312,6 +313,7 @@ try {
   check("profit: 116,400,000 rials, and the wholesale sale below its cost wage shows −0.36 g", /۱۱۶٬۴۰۰٬۰۰۰/.test(rep) && /−۰٫۳۶/.test(rep));
   check("melt and dollars in the report", /دریافت ۵ · پرداخت ۰ گرم/.test(rep) && /۱۰۰ دلار/.test(rep));
   await A.shot("07-report.png");
+  if (SHOTS) { await A(`location.hash="#/";${T(900)}`); await A.shot("01-home.png"); }
   await A("await __vellor.DB.sync();");
   check("on GitHub with the photo; no key or PIN in the shared file", files.has("db.json") && [...files.keys()].some(k => k.startsWith("photos/")) && !Buffer.from(files.get("db.json").b64, "base64").toString().includes("good-key"));
 

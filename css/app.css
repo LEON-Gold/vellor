@@ -2,18 +2,26 @@
 @font-face { font-family: "Vazirmatn"; src: url(../fonts/vazirmatn-latin.woff2) format("woff2"); font-weight: 100 900; unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2212; font-display: swap; }
 @font-face { font-family: "Marcellus"; src: url(../fonts/marcellus-latin.woff2) format("woff2"); font-display: swap; }
 
+/* ---------- VELOR identity (2026-12-05): «Atelier ledger». Forest green of the shop's paper, a warm ivory page, gold only as
+   a hairline and a small diamond (the seal's), numbers set like a ledger. Light by default, a deep green-black at night. ---------- */
 :root {
-  --bg: #f3f2ec; --surface: #fffefa; --surface2: #ecebe2; --ink: #1d221c; --muted: #676b62; --line: #dfddd0;
-  --accent: #9c7a35; --accent-ink: #fffaf0; --accent-soft: #ece4cf; --navy: #46533f; --gold: #c9a24e;
-  --dr: #a0462f; --cr: #2f6b57; --warn: #a36b12; --shadow: 0 1px 2px rgb(30 34 48 / .05), 0 8px 24px -16px rgb(30 34 48 / .25);
-  --r: 16px; color-scheme: light;
+  --bg: #F2EFE6; --surface: #FFFDF7; --surface2: #EBE7DB; --ink: #18201A; --muted: #646D5E; --line: #DDD7C7;
+  --forest: #22301F; --forest2: #31432B; --on-forest: #F3EEDF; --on-forest-mute: #B9C2AE;
+  --accent: #87672A; --accent-ink: #FFFBF0; --accent-soft: #EFE6CF; --gold: #C29A4E; --gold-hi: #DCBD7C; --navy: #22301F;
+  --dr: #A0402B; --cr: #2C6A50; --warn: #9A6410;
+  --shadow: 0 1px 0 rgb(24 32 26 / .04), 0 10px 28px -22px rgb(24 32 26 / .35);
+  --r: 14px; color-scheme: light;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --bg: #111411; --surface: #191d19; --surface2: #222822; --ink: #ecebe2; --muted: #9a9e95; --line: #2c332c;
-  --accent: #cfab62; --accent-ink: #17140c; --accent-soft: #2b2a1f; --navy: #c9d6c2; --gold: #cfab62; --dr: #e58c72; --cr: #7cc7a9; --warn: #e1b05a; --shadow: none; color-scheme: dark; } }
+  --bg: #0D120E; --surface: #141B15; --surface2: #1B241C; --ink: #EDE8DA; --muted: #98A194; --line: #26322A;
+  --forest: #101811; --forest2: #1A271B; --on-forest: #EDE8DA; --on-forest-mute: #8F9A8A;
+  --accent: #D6B46F; --accent-ink: #141006; --accent-soft: #2A2717; --gold: #C9A55E; --gold-hi: #E2C88E; --navy: #D6B46F;
+  --dr: #E48A70; --cr: #7FC6A6; --warn: #E1B05A; --shadow: none; color-scheme: dark; } }
 :root[data-theme="dark"] {
-  --bg: #111411; --surface: #191d19; --surface2: #222822; --ink: #ecebe2; --muted: #9a9e95; --line: #2c332c;
-  --accent: #cfab62; --accent-ink: #17140c; --accent-soft: #2b2a1f; --navy: #c9d6c2; --gold: #cfab62; --dr: #e58c72; --cr: #7cc7a9; --warn: #e1b05a; --shadow: none; color-scheme: dark; }
+  --bg: #0D120E; --surface: #141B15; --surface2: #1B241C; --ink: #EDE8DA; --muted: #98A194; --line: #26322A;
+  --forest: #101811; --forest2: #1A271B; --on-forest: #EDE8DA; --on-forest-mute: #8F9A8A;
+  --accent: #D6B46F; --accent-ink: #141006; --accent-soft: #2A2717; --gold: #C9A55E; --gold-hi: #E2C88E; --navy: #D6B46F;
+  --dr: #E48A70; --cr: #7FC6A6; --warn: #E1B05A; --shadow: none; color-scheme: dark; }
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -452,3 +460,125 @@ img.emb { border-radius: 50%; object-fit: cover; background: #3a4637; }
 .mks { margin-top: 10px; }
 .kpis.mks { grid-template-columns: repeat(3, 1fr); }
 .mkch svg { direction: ltr; } .mktip[hidden] { display: none; }
+
+
+/* =====================================================================================================================
+   VELOR identity layer (2026-12-05, owner: «یو ایکس ولور رو عوض کن… پنل ادمین… هویت بصری خاص خودش»)
+   ===================================================================================================================== */
+body { font-size: 15px; letter-spacing: 0; -webkit-font-smoothing: antialiased; }
+::selection { background: var(--accent-soft); }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* the diamond: the seal's small gold mark, used before every section title */
+.card h2, .mkh, dialog.sheet-dlg h2 { display: flex; align-items: center; gap: 9px; color: var(--ink); font-size: 14.5px; font-weight: 800; letter-spacing: -.005em; }
+.card h2::before, .mkh::before, dialog.sheet-dlg h2::before { content: ""; width: 7px; height: 7px; flex: none; background: var(--gold); transform: rotate(45deg); border-radius: 1px; }
+.warnc h2 { color: var(--dr); } .warnc h2::before { background: var(--dr); }
+
+/* header: a forest band like the top of the shop's paper, a gold hairline under it */
+.top { background: var(--forest); color: var(--on-forest); border-bottom: 0; box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--gold) 55%, transparent); padding-bottom: 12px; }
+.top h1 { font-weight: 800; font-size: 18px; color: var(--on-forest); }
+.top p { color: var(--gold-hi); font-size: 12px; opacity: .9; }
+.top .ic { background: rgb(255 255 255 / .06); border-color: rgb(255 255 255 / .14); color: var(--on-forest); }
+.top .sync { background: rgb(255 255 255 / .06); border-color: rgb(255 255 255 / .14); color: var(--on-forest-mute); }
+.top .emb { width: 34px; height: 34px; }
+
+/* cards: paper with a hairline; no heavy shadows */
+.card { border-radius: var(--r); border-color: var(--line); box-shadow: var(--shadow); padding: 16px 18px; }
+.card .list { margin: 0 -18px -16px; }
+.list { border-radius: var(--r); }
+.row { padding: 12px 18px; }
+.row .t { font-weight: 700; }
+.row .v { font-weight: 700; font-variant-numeric: tabular-nums; }
+.kv { border-bottom-style: solid; border-bottom-color: color-mix(in srgb, var(--line) 70%, transparent); padding: 8px 0; }
+.kv b { font-variant-numeric: tabular-nums; font-weight: 700; }
+.tag { border-radius: 6px; font-weight: 700; letter-spacing: .01em; }
+
+/* figures: a gold hairline on top of each, the number large and in ledger figures */
+.kpis { gap: 10px; }
+.kpis > div { background: var(--surface); border: 1px solid var(--line); border-top: 2px solid var(--gold); border-radius: 10px; padding: 12px 14px; gap: 3px; }
+.kpis > div small { font-size: 12px; font-weight: 600; color: var(--muted); }
+.kpis b { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.kpis span { font-size: 12px; }
+.hero b { font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.015em; }
+
+/* the day's gold price: forest, with the seal's ring as a faint watermark */
+.price { position: relative; overflow: hidden; background: var(--forest); color: var(--on-forest); border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent); padding: 18px 20px; }
+.price::after { content: ""; position: absolute; left: -56px; top: 50%; width: 170px; height: 170px; transform: translateY(-50%); border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--gold) 30%, transparent); box-shadow: 0 0 0 14px color-mix(in srgb, var(--forest2) 60%, transparent), 0 0 0 15px color-mix(in srgb, var(--gold) 18%, transparent); pointer-events: none; }
+.price small { color: var(--gold-hi); }
+.price b { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; position: relative; z-index: 1; }
+.price b small { color: var(--on-forest-mute); font-weight: 500; }
+.price .btn { position: relative; z-index: 1; background: transparent; border-color: color-mix(in srgb, var(--gold) 60%, transparent); color: var(--gold-hi); }
+:root[data-theme="dark"] .price { background: linear-gradient(160deg, #18231A, #0F1711); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .price { background: linear-gradient(160deg, #18231A, #0F1711); } }
+
+/* buttons */
+.btn { border-radius: 10px; font-weight: 700; }
+.btn.pri { background: var(--forest); border-color: var(--forest); color: var(--on-forest); box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--gold) 45%, transparent); }
+:root[data-theme="dark"] .btn.pri { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); box-shadow: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.pri { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); box-shadow: none; } }
+
+/* fields */
+.f > span { font-size: 12.5px; font-weight: 600; }
+.f input, .f select, .f textarea, .filters input, .filters select, .picker input { border-radius: 10px; background: var(--surface); }
+.f input:focus, .f select:focus, .f textarea:focus, .filters input:focus, .picker input:focus { outline: 3px solid color-mix(in srgb, var(--gold) 28%, transparent); border-color: var(--gold); }
+.line, .pay { border-radius: 12px; background: var(--surface2); border-color: transparent; }
+
+/* switches: a quiet track, the chosen one lifted with a gold underline */
+.seg { background: var(--surface2); border-radius: 10px; }
+.seg button { border-radius: 8px; position: relative; }
+.seg button.on { background: var(--surface); color: var(--ink); box-shadow: inset 0 -2px 0 var(--gold), var(--shadow); }
+.chip { border-radius: 8px; font-weight: 600; }
+.chip.on { background: var(--forest); border-color: var(--forest); color: var(--on-forest); }
+
+/* tables */
+.card table.items th, table.items.app th { background: transparent; color: var(--muted); font-size: 12px; font-weight: 700; border-bottom: 1.5px solid var(--ink); padding: 8px 6px; }
+.card table.items td { font-variant-numeric: tabular-nums; }
+
+/* phone tabs: the chosen one in gold with the diamond over it */
+.side { background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -10px 30px -24px rgb(0 0 0 / .4); }
+.side a { position: relative; font-weight: 600; }
+.side a.on { color: var(--accent); font-weight: 800; }
+.side a.on::before { content: ""; position: absolute; top: -2px; left: 50%; width: 6px; height: 6px; background: var(--gold); transform: translateX(-50%) rotate(45deg); border-radius: 1px; }
+
+/* the «new document» button: forest with a gold ring, clear of the tabs */
+.fab { border-radius: 50%; background: var(--forest); color: var(--gold-hi); border: 1.5px solid color-mix(in srgb, var(--gold) 70%, transparent); box-shadow: 0 12px 26px -12px rgb(0 0 0 / .55); bottom: calc(84px + env(safe-area-inset-bottom)); }
+:root[data-theme="dark"] .fab { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .fab { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); } }
+#main { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+#toast { border-radius: 10px; font-weight: 600; bottom: calc(160px + env(safe-area-inset-bottom)); }
+
+/* sign-in */
+.gate .brand b { color: var(--ink); }
+.gate .card { border-top: 2px solid var(--gold); }
+
+/* computer: the side menu becomes the forest panel */
+@media (min-width: 900px) {
+  .side, .side.nonav { background: var(--forest); color: var(--on-forest); border-left: 0; box-shadow: inset 1px 0 0 color-mix(in srgb, var(--gold) 35%, transparent); }
+  .side .sbrand { padding: 4px 8px 18px; margin-bottom: 8px; border-bottom: 1px solid rgb(255 255 255 / .08); }
+  .side .sbrand b { color: var(--gold-hi); } .side .sbrand span { color: var(--on-forest-mute); }
+  .side a { color: var(--on-forest-mute); font-weight: 600; border-radius: 8px; }
+  .side a svg { color: var(--on-forest-mute); }
+  .side a:hover { background: rgb(255 255 255 / .05); color: var(--on-forest); }
+  .side a.on { background: rgb(255 255 255 / .07); color: var(--on-forest); font-weight: 800; box-shadow: inset -2px 0 0 var(--gold); }
+  .side a.on::before { display: none; }
+  .side a.on svg { color: var(--gold-hi); }
+  .side .snew { background: var(--gold); border-color: var(--gold); color: #17130A; box-shadow: none; }
+  .side .sfoot { border-top-color: rgb(255 255 255 / .08); color: var(--on-forest-mute); }
+  .side .lnk { color: var(--gold-hi); }
+  .top { background: var(--bg); color: var(--ink); box-shadow: inset 0 -1px 0 var(--line); }
+  .top h1 { color: var(--ink); font-size: 22px; } .top p { color: var(--muted); }
+  .top .ic, .top .sync { background: var(--surface); border-color: var(--line); color: var(--muted); }
+  .kpis b { font-size: 20px; }
+  #main { padding-bottom: 0; }
+}
+/* a wide table scrolls inside its card instead of pushing the page sideways (the report was 954px wide on a phone) */
+.page, .card, .body > * { min-width: 0; }
+.body, .stack, .inv-form, .inv-side { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .inv-form { grid-template-columns: minmax(0, 1fr) 340px; } }
+@media (min-width: 900px) and (max-width: 1150px) { .inv-form { grid-template-columns: minmax(0, 1fr); } }
+.tscroll { -webkit-overflow-scrolling: touch; }
+.tscroll table { min-width: 560px; }
+.kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpis > div { min-width: 0; } .kpis b { overflow-wrap: anywhere; }
+.kpis.mks { grid-template-columns: repeat(3, minmax(0, 1fr)); } .kpis.mks > div { padding: 10px; } .kpis.mks b { font-size: 14px; }
+@media (min-width: 900px) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } .kpis.mks { grid-template-columns: repeat(3, minmax(0, 1fr)); } .kpis.mks b { font-size: 17px; } }
