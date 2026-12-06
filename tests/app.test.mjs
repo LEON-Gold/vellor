@@ -184,7 +184,7 @@ try {
   await A(nav("#/inv/new?melt=out&party=" + M.id) + T(200) + set("#sec-melt [name=unit]", "m") + T(200) + set("#sec-melt [name=weight]", "2") + set("#sec-melt [name=price]", "433180000") + set("#inv [name=seller]", "مدیر") + T(200));
   const ml = await A("return document.querySelector('#sec-melt .lsum').innerText");
   check("melt sale line: 2 g × 100,000,000 = 200,000,000", /۲۰۰٬۰۰۰٬۰۰۰ ریال/.test(ml), ml);
-  await A("document.getElementById('inv').requestSubmit();" + T(600));
+  await A("document.getElementById('inv').requestSubmit();" + T(1000));
   const mp = await A(nav("#/melt") + T(300) + text);
   check("melt page: 3 g left, the sale listed", /فروش · ۲ گرم/.test(mp) && /۳ <?\/?.*گرم ۷۵۰|۳\s*گرم ۷۵۰/.test(mp) || (/فروش · ۲ گرم/.test(mp) && /\b۳\b/.test(mp)), mp.slice(0, 600));
   await A.shot("09-melt.png");
@@ -343,18 +343,30 @@ try {
   await A.shot("10-market-emami.png");
 
   // today's report, by person
-  const rep = await A(nav("#/report") + text);
+  const rep = await A(nav("#/report") + "const out=[];for(const k of ['pl','money','gold','debt','people']){document.querySelector('[data-act=rt][data-k='+k+']').click();await new Promise(r=>setTimeout(r,750));out.push(document.getElementById('main').innerText)}document.querySelector('[data-act=rt][data-k=pl]').click();return out.join('\\n')");
+  check("the report is in five tabs", await A("return document.querySelectorAll('[data-act=rt]').length") === 5);
   check("report: Danial and the manager each on their own row", /دانیال/.test(rep) && /مدیر \(مدیر\)/.test(rep), rep.slice(0, 600));
   // retail: wage 120M − cost 96M (bought at 8%) + profit 92.4M = 116.4M; wholesale: sold at 5% what was bought at 8% → 12 g × −3% = −0.36 g
   check("money report: rial sales and purchases, money in and out, by method, the till", /گزارش مالی/.test(rep) && /فروش ریالی\s*۱٬۴۳۳٬۶۹۱٬۷۵۶/.test(rep) && /خرید ریالی از مشتری\s*۹۵۰٬۰۰۰٬۰۰۰/.test(rep) && /پول وارد شده/.test(rep) && /کارت به کارت\s*ورود ۴۰۰٬۰۰۰٬۰۰۰/.test(rep) && /موجودی ریالی/.test(rep), (rep.match(/گزارش مالی[\s\S]{0,600}/) || [""])[0]);
   check("debts: what others owe and what the shop owes, each with the invoices it comes from", /بدهی‌ها/.test(rep) && /طلب ما از دیگران/.test(rep) && /بدهی ما به دیگران/.test(rep) && /مریم احمدی[\s\S]{0,120}از[^\n]*فاکتور ۱۰۰۲/.test(rep), (rep.match(/بدهی‌ها[\s\S]{0,500}/) || [""])[0]);
+  // sorting: parties and invoices
+  const ps = await A(nav("#/parties") + T(200) + "const s=document.getElementById('ps');s.value='dr';s.dispatchEvent(new Event('change'));await new Promise(r=>setTimeout(r,300));return document.querySelector('.list .row .t').innerText");
+  check("parties sorted by the biggest debtor: Maryam first", /مریم/.test(ps), ps);
+  await A("const s=document.getElementById('ps');s.value='az';s.dispatchEvent(new Event('change'));" + T(200));
+  const is = await A(nav("#/invoices") + T(200) + "const s=document.getElementById('is');s.value='no1';s.dispatchEvent(new Event('change'));await new Promise(r=>setTimeout(r,300));return document.querySelector('.list .row .tag').innerText");
+  check("invoices sorted by number, smallest first: 1001", /۱۰۰۱/.test(is), is);
+  await A("const s=document.getElementById('is');s.value='new';s.dispatchEvent(new Event('change'));" + T(200));
+  // a party's account like a ledger: summary of the gram and rial accounts, then each account with its running balance
+  const lg = await A(nav("#/party/" + M.id) + T(300) + text);
+  check("party ledger: summary and each account with debit, credit and balance", /خلاصه حساب/.test(lg) && /حساب ریالی \(ریال\)/.test(lg) && /بدهکار\s*بستانکار\s*مانده/.test(lg) && /مانده نهایی/.test(lg), lg.slice(0, 600));
   // VIP customers: marked on the party, a «VIP» tab on the parties page with what each has bought
   await A(nav("#/party/" + M.id + "/edit") + T(200) + "document.querySelector('#pfm [name=vip]').checked=true;document.getElementById('pfm').requestSubmit();" + T(500));
   const vp = await A(nav("#/parties") + click("[data-act=pkind][data-k=vip]") + T(300) + text);
   check("VIP: marked, listed under the VIP tab with what she bought", (await A(recs("parties"))).find(p => p.id === M.id).vip === true && /مریم احمدی\s*VIP/.test(vp) && /خرید کل/.test(vp) && !/کارگاه/.test(vp), vp.slice(0, 400));
   await A(click("[data-act=pkind][data-k=all]") + T(200) + nav("#/report") + T(500));
   check("gold amounts: 24 g sold, 10 g bought from customers", /مقدار طلا/.test(rep) && /فروش\s*۲۴ گرم/.test(rep) && /خرید از مشتری\s*۱۰ گرم/.test(rep), (rep.match(/مقدار طلا[\s\S]{0,200}/) || [""])[0]);
-  check("weekly: a row for each day", /روز\s*فروش \(گرم\)/.test(await A(click("[data-act=rk][data-k=w]") + T(800) + text)));
+  check("weekly: a row for each day", /روز\s*فروش \(گرم\)/.test(await A(click("[data-act=rt][data-k=gold]") + T(500) + click("[data-act=rk][data-k=w]") + T(800) + text)));
+  await A(click("[data-act=rt][data-k=pl]") + T(300));
   await A(click("[data-act=rk][data-k=d]") + T(800));
   check("profit and loss: rials less the gold bought, the gold bought as gold profit, each in the other unit", /سود و زیان ریالی/.test(rep) && /−۹۵۰٬۰۰۰٬۰۰۰ ریال/.test(rep) && /طلای خریداری‌شده از مشتری/.test(rep) && /برابر/.test(rep), rep.slice(0, 1200));
   check("profit: 129,343,930 rials, and the wholesale sale below its cost wage shows −0.412 g", /۱۲۹٬۳۴۳٬۹۳۰/.test(rep) && /−۰٫۴۱۲/.test(rep), rep.slice(0, 900));

@@ -611,3 +611,10 @@ body { font-size: 15px; letter-spacing: 0; -webkit-font-smoothing: antialiased; 
 .tag.vip { background: color-mix(in srgb, var(--gold) 22%, transparent); color: var(--accent); font-weight: 800; letter-spacing: .04em; margin-inline-start: 6px; }
 .debts .debt { border-bottom: 1px solid var(--line); } .debts .debt .row { border: 0; padding-bottom: 0; }
 .debts .from { margin: 0 0 8px; padding: 0 16px; font-size: 12px; color: var(--muted); } .debts .from a { color: var(--accent); }
+
+/* report tabs, sort menus, the ledger tables */
+.rtabs { overflow-x: auto; flex-wrap: nowrap; } .rtabs button { white-space: nowrap; }
+.sortf { margin: 0 0 12px; } .filters .sortf { margin: 0; }
+.items.ledger td { white-space: nowrap; } .items.ledger td:nth-child(2) { white-space: normal; } .items.ledger tr.tot td { font-weight: 800; background: var(--surface2); }
+.items.ledger small { color: var(--muted); font-size: .85em; } .paper .items.ledger tr.tot td { background: #f3f1ea; }
+.card h3 { font-size: 14px; margin: 14px 0 8px; }
