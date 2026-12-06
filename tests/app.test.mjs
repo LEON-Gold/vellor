@@ -10,6 +10,8 @@ import os from "node:os";
 import path from "node:path";
 
 const root = path.dirname(path.dirname(import.meta.filename));
+// invoice numbers go by the Persian month: month × 1000 + 1, 2, 3…
+const NB = (await import("../js/jalali.js")).d2j((await import("../js/jalali.js")).today())[1] * 1000, NO = k => String(NB + k), FD = k => NO(k).replace(/\d/g, d => "۰۱۲۳۴۵۶۷۸۹"[d]);
 const CHROME = process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const SHOTS = process.env.SHOT_DIR;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -133,7 +135,7 @@ try {
   const PR = (await A(recs("products")))[0];
   check("the received work became a product with a code and its model", PR && PR.code === "101" && PR.cat === "bangle" && PR.costWage === 8 && PR.variants.length === 1 && PR.variants[0].size === "60" && PR.variants[0].weight === 12, JSON.stringify(PR));
   const st1 = await A(nav("#/product/" + PR.id) + text);
-  check("stock: 3 pieces, 36 g, movement listed", /۳ عدد · ۳۶ گرم/.test(st1) && /ورود · فاکتور ۱۰۰۱/.test(st1) && /اجرت ۸٪/.test(st1), st1.slice(0, 400));
+  check("stock: 3 pieces, 36 g, movement listed", /۳ عدد · ۳۶ گرم/.test(st1) && new RegExp("ورود · فاکتور " + FD(1)).test(st1) && /اجرت ۸٪/.test(st1), st1.slice(0, 400));
   await A(nav("#/product/" + PR.id + "/edit") + set("#prf [name=minQty]", "2") + click("[data-act=addvar]") + T(100));
   await A("const r=document.querySelectorAll('.vrow')[1];" + `{const s=(n,v)=>{const e=r.querySelector('[name='+n+']');e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))};s('size','62');s('weight','13');s('open','1')}` + "document.getElementById('prf').requestSubmit();" + T(500));
   check("a second model added (size 62, 13 g, 1 piece)", (await A(recs("products")))[0].variants.length === 2 && /۴ عدد/.test(await A(text)));
@@ -206,7 +208,7 @@ try {
   check("the letterhead's space saved (45 top, 55 bottom, 8 sides)", sh.mTop === 45 && sh.mBottom === 55 && sh.mSide === 8, JSON.stringify(sh));
   await A(nav("#/print/inv/" + I2.id));
   const pr = await A("return document.getElementById('pages').innerText");
-  check("the invoice: number, date, buyer, sale, purchase, receipt, balances, terms, closing line", /امکان عودت/.test(pr) && /خرسندیم/.test(pr) && /شماره ۱۰۰۲/.test(pr) && /مریم احمدی/.test(pr) && /فروش کالا/.test(pr) && /خرید از مشتری/.test(pr) && /رسید ۴۵۶۷۸۹/.test(pr) && /مانده نهایی/.test(pr), pr.slice(0, 300));
+  check("the invoice: number, date, buyer, sale, purchase, receipt, balances, terms, closing line", /امکان عودت/.test(pr) && /خرسندیم/.test(pr) && new RegExp("شماره " + FD(2)).test(pr) && /مریم احمدی/.test(pr) && /فروش کالا/.test(pr) && /خرید از مشتری/.test(pr) && /رسید ۴۵۶۷۸۹/.test(pr) && /مانده نهایی/.test(pr), pr.slice(0, 300));
   check("terms, closing line and two small signature places are printed", await A("const t=document.querySelector('.pt-tail');return !!t&&t.querySelectorAll('.signs div').length===2&&/مهر و امضای فروشنده/.test(t.innerText)&&/امضای خریدار/.test(t.innerText)&&Math.round(t.querySelector('.signs div').getBoundingClientRect().height)<70"));
   check("no logo or letterhead on the print page", !(await A("return !!document.querySelector('main img, .paper svg')")) && !/ولور|VELOR/.test(pr));
   check("the page margins are the letterhead's, on every sheet", /@page \{[^}]*size: A5 portrait;[^}]*margin: 45mm 8mm 55mm/.test(await A("return document.getElementById('pagecss').textContent")));
@@ -224,7 +226,7 @@ try {
     check("a long invoice: more sheets, terms and signatures at the bottom of each, the PDF has as many pages", n >= 2 && signs === n && atBottom && pages === n, `sheets ${n}, signs ${signs}, bottom ${atBottom}, pdf ${pages}`);
     if (SHOTS) { const { result: r2 } = await send("Page.printToPDF", { preferCSSPageSize: true, printBackground: true }, A.sid); fs.writeFileSync(path.join(SHOTS, "06-print-long.pdf"), Buffer.from(r2.data, "base64")); }
     await A(`__vellor.DB.remove('invoices','` + id + `')`); }
-  const one = await A(nav("#/print/inv/" + (await A(recs("invoices"))).find(i => i.no === "1005").id) + T(300) + "return document.querySelectorAll('#pages .paper.pg').length");
+  const one = await A(nav("#/print/inv/" + (await A(recs("invoices"))).find(i => i.no === NO(5)).id) + T(300) + "return document.querySelectorAll('#pages .paper.pg').length");
   check("a short invoice stays one sheet (made a little smaller if needed)", one === 1, "sheets " + one);
   // colour or black-and-white print, remembered on the device
   await A("document.querySelector('[data-act=pmode][data-m=bw]').click();" + T(150));
@@ -266,8 +268,8 @@ try {
   check("opens on the vitrin, four tabs", await C("return document.querySelectorAll('.hs-tabs button').length===4&&document.querySelector('.hs-tabs .on').dataset.k==='vit'"));
   await C(click("[data-a=tab][data-k=inv]") + T(300));
   const ct = await C("return document.body.innerText");
-  check("then straight to her invoices: number, date, total", /فاکتور ۱۰۰۲/.test(ct) && /ریال/.test(ct) && !document_has_form(ct), ct.slice(0, 200));
-  await C("[...document.querySelectorAll('[data-a=inv]')].find(b=>/۱۰۰۲/.test(b.innerText)).click();" + T(300));
+  check("then straight to her invoices: number, date, total", new RegExp("فاکتور " + FD(2)).test(ct) && /ریال/.test(ct) && !document_has_form(ct), ct.slice(0, 200));
+  await C("[...document.querySelectorAll('[data-a=inv]')].find(b=>/" + FD(2) + "/.test(b.innerText)).click();" + T(300));
   const it = await C("return document.body.innerText");
   check("her invoice shows each piece's whole price, no wage or profit", !/اجرت|سود/.test(it), it.slice(0, 300));
   check("an invoice opens: its pieces, the old gold bought from her, the card payment, the effect", /کالاها/.test(it) && /طلای شما/.test(it) && /کارت به کارت/.test(it) && /اثر در حساب شما/.test(it) && !/دانیال|سود خالص|مشتری تک/.test(it), it.slice(0, 300));
@@ -354,13 +356,13 @@ try {
   check("report: Danial and the manager each on their own row", /دانیال/.test(rep) && /مدیر \(مدیر\)/.test(rep), rep.slice(0, 600));
   // retail: wage 120M − cost 96M (bought at 8%) + profit 92.4M = 116.4M; wholesale: sold at 5% what was bought at 8% → 12 g × −3% = −0.36 g
   check("money report: rial sales and purchases, money in and out, by method, the till", /گزارش مالی/.test(rep) && /فروش ریالی\s*۱٬۴۳۳٬۶۹۱٬۷۵۶/.test(rep) && /خرید ریالی از مشتری\s*۹۵۰٬۰۰۰٬۰۰۰/.test(rep) && /پول وارد شده/.test(rep) && /کارت به کارت\s*ورود ۴۰۰٬۰۰۰٬۰۰۰/.test(rep) && /موجودی ریالی/.test(rep), (rep.match(/گزارش مالی[\s\S]{0,600}/) || [""])[0]);
-  check("debts: what others owe and what the shop owes, each with the invoices it comes from", /بدهی‌ها/.test(rep) && /طلب ما از دیگران/.test(rep) && /بدهی ما به دیگران/.test(rep) && /مریم احمدی[\s\S]{0,120}از[^\n]*فاکتور ۱۰۰۲/.test(rep), (rep.match(/بدهی‌ها[\s\S]{0,500}/) || [""])[0]);
+  check("debts: what others owe and what the shop owes, each with the invoices it comes from", /بدهی‌ها/.test(rep) && /طلب ما از دیگران/.test(rep) && /بدهی ما به دیگران/.test(rep) && new RegExp("مریم احمدی[\\s\\S]{0,120}از[^\\n]*فاکتور " + FD(2)).test(rep), (rep.match(/بدهی‌ها[\s\S]{0,500}/) || [""])[0]);
   // sorting: parties and invoices
   const ps = await A(nav("#/parties") + T(200) + "const s=document.getElementById('ps');s.value='dr';s.dispatchEvent(new Event('change'));await new Promise(r=>setTimeout(r,300));return document.querySelector('.list .row .t').innerText");
   check("parties sorted by the biggest debtor: Maryam first", /مریم/.test(ps), ps);
   await A("const s=document.getElementById('ps');s.value='az';s.dispatchEvent(new Event('change'));" + T(200));
   const is = await A(nav("#/invoices") + T(200) + "const s=document.getElementById('is');s.value='no1';s.dispatchEvent(new Event('change'));await new Promise(r=>setTimeout(r,300));return document.querySelector('.list .row .tag').innerText");
-  check("invoices sorted by number, smallest first: 1001", /۱۰۰۱/.test(is), is);
+  check("invoices sorted by number, smallest first: month × 1000 + 1", new RegExp(FD(1)).test(is), is);
   await A("const s=document.getElementById('is');s.value='new';s.dispatchEvent(new Event('change'));" + T(200));
   const ik = await A(`const tab=k=>{document.querySelector('[data-act=ikind][data-k='+k+']').click();return [...document.querySelectorAll('.list .row')].length};const all=tab('all'),r={};for(const k of ['rs','rb','ws','wb'])r[k]=tab(k);tab('all');return {all,...r}`);
   check("invoices apart: sold to / bought from customers, wholesale sold / bought", ik.rs > 0 && ik.rb > 0 && ik.ws > 0 && ik.rs < ik.all && ik.ws < ik.all, JSON.stringify(ik));
@@ -440,6 +442,7 @@ try {
   check("an invoice saved with the number typed by hand (5000)", (await A(recs("invoices"))).some(i => i.no === "5000"));
   const nInv = (await A(recs("invoices"))).length; await mkNo("5000");
   check("the same number again is refused", (await A(recs("invoices"))).length === nInv);
+  check("automatic numbers go by month: the next one is month × 1000 + count", await A("return document.querySelector('#inv [name=no]')?.placeholder||''") === FD(((await A(recs("invoices"))).filter(i => +i.no > NB && +i.no < NB + 1000).reduce((m, i) => Math.max(m, +i.no - NB), 0)) + 1), await A("return document.querySelector('#inv [name=no]')?.placeholder||''"));
   // the light / dark button in the header: flips the look and is kept on this device
   const bg = () => A("return getComputedStyle(document.body).backgroundColor");
   const bg0 = await bg(); await A(nav("#/") + click(".top [data-act=theme]") + T(200));

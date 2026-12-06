@@ -320,7 +320,7 @@ function secUsed(k) { const I = S.inv;
   return (I[k] || []).length > 0; }
 const secShown = k => k === "meta" || k === primary() || (k === "misc" ? S.inv.misc.length > 0 : secUsed(k) || !!S.secOn[k]);
 function secBody(k) { const I = S.inv, g = I.kind === "g";
-  if (k === "meta") return `<div class="grid">${field("شماره سند (خالی = خودکار)", "no", I.no ? faDigits(I.no) : "", { tel: 1 }).replace("<input", `<input placeholder="${faDigits(S.invFor !== "new" ? (DB.get("invoices", S.invFor) || {}).no || "" : nextNo())}"`)}${field("تاریخ", "date", dstr(I.day), { tel: 1 })}
+  if (k === "meta") return `<div class="grid">${field("شماره سند (خالی = خودکار)", "no", I.no ? faDigits(I.no) : "", { tel: 1 }).replace("<input", `<input placeholder="${faDigits(S.invFor !== "new" ? (DB.get("invoices", S.invFor) || {}).no || "" : nextNo(I.day))}"`)}${field("تاریخ", "date", dstr(I.day), { tel: 1 })}
     ${g ? field("سررسید", "due", I.due || "", { tel: 1, ph: "۱۴۰۵/۱۰/۰۱" }) : field("ساعت", "time", I.time || "", { tel: 1, ph: "۱۴:۳۰" })}${field("درصد مالیات (بر اجرت و سود)", "tax", I.tax ? fa(I.tax, 2) : "", { num: 1 })}
     ${select("ثبت‌کننده (روی چاپ نمی‌آید)", "seller", Object.fromEntries([["", "— انتخاب —"]].concat(DB.all("users").filter(u => !u.off).map(u => [u.name, u.name + (u.role === "owner" ? " (مدیر)" : "")]))), I.seller)}</div>`;
   if (k === "note") return `<div class="grid">${field("توضیحات (اختیاری)", "note", I.note, { wide: 1 })}</div>`;
@@ -466,7 +466,11 @@ function bindPartyPicker(cb) {
   q.oninput = paint; paint();
 }
 // the next number: one after the largest (a number typed by hand counts too)
-const nextNo = () => String(DB.all("invoices").reduce((m, i) => Math.max(m, +i.no || 0), 1000) + 1);
+/* invoice numbers by month (owner 2026-12-07): the Persian month × 1000, then 1, 2, 3… in that month: آذر (9) 9001, 9002…, دی
+   (10) 10001…, فروردین 1001… Each year starts again, so a number is unique within its own year. */
+const jy = d => J.d2j(d)[0], jm = d => J.d2j(d)[1];
+const nextNo = (d = day()) => { const y = jy(d), m = jm(d), base = m * 1000;
+  return String(DB.all("invoices").filter(i => jy(i.day) === y && jm(i.day) === m && +i.no > base && +i.no < base + 1000).reduce((a, i) => Math.max(a, +i.no), base) + 1); };
 function saveInvoice(old) {
   const I = S.inv, C = calcForm();
   if (!I.partyId) return toast("طرف‌حساب را انتخاب کنید", 1);
@@ -474,7 +478,7 @@ function saveInvoice(old) {
   const rows = C.items.length + C.buys.length + C.melt.length + C.trade.length + C.misc.length + C.fx.length + I.pays.filter(p => +p.amount > 0).length + (C.discG > 0 ? 1 : 0);
   if (I.trade.some(l => (l.u ? +l.n > 0 : +l.weight > 0 || +l.amt > 0) && !(+l.price > 0) && (l.u || !(I.price > 0)))) return toast("قیمت خرید و فروش طلا را بنویسید", 1);
   if (!rows) return toast("دست‌کم یک ردیف بنویسید", 1);
-  if (I.no && DB.all("invoices").some(i => i.no === I.no && (!old || i.id !== old.id))) return toast(`فاکتور شماره‌ی ${faDigits(I.no)} قبلاً ثبت شده`, 1);
+  if (I.no && DB.all("invoices").some(i => i.no === I.no && jy(i.day) === jy(I.day) && (!old || i.id !== old.id))) return toast(`فاکتور شماره‌ی ${faDigits(I.no)} قبلاً ثبت شده`, 1);
   if (C.items.some(l => !pctOk(l.wage) || !pctOk(l.profit) || !pctOk(l.costWage))) return toast("درصد اجرت و سود باید کمتر از ۱۰۰ باشد", 1);
   if (!(I.price > 0) && (C.items.some(l => l.mode === "r") || C.buys.some(l => l.mode === "r" && !(+l.price > 0)) || C.melt.some(l => l.mode === "r" && !(+l.price > 0)))) return toast("قیمت هر گرم را بنویسید", 1);
   for (const p of C.pays) if (p.rcpt) { if (p.rcpt.card && !cardOk(p.rcpt.card)) return toast("شماره کارت درست نیست (۱۶ رقم)", 1); if (p.rcpt.nid && !nidOk(p.rcpt.nid)) return toast("کد ملی صاحب کارت درست نیست", 1); }
@@ -490,7 +494,7 @@ function saveInvoice(old) {
       if (!va) { va = { id: DB.newId(), size: x.size, weight: each, open: 0 }; p = DB.save("products", { ...p, variants: [...(p.variants || []), va] }); }
       recvItems.push({ ...x, productId: p.id, variantId: va.id, grp: l.grp, code: undefined, dir: "in" }); }
     if (+l.wage && !l.ret) p = DB.save("products", { ...p, costWage: +l.wage }); }
-  const no = I.no || (old ? old.no : nextNo());
+  const no = I.no || (old ? old.no : nextNo(I.day));
   const items = I.sale.map(l => ({ ...l, dir: saleDir(l), ret: l.ret ? 1 : undefined })).filter(l => +l.weight > 0).concat(recvItems.map(l => ({ ...l, ret: l.ret ? 1 : undefined })));
   const clean = a => a.filter(l => +l.weight > 0 || +l.n > 0 || +l.amount > 0);
   const trade = I.trade.filter(l => tradeCalc(l, I.price).amount > 0).map(l => { const x = { ...l }; delete x.auto; if (x.u) { delete x.weight; delete x.amt; delete x.basis; } else if (x.basis === "a") delete x.weight; else delete x.amt; return x; });
