@@ -116,14 +116,16 @@ export function period(kind, off, day = J.today()) { const P = period0(kind, off
 
 /** profit and the rest for days s..e, in total and for each person who made the invoices (seller or manager) */
 export function report(st, s, e) {
-  const R = { n: 0, saleR: 0, saleG: 0, marginR: 0, marginG: 0, buyR: 0, buyG: 0, buyGg: 0, meltIn: 0, meltOut: 0, meltBuyR: 0, meltSellR: 0, meltBuyG: 0, meltSellG: 0, miscIn: 0, miscOut: 0, fxIn: {}, fxOut: {}, expR: 0, expG: 0, inR: 0, outR: 0, noCost: 0, people: {}, recvG: 0 };
+  const R = { n: 0, saleR: 0, saleG: 0, marginR: 0, marginG: 0, buyR: 0, buyG: 0, buyGg: 0, soldW: 0, soldG: 0, soldQty: 0, buyW: 0, byDay: {}, meltIn: 0, meltOut: 0, meltBuyR: 0, meltSellR: 0, meltBuyG: 0, meltSellG: 0, miscIn: 0, miscOut: 0, fxIn: {}, fxOut: {}, expR: 0, expG: 0, inR: 0, outR: 0, noCost: 0, people: {}, recvG: 0 };
   let priceSum = 0, priceN = 0;
   for (const raw of st.invoices) {
     if (raw.day < s || raw.day > e) continue;
     const i = invCalc(raw), pr = +i.price || priceOn(st.prices, i.day);
     if (pr) { priceSum += pr; priceN++; }
     R.n++; R.saleR += i.saleR; R.saleG += i.saleG; R.marginR += i.marginR; R.marginG += i.marginG; R.noCost += i.noCost;
-    for (const l of i.buys) { R.buyR += l.amount; R.buyG += l.w750; if (l.mode === "g") R.buyGg += l.w750; }
+    const D = R.byDay[i.day] || (R.byDay[i.day] = { soldW: 0, soldG: 0, buyW: 0, buyG: 0 });
+    for (const l of i.items) if (l.dir !== "in") { R.soldW += +l.weight || 0; R.soldG += l.w750; R.soldQty += l.qty; D.soldW += +l.weight || 0; D.soldG += l.w750; }
+    for (const l of i.buys) { R.buyR += l.amount; R.buyG += l.w750; R.buyW += +l.weight || 0; D.buyW += +l.weight || 0; D.buyG += l.w750; if (l.mode === "g") R.buyGg += l.w750; }
     for (const l of i.items) if (l.dir === "in") R.recvG += l.w750;
     for (const l of i.melt) R[l.dir === "in" ? "meltIn" : "meltOut"] += l.w750;
     R.meltBuyR += i.meltBuyR; R.meltSellR += i.meltSellR; R.meltBuyG += i.meltBuyG; R.meltSellG += i.meltSellG;
@@ -143,7 +145,7 @@ export function report(st, s, e) {
   // customers (less what went to their gram accounts) and melt bought, less melt sold. Each also shown in the other unit.
   const pr = avg || 0, pl = { r: r0(R.marginR - R.buyR - R.meltBuyR + R.meltSellR - R.expR), g: g3(R.marginG + R.buyG - R.buyGg + R.meltBuyG - R.meltSellG) };
   pl.rInG = pr ? g3(pl.r / pr) : 0; pl.gInR = r0(pl.g * pr); pl.totalR = pl.r + pl.gInR; pl.totalG = pr ? g3(pl.g + pl.r / pr) : pl.g; R.pl = pl;
-  for (const k of ["saleG", "marginG", "buyG", "buyGg", "meltIn", "meltOut", "meltBuyG", "meltSellG", "miscIn", "miscOut", "recvG"]) R[k] = g3(R[k]);
+  for (const k of ["saleG", "marginG", "buyG", "buyGg", "soldW", "soldG", "buyW", "meltIn", "meltOut", "meltBuyG", "meltSellG", "miscIn", "miscOut", "recvG"]) R[k] = g3(R[k]);
   return R;
 }
 

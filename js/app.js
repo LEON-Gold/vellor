@@ -60,6 +60,11 @@ const NAV = [["#/", "خانه", "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 
 const SYNC = { ok: "همگام", sync: "در حال همگام‌سازی", offline: "بدون اینترنت", error: "خطا", auth: "کلید نامعتبر", local: "فقط این دستگاه" };
 const DOT = { ok: "ok", sync: "busy", offline: "warn", error: "bad", auth: "bad", local: "off" };
 let animate = true; // a new page slides in and its numbers count up; a repaint for another device's change stays still
+// light or dark by hand (kept on this device), else as the phone is; the browser bar follows
+function setTheme(t) {
+  lsSet("vellor.theme", t || null); if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+  for (const m of document.querySelectorAll('meta[name="theme-color"]')) { if (!m.dataset.c) m.dataset.c = m.content; m.content = t ? (t === "dark" ? "#101811" : "#22301F") : m.dataset.c; }
+}
 function shell(title, body, o = {}) {
   const i = DB.info(), h = location.hash || "#/", u = me() || {};
   const on = href => href === "#/" ? h === "#/" || h === "" : h.startsWith(href) || (href === "#/invoices" && h.startsWith("#/inv/")) || (href === "#/parties" && h.startsWith("#/party/")) || (href === "#/payments" && h.startsWith("#/pay/")) || (href === "#/products" && h.startsWith("#/product/")) || (href === "#/expenses" && h.startsWith("#/expense/"));
@@ -68,7 +73,8 @@ function shell(title, body, o = {}) {
       ${NAV.filter(n => !n[3] || isOwner()).map(([href, t, d, , w]) => `<a href="${href}" class="${w}${on(href) ? " on" : ""}"${on(href) ? ' aria-current="page"' : ""}><svg viewBox="0 0 24 24"><path d="${d}"/></svg><span>${t}</span></a>`).join("")}
       <div class="sfoot"><span>${esc(u.name || "")} · ${u.role === "owner" ? "مدیر" : "فروشنده"}</span><button class="lnk" data-act="logout">خروج</button></div></nav>
     <div class="page"><header class="top"><div class="ttl">${o.back ? `<button class="ic back" data-act="back" aria-label="بازگشت"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>` : `<span class="mark m" aria-hidden="true">${emblem("sm")}</span>`}<div><h1>${esc(title)}</h1>${o.sub ? `<p>${o.sub}</p>` : ""}</div></div>
-      <button class="sync ${DOT[i.status]}" data-act="syncinfo" aria-label="همگام‌سازی: ${SYNC[i.status]}"><i></i><span>${SYNC[i.status]}</span></button></header>
+      <div class="tacts"><button class="ic thm" data-act="theme" aria-label="حالت روشن یا تیره"><svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="sun" viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+      <button class="sync ${DOT[i.status]}" data-act="syncinfo" aria-label="همگام‌سازی: ${SYNC[i.status]}"><i></i><span>${SYNC[i.status]}</span></button></div></header>
     <div class="body${animate ? " enter" : ""}${o.wide ? " wide" : ""}">${body}</div></div>
     ${o.noNav ? "" : `<button class="fab" data-act="newdoc" aria-label="سند جدید"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>`}`;
   hydratePhotos(main());
@@ -315,7 +321,8 @@ function bindPartyPicker(cb) {
   onPick = cb; const q = $("#pq"); if (!q) return;
   const sel = $("#psel"); if (sel) sel.onchange = () => { const v = sel.value; if (!v) return; if (v === "+") { S.pickReturn = location.hash; return go("#/party/new/edit"); }
     const b = document.createElement("button"); b.dataset.act = "pick"; b.dataset.id = v; b.type = "button"; b.hidden = true; $("#pp").append(b); b.click(); };
-  const paint = () => { const v = latin(q.value.trim()), L = DB.all("parties").filter(p => !v || (p.name + " " + (p.phone || "") + " " + (p.nid || "")).includes(v) || p.name.includes(q.value.trim())).sort((a, b) => b.u - a.u).slice(0, 8);
+  const paint = () => { if (!q.value.trim()) { $("#pr").innerHTML = ""; return; } // the parties are in the menu; the list shows only while searching
+    const v = latin(q.value.trim()), L = DB.all("parties").filter(p => !v || (p.name + " " + (p.phone || "") + " " + (p.nid || "")).includes(v) || p.name.includes(q.value.trim())).sort((a, b) => b.u - a.u).slice(0, 8);
     $("#pr").innerHTML = L.map(p => `<button type="button" class="row" data-act="pick" data-id="${p.id}"><span class="t">${esc(p.name)}</span><span class="s">${esc(faDigits(p.phone || ""))}</span></button>`).join("")
       + `<button type="button" class="row add" data-act="pnew"><span class="t">+ طرف‌حساب جدید${q.value.trim() ? ": «" + esc(q.value.trim()) + "»" : ""}</span></button>`; };
   q.oninput = paint; paint();
@@ -677,13 +684,21 @@ function plHTML(R) {
     <section class="card"><h2>سود و زیان طلایی</h2>${gRows}<div class="kv big"><span>${word(L.g)} طلایی</span><b>${sg(L.g, "g")}<small class="sub">برابر ${sg(L.gInR, "r")}</small></b></div>
       <p class="note">طلای خریداری‌شده سود طلایی است و پولی که برایش داده شده از سود ریالی کم شده. تبدیل ریال و گرم با میانگین قیمت ${R.price ? fa(r0(R.price)) + " ریال" : "این بازه"}.</p></section>`;
 }
+// how much gold went out in sales and came in from customers (owner 2026-12-06), by day inside a week or a month
+function goldHTML(R, k, P) {
+  const days = Object.entries(R.byDay).filter(([, d]) => d.soldW || d.buyW).sort((a, b) => b[0] - a[0]);
+  return `<section class="card"><h2>مقدار طلا</h2><div class="kpis mks"><div><small>فروش</small><b>${cnt(R.soldW, "g")} گرم</b><span>به عیار ۷۵۰: ${gr(R.soldG)} گرم<br>${fa(R.soldQty)} عدد</span></div>
+      <div><small>خرید از مشتری</small><b>${cnt(R.buyW, "g")} گرم</b><span>به عیار ۷۵۰: ${gr(R.buyG)} گرم</span></div></div>
+    ${k !== "d" && days.length ? `<div class="tscroll"><table class="items app"><thead><tr><th>روز</th><th>فروش (گرم)</th><th>فروش ۷۵۰</th><th>خرید از مشتری (گرم)</th><th>خرید ۷۵۰</th></tr></thead><tbody>
+      ${days.map(([d, x]) => `<tr><td>${dstr(+d)}</td><td>${gr(x.soldW)}</td><td>${gr(x.soldG)}</td><td>${gr(x.buyW)}</td><td>${gr(x.buyG)}</td></tr>`).join("")}</tbody></table></div>` : ""}</section>`;
+}
 function reportView() {
   const k = S.rk || "d", off = S.ro || 0, P = period(k, off), R = report(st(), P.s, P.e), users = Object.fromEntries(DB.all("users").map(u => [u.name, u.role]));
   const ppl = Object.entries(R.people).sort((a, b) => b[1].totalG - a[1].totalG);
   const fxl = (o) => Object.entries(o).filter(([, v]) => v).map(([c, v]) => `${fxFmt(c, v)} ${fxName(c)}`).join("، ") || "—";
   shell("سود و گزارش", `<div class="seg wide">${[["d", "روزانه"], ["w", "هفتگی"], ["m", "ماهانه"]].map(([x, t]) => `<button data-act="rk" data-k="${x}" class="${k === x ? "on" : ""}">${t}</button>`).join("")}</div>
     <div class="pnav"><button class="btn sm" data-act="ro" data-n="-1">قبلی</button><b>${P.label}</b><button class="btn sm" data-act="ro" data-n="1"${off >= 0 ? " disabled" : ""}>بعدی</button></div>
-    ${plHTML(R)}
+    ${plHTML(R)}${goldHTML(R, k, P)}
     <section class="card"><h2>به تفکیک فروشنده و مدیر</h2>${ppl.length ? `<div class="tscroll"><table class="items app"><thead><tr><th>نام</th><th>فاکتور</th><th>فروش ریالی</th><th>فروش گرمی</th><th>سود ریالی</th><th>سود گرمی</th><th>جمع سود (گرم)</th></tr></thead>
       <tbody>${ppl.map(([n, x]) => `<tr><td>${esc(n)}${users[n] === "owner" ? " <small>(مدیر)</small>" : ""}</td><td>${fa(x.n)}</td><td>${fa(x.saleR)}</td><td>${gr(x.saleG)}</td><td>${fa(x.marginR)}</td><td>${gr(x.marginG)}</td><td><b>${gr(x.totalG)}</b></td></tr>`).join("")}</tbody></table></div>` : `<p class="empty">در این بازه فاکتوری نیست.</p>`}</section>
     <section class="card"><h2>فروش و سود فروش</h2><div class="kv"><span>تعداد فاکتور</span><b>${fa(R.n)}</b></div><div class="kv"><span>فروش ریالی</span><b>${money(R.saleR)}</b></div><div class="kv"><span>فروش گرمی (عمده)</span><b>${gr(R.saleG)} گرم</b></div>
@@ -886,6 +901,7 @@ document.addEventListener("click", async e => {
     case "addrow": { const sec = b.dataset.s, row = blankRow(sec), dd = b.dataset.d; if (dd) Object.assign(row, dd === "g" ? { mode: "g", dir: "in" } : { mode: "r", dir: dd }); S.inv[sec].push(row); paintSec(sec); const L = $$(`#sec-${sec} .line`); if (L.length) { L[L.length - 1].scrollIntoView({ block: "center", behavior: "smooth" }); const x = $("input,select", L[L.length - 1]); if (x && sec !== "sale") x.focus({ preventScroll: true }); } break; }
     case "addmodel": { const l = S.inv.recv[+b.dataset.i]; l.models.push({ size: "", qty: 1, weight: "" }); paintSec("recv"); const L = $$(`#sec-recv .line[data-i="${b.dataset.i}"] [name=m_size]`); if (L.length) L[L.length - 1].focus(); break; }
     case "delmodel": S.inv.recv[+b.dataset.i].models.splice(+b.dataset.m, 1); paintSec("recv"); break;
+    case "theme": { const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; setTheme(dark ? "light" : "dark"); break; }
     case "delrow": S.inv[b.dataset.s].splice(+b.dataset.i, 1); paintSec(b.dataset.s); break;
     case "addvar": S.vars.push({ id: DB.newId(), size: "", weight: "", open: "" }); $("#vars").innerHTML = varsHTML(); break;
     case "delvar": S.vars.splice(+b.dataset.i, 1); $("#vars").innerHTML = varsHTML(); break;

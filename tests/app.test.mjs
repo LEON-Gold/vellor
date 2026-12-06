@@ -175,6 +175,9 @@ try {
   // melt sold for rials at a mithqal price: 2 g of 750 at 433,180,000 a mithqal = 100,000,000 a gram → 200,000,000
   // the party menu: every party, by kind; choosing one fills the invoice
   await A(nav("#/inv/new") + T(200));
+  check("no list of parties under the menu until something is searched", await A("return document.querySelectorAll('#pr .row').length") === 0);
+  await A(set("#pq", "مریم") + T(200));
+  check("searching shows the match", /مریم/.test(await A("return document.getElementById('pr').innerText")));
   check("the invoice has a party menu with every party", await A("return document.querySelectorAll('#psel option').length") >= 5);
   await A(`{const s=document.getElementById('psel');s.value='${M.id}';s.dispatchEvent(new Event('change',{bubbles:true}))}` + T(300));
   check("choosing from the menu picks the party", /مریم/.test(await A("return document.querySelector('#pp .chosen').innerText")));
@@ -331,6 +334,9 @@ try {
   const rep = await A(nav("#/report") + text);
   check("report: Danial and the manager each on their own row", /دانیال/.test(rep) && /مدیر \(مدیر\)/.test(rep), rep.slice(0, 600));
   // retail: wage 120M − cost 96M (bought at 8%) + profit 92.4M = 116.4M; wholesale: sold at 5% what was bought at 8% → 12 g × −3% = −0.36 g
+  check("gold amounts: 24 g sold, 10 g bought from customers", /مقدار طلا/.test(rep) && /فروش\s*۲۴ گرم/.test(rep) && /خرید از مشتری\s*۱۰ گرم/.test(rep), (rep.match(/مقدار طلا[\s\S]{0,200}/) || [""])[0]);
+  check("weekly: a row for each day", /روز\s*فروش \(گرم\)/.test(await A(click("[data-act=rk][data-k=w]") + T(800) + text)));
+  await A(click("[data-act=rk][data-k=d]") + T(800));
   check("profit and loss: rials less the gold bought, the gold bought as gold profit, each in the other unit", /سود و زیان ریالی/.test(rep) && /−۹۵۰٬۰۰۰٬۰۰۰ ریال/.test(rep) && /طلای خریداری‌شده از مشتری/.test(rep) && /برابر/.test(rep), rep.slice(0, 1200));
   check("profit: 129,343,930 rials, and the wholesale sale below its cost wage shows −0.412 g", /۱۲۹٬۳۴۳٬۹۳۰/.test(rep) && /−۰٫۴۱۲/.test(rep), rep.slice(0, 900));
   check("melt and dollars in the report", /دریافت ۵ · پرداخت ۲ گرم/.test(rep) && /فروش آبشده ۲ گرم · ۲۰۰٬۰۰۰٬۰۰۰/.test(rep.replace(/\n/g, " ")) && /۱۰۰ دلار/.test(rep), rep.slice(0, 800));
@@ -373,6 +379,14 @@ try {
   check("an invoice saved with the number typed by hand (5000)", (await A(recs("invoices"))).some(i => i.no === "5000"));
   const nInv = (await A(recs("invoices"))).length; await mkNo("5000");
   check("the same number again is refused", (await A(recs("invoices"))).length === nInv);
+  // the light / dark button in the header: flips the look and is kept on this device
+  const bg = () => A("return getComputedStyle(document.body).backgroundColor");
+  const bg0 = await bg(); await A(nav("#/") + click(".top [data-act=theme]") + T(200));
+  const t1 = await A("return document.documentElement.dataset.theme"), bg1 = await bg();
+  check("the header button switches light / dark", !!t1 && bg1 !== bg0 && (await A("return localStorage.getItem('vellor.theme')")) === t1, bg0 + " → " + bg1);
+  await A.shot("11-theme.png");
+  await A(click(".top [data-act=theme]") + T(200));
+  check("and back", (await bg()) === bg0);
   check("no page errors", errors.length === 0, errors.join(" | "));
 } finally { ws.close(); chrome.kill(); site.close(); gh.close(); }
 process.exit(fails ? 1 : 0);

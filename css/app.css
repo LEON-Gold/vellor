@@ -41,6 +41,7 @@ small { font-size: .78em; color: var(--muted); }
 .mark { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 10px; background: var(--navy); color: var(--accent-soft); font: 22px/1 Marcellus, serif; }
 :root[data-theme="dark"] .mark { background: var(--accent); color: var(--accent-ink); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mark { background: var(--accent); color: var(--accent-ink); } }
+:root[data-theme="dark"] .mark { background: var(--accent); color: var(--accent-ink); }
 .mark.big { width: 64px; height: 64px; font-size: 40px; border-radius: 18px; }
 .ic { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); cursor: pointer; }
 .ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -64,6 +65,7 @@ small { font-size: .78em; color: var(--muted); }
 .btn.pri { background: var(--navy); border-color: var(--navy); color: var(--bg); }
 :root[data-theme="dark"] .btn.pri { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.pri { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); } }
+:root[data-theme="dark"] .btn.pri { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .btn.ghost { background: transparent; }
 .btn.danger { color: var(--dr); border-color: color-mix(in srgb, var(--dr) 40%, var(--line)); background: transparent; }
 .btn.sm { min-height: 36px; padding: 0 12px; font-size: 13px; }
@@ -117,6 +119,7 @@ small { font-size: .78em; color: var(--muted); }
 .price .btn { background: rgb(255 255 255 / .12); border-color: rgb(255 255 255 / .25); color: #fff; }
 :root[data-theme="dark"] .price { background: linear-gradient(135deg, #2a2418, #3a3020); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .price { background: linear-gradient(135deg, #2a2418, #3a3020); } }
+:root[data-theme="dark"] .price { background: linear-gradient(135deg, #2a2418, #3a3020); }
 .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .kpis > div { background: var(--surface2); border-radius: 12px; padding: 10px 12px; display: grid; gap: 2px; }
 .kpis b { font-size: 15.5px; } .kpis span { font-size: 12.5px; color: var(--muted); }
@@ -308,6 +311,7 @@ h3.ph3 { margin: 10px 0 4px; font-size: 12px; color: var(--navy); }
 .chip.on { background: var(--navy); border-color: var(--navy); color: var(--bg); }
 :root[data-theme="dark"] .chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); } }
+:root[data-theme="dark"] .chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .warnc { border-color: color-mix(in srgb, var(--dr) 45%, var(--line)); }
 .warnc h2 { color: var(--dr); }
 .pcard.low { border-color: color-mix(in srgb, var(--dr) 50%, var(--line)); }
@@ -511,12 +515,14 @@ body { font-size: 15px; letter-spacing: 0; -webkit-font-smoothing: antialiased; 
 .price .btn { position: relative; z-index: 1; background: transparent; border-color: color-mix(in srgb, var(--gold) 60%, transparent); color: var(--gold-hi); }
 :root[data-theme="dark"] .price { background: linear-gradient(160deg, #18231A, #0F1711); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .price { background: linear-gradient(160deg, #18231A, #0F1711); } }
+:root[data-theme="dark"] .price { background: linear-gradient(160deg, #18231A, #0F1711); }
 
 /* buttons */
 .btn { border-radius: 10px; font-weight: 700; }
 .btn.pri { background: var(--forest); border-color: var(--forest); color: var(--on-forest); box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--gold) 45%, transparent); }
 :root[data-theme="dark"] .btn.pri { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); box-shadow: none; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.pri { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); box-shadow: none; } }
+:root[data-theme="dark"] .btn.pri { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); box-shadow: none; }
 
 /* fields */
 .f > span { font-size: 12.5px; font-weight: 600; }
@@ -545,6 +551,7 @@ body { font-size: 15px; letter-spacing: 0; -webkit-font-smoothing: antialiased; 
 .fab { border-radius: 50%; background: var(--forest); color: var(--gold-hi); border: 1.5px solid color-mix(in srgb, var(--gold) 70%, transparent); box-shadow: 0 12px 26px -12px rgb(0 0 0 / .55); bottom: calc(84px + env(safe-area-inset-bottom)); }
 :root[data-theme="dark"] .fab { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .fab { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); } }
+:root[data-theme="dark"] .fab { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 #main { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
 #toast { border-radius: 10px; font-weight: 600; bottom: calc(160px + env(safe-area-inset-bottom)); }
 
@@ -582,3 +589,9 @@ body { font-size: 15px; letter-spacing: 0; -webkit-font-smoothing: antialiased; 
 .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpis > div { min-width: 0; } .kpis b { overflow-wrap: anywhere; }
 .kpis.mks { grid-template-columns: repeat(3, minmax(0, 1fr)); } .kpis.mks > div { padding: 10px; } .kpis.mks b { font-size: 14px; }
 @media (min-width: 900px) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } .kpis.mks { grid-template-columns: repeat(3, minmax(0, 1fr)); } .kpis.mks b { font-size: 17px; } }
+
+/* light / dark button in the header (owner 2026-12-06): the choice is kept on this device; none = follow the phone */
+.top .tacts { display: flex; align-items: center; gap: 8px; flex: none; }
+.top .thm { background: transparent; color: var(--on-forest); border-color: color-mix(in srgb, var(--gold) 45%, transparent); }
+.top .thm .sun { display: none; } :root[data-theme="dark"] .top .thm .sun { display: block; } :root[data-theme="dark"] .top .thm .moon { display: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .top .thm .sun { display: block; } :root:not([data-theme="light"]) .top .thm .moon { display: none; } }
