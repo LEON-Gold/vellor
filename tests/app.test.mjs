@@ -199,7 +199,7 @@ try {
   const sh = (await A(recs("settings"))).find(x => x.id === "shop");
   check("the letterhead's space saved (45 top, 55 bottom, 8 sides)", sh.mTop === 45 && sh.mBottom === 55 && sh.mSide === 8, JSON.stringify(sh));
   await A(nav("#/print/inv/" + I2.id));
-  const pr = await A("return document.querySelector('.paper-in').innerText");
+  const pr = await A("return document.getElementById('pages').innerText");
   check("the invoice: number, date, buyer, sale, purchase, receipt, balances, terms, closing line", /امکان عودت/.test(pr) && /خرسندیم/.test(pr) && /شماره ۱۰۰۲/.test(pr) && /مریم احمدی/.test(pr) && /فروش کالا/.test(pr) && /خرید از مشتری/.test(pr) && /رسید ۴۵۶۷۸۹/.test(pr) && /مانده نهایی/.test(pr), pr.slice(0, 300));
   check("terms, closing line and two small signature places are printed", await A("const t=document.querySelector('.pt-tail');return !!t&&t.querySelectorAll('.signs div').length===2&&/مهر و امضای فروشنده/.test(t.innerText)&&/امضای خریدار/.test(t.innerText)&&Math.round(t.querySelector('.signs div').getBoundingClientRect().height)<70"));
   check("no logo or letterhead on the print page", !(await A("return !!document.querySelector('main img, .paper svg')")) && !/ولور|VELOR/.test(pr));
@@ -208,14 +208,18 @@ try {
   check("party kind is not printed", !/مشتری تک|همکار/.test(pr));
   await A(nav("#/print/inv/" + I2.id)); await A.pdf("06-print.pdf");
   await A(nav("#/print/inv/" + I2.id)); await A.shot("06-print.png");
-  // a long invoice still prints on one sheet: made smaller to fit between the letterhead's header and footer
-  { const id = await A(`const I=__vellor.DB.get('invoices','${I2.id}');const r=__vellor.DB.save('invoices',{...I,id:undefined,no:'7777',pays:Array.from({length:5},(_,k)=>({dir:'in',method:'cash',amount:1000000+k}))});return r.id`);
+  // a long invoice goes on to a second sheet; every sheet has the terms and the signature places at its bottom
+  { const id = await A(`const I=__vellor.DB.get('invoices','${I2.id}');const r=__vellor.DB.save('invoices',{...I,id:undefined,no:'7777',pays:Array.from({length:14},(_,k)=>({dir:'in',method:'cash',amount:1000000+k}))});return r.id`);
     await A(nav("#/print/inv/" + id) + T(300));
-    const z = await A("return +document.querySelector('.paper .fit').style.zoom||1");
+    const n = await A("return document.querySelectorAll('#pages .paper.pg').length"), signs = await A("return document.querySelectorAll('#pages .paper.pg .signs').length");
+    const atBottom = await A("return [...document.querySelectorAll('#pages .paper.pg')].every(p=>{const a=p.querySelector('.pt-tail').getBoundingClientRect(),b=p.getBoundingClientRect();return b.bottom-a.bottom < b.height*0.35})");
     const { result } = await send("Page.printToPDF", { preferCSSPageSize: true, printBackground: true }, A.sid);
     const pages = (Buffer.from(result.data, "base64").toString("latin1").match(/\/Type\s*\/Page[^s]/g) || []).length;
-    check("a long invoice is shrunk to one sheet", pages === 1 && z < 1, "pages " + pages + ", zoom " + z);
-    await A(`__vellor.DB.remove('invoices','${'${id}'}')`.replace("${id}", id)); }
+    check("a long invoice: more sheets, terms and signatures at the bottom of each, the PDF has as many pages", n >= 2 && signs === n && atBottom && pages === n, `sheets ${n}, signs ${signs}, bottom ${atBottom}, pdf ${pages}`);
+    if (SHOTS) { const { result: r2 } = await send("Page.printToPDF", { preferCSSPageSize: true, printBackground: true }, A.sid); fs.writeFileSync(path.join(SHOTS, "06-print-long.pdf"), Buffer.from(r2.data, "base64")); }
+    await A(`__vellor.DB.remove('invoices','` + id + `')`); }
+  const one = await A(nav("#/print/inv/" + (await A(recs("invoices"))).find(i => i.no === "1005").id) + T(300) + "return document.querySelectorAll('#pages .paper.pg').length");
+  check("a short invoice stays one sheet (made a little smaller if needed)", one === 1, "sheets " + one);
   // colour or black-and-white print, remembered on the device
   await A("document.querySelector('[data-act=pmode][data-m=bw]').click();" + T(150));
   check("black-and-white: no colour left on the sheet", await A("const p=document.querySelector('.paper');if(!p.classList.contains('bw'))return false;return [...p.querySelectorAll('.paper-in *')].every(e=>{const s=getComputedStyle(e);return /^rgba?\\(0, 0, 0/.test(s.color)&&(s.backgroundColor==='rgba(0, 0, 0, 0)'||s.backgroundColor==='rgb(255, 255, 255)')})"));
@@ -364,7 +368,7 @@ try {
   await D(nav("#/inv/new?party=" + M.id) + click("[data-act=addrow][data-s=sale]") + T(200) + set("#sec-sale [name=desc]", "گوشواره") + set("#sec-sale [name=weight]", "1") + T(100));
   check("Danial's own name is the default «ثبت‌کننده»", await D("return document.querySelector('#inv [name=seller]').value==='دانیال'"));
   await D(click("[data-act=addrow][data-s=pays]") + T(200) + set("#sec-pays [name=method]", "snapp") + T(300));
-  check("اسنپ‌پی is a payment method and asks only for its order number", await D("return [...document.querySelectorAll('#sec-pays [name=method] option')].map(o=>o.textContent).join()==='نقد,کارتخوان,کارت به کارت,چک,اسنپ‌پی,دیجی‌پی,تارا,ازکی‌پی,ترب‌پی'&&!!document.querySelector('#sec-pays [name=rno]')&&!document.querySelector('#sec-pays [name=rcard]')"));
+  check("اسنپ‌پی is a payment method and asks only for its order number", await D("return [...document.querySelectorAll('#sec-pays [name=method] option')].map(o=>o.textContent).join()==='نقد,کارتخوان,کارت به کارت,چک,اسنپ‌پی,دیجی‌پی,تارا,ازکی‌پی,ترب‌پی,تخفیف ریالی'&&!!document.querySelector('#sec-pays [name=rno]')&&!document.querySelector('#sec-pays [name=rcard]')"));
   await D(set("#sec-pays [name=amount]", "120000000") + set("#sec-pays [name=rno]", "998877") + "document.getElementById('inv').requestSubmit();" + T(600));
   check("saved with its order number", (await D(recs("invoices"))).some(i => (i.pays || []).some(p => p.method === "snapp" && p.rcpt && p.rcpt.no === "998877")));
   await D("await __vellor.DB.sync();"); await A("await __vellor.DB.sync();" + T(400));
@@ -382,6 +386,15 @@ try {
   const BI = (await A(recs("invoices"))).find(i => (i.items || []).some(l => l.productId === (BP && BP.id)));
   await A(nav("#/inv/" + BI.id + "/edit") + T(300));
   check("editing it shows one row with both models", await A("return document.querySelectorAll('#sec-recv .line').length===1&&document.querySelectorAll('#sec-recv [name=m_size]').length===2"));
+  // a rial discount among the money rows: lowers the balance like a payment but is no money in
+  await A(nav("#/inv/new?party=" + M.id) + T(200) + click("[data-act=addrow][data-s=pays][data-d=disc]") + T(200) + set("#sec-pays [name=amount]", "500000") + set("#inv [name=seller]", "مدیر") + T(200));
+  const dt = await A("return document.getElementById('tot').innerText");
+  check("discount row: shown as «تخفیف», 500,000 off the balance", /تخفیف\s*۵۰۰٬۰۰۰/.test(dt) && /۵۰۰٬۰۰۰ ریال بستانکار/.test(dt) && !(await A("return !!document.querySelector('#sec-pays [name=dir]')")), dt);
+  const in0 = await A("return document.getElementById('main').innerText.length");
+  await A("document.getElementById('inv').requestSubmit();" + T(600));
+  const DI = (await A(recs("invoices"))).find(i => (i.pays || []).some(p => p.method === "disc"));
+  check("saved with the discount row", DI && DI.pays[0].amount === 500000);
+  await A(`__vellor.DB.remove('invoices','${'$'}{DI.id}')`.replace("${DI.id}", DI.id));
   // an invoice number typed by hand; the same number again is refused
   const mkNo = async no => { await A(nav("#/inv/new?party=" + M.id) + T(200) + set("#inv [name=no]", no) + click("[data-act=addrow][data-s=pays]") + T(200) + set("#sec-pays [name=amount]", "1000000") + set("#inv [name=seller]", "مدیر") + T(200) + "document.getElementById('inv').requestSubmit();" + T(600)); };
   await mkNo("۵۰۰۰");

@@ -62,14 +62,16 @@ export function invCalc(inv, opts = {}) {
   const items = (I.items || []).filter(l => +l.weight > 0).map(l => itemCalc(l, price, tax));
   const buys = (I.buys || []).filter(l => +l.weight > 0).map(l => buyCalc(l, price));
   const melt = (I.melt || []).filter(l => +l.weight > 0).map(l => meltCalc(l, price)), misc = (I.misc || []).filter(l => +l.weight > 0).map(l => meltCalc({ ...l, purity: lab(l.karat) }));
-  const fx = (I.fx || []).filter(l => +l.n > 0), pays = (I.pays || []).filter(p => +p.amount > 0);
+  const fx = (I.fx || []).filter(l => +l.n > 0), all = (I.pays || []).filter(p => +p.amount > 0);
+  // a rial discount written among the money rows (owner 2026-12-06) is a discount, not money that came in
+  const pays = all.filter(p => p.method !== "disc"), discRows = all.filter(p => p.method === "disc");
   let r = 0, g = 0; const fxd = {};
   for (const l of items) { const s = l.dir === "in" ? -1 : 1; r += s * l.amount; g += s * (l.totalG || 0); }
   for (const l of buys) { r -= l.amount; g -= l.totalG; }
   for (const l of melt) if (l.mode === "r") r += (l.dir === "in" ? -1 : 1) * l.amount; else g += (l.dir === "in" ? -1 : 1) * l.w750;
   for (const l of misc) g += (l.dir === "in" ? -1 : 1) * l.w750;
   for (const l of fx) fxd[l.cur] = (fxd[l.cur] || 0) + (l.dir === "in" ? -1 : 1) * (+l.n || 0);
-  const disc = r0(I.discount);
+  const disc = r0(I.discount) + discRows.reduce((a, p) => a + r0(p.amount), 0);
   const goodsR = r, paidIn = pays.filter(p => p.dir !== "out").reduce((a, p) => a + r0(p.amount), 0), paidOut = pays.filter(p => p.dir === "out").reduce((a, p) => a + r0(p.amount), 0);
   r = r - disc - paidIn + paidOut;
   const sold = items.filter(l => l.dir !== "in");

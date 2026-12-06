@@ -234,7 +234,7 @@ function rowHTML(sec, l, i) {
     ${l.mode === "r" ? f("unit", "قیمت بر اساس", { opts: MUNIT }) + f("price", l.unit === "m" ? "قیمت هر مثقال (ریال)" : "قیمت هر گرم ۱۸ (خالی = قیمت فاکتور)", { money: 1 }) : ""}${f("labName", "آزمایشگاه / انگ")}${f("note", "توضیح", { wide: 1 })}`;
   if (sec === "misc") body = `${f("dir", "", { opts: DIR })}${f("desc", "شرح")}${f("weight", "وزن (گرم)", { num: 1 })}${f("karat", "عیار", { num: 1 })}`;
   if (sec === "fx") body = `${f("dir", "", { opts: DIR })}${f("cur", "ارز یا سکه", { opts: Object.fromEntries(Object.entries(FX).map(([k, v]) => [k, v.n])) })}${f("n", "تعداد / مبلغ", { num: 1 })}`;
-  if (sec === "pays") { const r = l.rcpt || {}; body = `${f("dir", "", { opts: DIR })}${f("method", "روش", { opts: PAY })}${f("amount", "مبلغ (ریال)", { money: 1 })}
+  if (sec === "pays") { const r = l.rcpt || {}; body = `${l.method === "disc" ? "" : f("dir", "", { opts: DIR })}${f("method", "روش", { opts: { ...PAY, disc: "تخفیف ریالی" } })}${f("amount", "مبلغ (ریال)", { money: 1 })}
     ${TRACK.has(l.method) ? fld(sec, i, "rno", "شماره سفارش / پیگیری", r.no, { tel: 1 }) : ""}${RECEIPT.has(l.method) ? fld(sec, i, "rno", "شماره رسید / پیگیری", r.no, { tel: 1 }) + fld(sec, i, "rcard", "شماره کارت", r.card, { tel: 1, ph: "۱۶ رقم" }) + fld(sec, i, "rname", "نام صاحب کارت", r.name) + fld(sec, i, "rnid", "کد ملی صاحب کارت", r.nid, { tel: 1 }) : ""}`; }
   return `<div class="line" data-s="${sec}" data-i="${i}"><div class="lh"><b>ردیف ${fa(i + 1)}</b><button type="button" class="ic" data-act="delrow" data-s="${sec}" data-i="${i}" aria-label="حذف ردیف">✕</button></div><div class="grid">${body}</div><p class="lsum" id="ls-${sec}-${i}"></p></div>`;
 }
@@ -251,8 +251,8 @@ function invFormView(id, params) {
       ${field("شماره فاکتور (خالی = خودکار)", "no", I.no ? faDigits(I.no) : "", { tel: 1 }).replace("<input", `<input placeholder="${faDigits(old ? old.no : nextNo())}"`)}${field("تاریخ", "date", dstr(I.day), { tel: 1 })}${field("قیمت هر گرم ۱۸ عیار (ریال)", "price", moneyIn(I.price), { num: 1 }).replace('class="num"', 'class="num money"')}
       ${field("مالیات بر ارزش افزوده (٪ اجرت و سود)", "tax", I.tax ? fa(I.tax, 2) : "", { num: 1 })}</div></section>
     <div id="secs">${Object.keys(SEC).map(secHTML).join("")}</div>
-    <section class="card addbar"><h2>افزودن ردیف</h2><div class="adds">${Object.entries(SEC).map(([k, v]) => k === "melt" ? `<button type="button" class="btn" data-act="addrow" data-s="melt" data-d="in">+ خرید آبشده</button><button type="button" class="btn" data-act="addrow" data-s="melt" data-d="out">+ فروش آبشده</button><button type="button" class="btn" data-act="addrow" data-s="melt" data-d="g">+ آبشده به حساب گرمی</button>` : `<button type="button" class="btn" data-act="addrow" data-s="${k}">${v.add}</button>`).join("")}</div></section>
-    <section class="card"><div class="grid">${field("تخفیف (ریال)", "discount", moneyIn(I.discount), { num: 1 }).replace('class="num"', 'class="num money"')}${field("توضیحات", "note", I.note, { wide: 1 })}</div></section>
+    <section class="card addbar"><h2>افزودن ردیف</h2><div class="adds">${Object.entries(SEC).map(([k, v]) => k === "melt" ? `<button type="button" class="btn" data-act="addrow" data-s="melt" data-d="in">+ خرید آبشده</button><button type="button" class="btn" data-act="addrow" data-s="melt" data-d="out">+ فروش آبشده</button><button type="button" class="btn" data-act="addrow" data-s="melt" data-d="g">+ آبشده به حساب گرمی</button>` : `<button type="button" class="btn" data-act="addrow" data-s="${k}">${v.add}</button>` + (k === "pays" ? `<button type="button" class="btn" data-act="addrow" data-s="pays" data-d="disc">+ تخفیف ریالی</button>` : "")).join("")}</div></section>
+    <section class="card"><div class="grid">${I.discount ? field("تخفیف (ریال)", "discount", moneyIn(I.discount), { num: 1 }).replace('class="num"', 'class="num money"') : ""}${field("توضیحات", "note", I.note, { wide: 1 })}</div></section>
     <section class="card who"><h2>ثبت‌کننده</h2><p class="note">چه کسی این فاکتور را زد؛ روی فاکتور و چاپ نمی‌آید، فقط در گزارش.</p>${select("", "seller", Object.fromEntries([["", "— انتخاب —"]].concat(people.map(u => [u.name, u.name + (u.role === "owner" ? " (مدیر)" : "")]))), I.seller)}</section></div>
     <aside class="inv-side"><section class="card totals" id="tot"></section>
     <div class="actions"><button class="btn pri">ذخیره</button><button type="button" class="btn ghost" data-act="back">انصراف</button>${old ? `<button type="button" class="btn danger" data-act="delinv" data-id="${old.id}">حذف</button>` : ""}</div></aside></form>`, { back: 1, noNav: 1, wide: 1 });
@@ -333,7 +333,7 @@ function saveInvoice(old) {
   const I = S.inv, C = calcForm();
   if (!I.partyId) return toast("طرف‌حساب را انتخاب کنید", 1);
   if (!I.seller) return toast("ثبت‌کننده را انتخاب کنید (پایین فاکتور)", 1);
-  const rows = C.items.length + C.buys.length + C.melt.length + C.misc.length + C.fx.length + C.pays.length;
+  const rows = C.items.length + C.buys.length + C.melt.length + C.misc.length + C.fx.length + I.pays.filter(p => +p.amount > 0).length;
   if (!rows) return toast("دست‌کم یک ردیف بنویسید", 1);
   if (I.no && DB.all("invoices").some(i => i.no === I.no && (!old || i.id !== old.id))) return toast(`فاکتور شماره‌ی ${faDigits(I.no)} قبلاً ثبت شده`, 1);
   if (C.items.some(l => !pctOk(l.wage) || !pctOk(l.profit) || !pctOk(l.costWage))) return toast("درصد اجرت و سود باید کمتر از ۱۰۰ باشد", 1);
@@ -401,7 +401,7 @@ function printInv(id) {
     ${sectionsView(i, 1)}
     <div class="sum"><div class="pays">${i.price ? `<div>قیمت روز طلا (هر گرم ۱۸ عیار): ${fa(i.price)} ریال</div>` : ""}${i.disc ? `<div>تخفیف: ${fa(i.disc)} ریال</div>` : ""}${i.note ? `<div>توضیحات: ${esc(i.note)}</div>` : ""}</div>
       <div class="nums"><div><span>مانده قبلی</span><b>${balTxt(before)}</b></div><div class="g"><span>این فاکتور</span><b>${balTxt({ r: i.r, g: i.g, fx: i.fxd })}</b></div><div class="g"><span>مانده نهایی</span><b>${balTxt(after)}</b></div></div></div>
-    ${tail("امضای خریدار")}`);
+`, tail("امضای خریدار"));
 }
 // the end of every printed document: the shop's terms, its closing line and two small places to sign
 function tail(other) { const s = shop();
@@ -413,28 +413,57 @@ function printParty(id) {
   printShell(`<div class="pt-head"><b>صورت‌حساب</b><span>${esc(p.name)}</span><span>${dstr(day())}</span></div>
     <table class="items"><thead><tr><th>تاریخ</th><th>شرح</th><th>ریال</th><th>گرم</th></tr></thead><tbody>${rows.map(r => `<tr><td>${dstr(r.day)}</td><td>${esc(faDigits(r.t))}</td><td>${r.r ? fa(Math.abs(r.r)) + (r.r > 0 ? " بد" : " بس") : ""}</td><td>${Math.abs(r.g) >= 0.0005 ? gr(Math.abs(r.g)) + (r.g > 0 ? " بد" : " بس") : ""}</td></tr>`).join("")}</tbody></table>
     <div class="sum"><div class="pays"><div>بد = بدهکار، بس = بستانکار</div></div><div class="nums"><div class="g"><span>مانده</span><b>${balTxt(b)}</b></div></div></div>
-    ${tail("امضای طرف‌حساب")}`);
+`, tail("امضای طرف‌حساب"));
 }
 const balTxt = b => effectHTML(b).replace(/<br>/g, " · ");
-/* one sheet only (owner 2026-12-06: «همه باید تو یه صفحه باشه»): if the invoice is taller than the space between the
-   letterhead's printed header and footer, it is made just small enough to fit; the preview shows the same */
-function fitPaper() {
-  const f = $(".paper .fit"); if (!f) return; f.style.zoom = 1;
-  const m = PM(), probe = document.createElement("div"); probe.style.cssText = "height:100mm;width:1px;position:absolute;visibility:hidden"; f.append(probe);
-  const mm = probe.offsetHeight / 100; probe.remove(); if (!mm) return;
-  const room = (210 - m.top - m.bottom) * mm * 0.97, h = f.offsetHeight;
-  if (h > room) f.style.zoom = Math.max(0.55, room / h).toFixed(3);
-}
-function printShell(html) {
+function printShell(html, tailHTML = "") {
   const m = PM();
   // the page margins are the letterhead's own: the browser keeps them on every sheet, the second one too
   main().innerHTML = `<style id="pagecss">@media print { @page { size: A5 portrait; margin: ${m.top}mm ${m.side}mm ${m.bottom}mm ${m.side}mm; } }</style>
     <div class="noprint bar"><button class="btn" data-act="back">بازگشت</button><button class="btn pri" data-act="print">چاپ روی سربرگ (A5)</button></div>
     <div class="noprint pmode"><div class="seg" role="group" aria-label="نوع چاپ">${[["c", "رنگی"], ["bw", "سیاه‌سفید"]].map(([k, t]) => `<button type="button" data-act="pmode" data-m="${k}" class="${PBW() === (k === "bw") ? "on" : ""}" aria-pressed="${PBW() === (k === "bw")}">${t}</button>`).join("")}</div></div>
     <p class="noprint note fnote">قسمت هاشورخورده جای سربرگ چاپ‌شده‌ی مغازه است و چیزی آن‌جا چاپ نمی‌شود. اندازه‌اش در «تنظیمات چاپ» است.</p>
-    <article class="paper${PBW() ? " bw" : ""}" style="--mt:${m.top}mm;--mb:${m.bottom}mm;--ms:${m.side}mm"><div class="paper-in"><div class="fit">${html}</div></div></article>`;
-  fitPaper();
+    <div id="pages"></div>
+    <article class="paper measure" aria-hidden="true" style="--mt:${m.top}mm;--mb:${m.bottom}mm;--ms:${m.side}mm"><div class="paper-in"><div class="fit">${html}</div><div class="tailm">${tailHTML}</div></div></article>`;
+  paginate(tailHTML);
 }
+/* every printed sheet keeps the shop's terms and the two signature places at its bottom (owner 2026-12-06: «بخش توضیحات و
+   قسمت امضا باید قفل بشه… روی همه صفحه‌ها باشه»): the body is laid into sheets as tall as the space between the letterhead's
+   header and footer less the tail; a long table goes on to the next sheet with its heading row again */
+function paginate(tailHTML) {
+  const M = $(".measure .fit"), T = $(".measure .tailm"), m = PM(); if (!M) return;
+  const probe = document.createElement("div"); probe.style.cssText = "height:100mm;width:1px"; M.append(probe); const mm = probe.offsetHeight / 100; probe.remove();
+  const H = el => { const c = getComputedStyle(el); return el.offsetHeight + (parseFloat(c.marginTop) || 0) + (parseFloat(c.marginBottom) || 0); };
+  const room = (210 - m.top - m.bottom - 2) * mm - H(T.firstElementChild || T) - 4 * mm;
+  // one sheet if it fits at 75 % or more; else sheets at 80 %
+  const total = [...M.children].reduce((a, e) => a + H(e), 0), z = total <= room ? 1 : room / total >= 0.75 ? room / total * 0.99 : 0.8, cap = room / z;
+  const pages = [[]]; let used = 0;
+  const put = (el, h) => { pages[pages.length - 1].push(el); used += h; }, next = () => { pages.push([]); used = 0; };
+  const kids = [...M.children];
+  for (let k = 0; k < kids.length; k++) {
+    const el = kids[k];
+    if (el.tagName === "TABLE" && el.tBodies[0]) {
+      const head = el.tHead ? H(el.tHead) : 0, rows = [...el.tBodies[0].rows];
+      let cur = null, curH = 0;
+      const fresh = () => { cur = el.cloneNode(false); if (el.tHead) cur.append(el.tHead.cloneNode(true)); cur.append(document.createElement("tbody")); curH = head; };
+      fresh();
+      for (const r of rows) { const rh = r.offsetHeight;
+        if (used + curH + rh > cap && (cur.tBodies[0].rows.length || used > 0)) { if (cur.tBodies[0].rows.length) put(cur, curH); next(); fresh(); }
+        cur.tBodies[0].append(r.cloneNode(true)); curH += rh; }
+      put(cur, curH); continue;
+    }
+    let h = H(el);
+    // a section title stays with the first row of its table
+    if (el.matches("h3") && kids[k + 1] && kids[k + 1].tagName === "TABLE") { const t = kids[k + 1]; h += (t.tHead ? H(t.tHead) : 0) + ((t.tBodies[0] && t.tBodies[0].rows[0]) ? t.tBodies[0].rows[0].offsetHeight : 0); }
+    if (used + h > cap && used > 0) next();
+    put(el, H(el));
+  }
+  const n = pages.length, bw = PBW() ? " bw" : "";
+  $("#pages").innerHTML = pages.map((_, i) => `<article class="paper pg${bw}" style="--mt:${m.top}mm;--mb:${m.bottom}mm;--ms:${m.side}mm;--ph:${210 - m.top - m.bottom}mm"><div class="paper-in"><div class="pgc" style="zoom:${z.toFixed(3)}">${n > 1 ? `<div class="pgno">صفحه ${fa(i + 1)} از ${fa(n)}</div>` : ""}</div>${tailHTML}</div></article>`).join("");
+  $$("#pages .pgc").forEach((c, i) => c.append(...pages[i].map(x => x.isConnected ? x.cloneNode(true) : x)));
+  $(".measure").remove();
+}
+
 
 // ---------- parties ----------
 function partiesView() {
@@ -921,7 +950,7 @@ document.addEventListener("click", async e => {
     case "pick": onPick && onPick(id); $("#pp").outerHTML = partyPicker(id); if (S.inv && $("#inv")) { const m = defMode(); for (const l of S.inv.sale) if (!(+l.weight > 0)) l.mode = m; paintSec("sale"); } break;
     case "pclear": onPick && onPick(""); $("#pp").outerHTML = partyPicker(""); bindPartyPicker(onPick); break;
     case "pnew": S.pickReturn = location.hash; go("#/party/new/edit?name=" + encodeURIComponent(($("#pq") || {}).value || "")); break;
-    case "addrow": { const sec = b.dataset.s, row = blankRow(sec), dd = b.dataset.d; if (dd) Object.assign(row, dd === "g" ? { mode: "g", dir: "in" } : { mode: "r", dir: dd }); S.inv[sec].push(row); paintSec(sec); const L = $$(`#sec-${sec} .line`); if (L.length) { L[L.length - 1].scrollIntoView({ block: "center", behavior: "smooth" }); const x = $("input,select", L[L.length - 1]); if (x && sec !== "sale") x.focus({ preventScroll: true }); } break; }
+    case "addrow": { const sec = b.dataset.s, row = blankRow(sec), dd = b.dataset.d; if (dd === "disc") Object.assign(row, { method: "disc", dir: "in" }); else if (dd) Object.assign(row, dd === "g" ? { mode: "g", dir: "in" } : { mode: "r", dir: dd }); S.inv[sec].push(row); paintSec(sec); const L = $$(`#sec-${sec} .line`); if (L.length) { L[L.length - 1].scrollIntoView({ block: "center", behavior: "smooth" }); const x = $("input,select", L[L.length - 1]); if (x && sec !== "sale") x.focus({ preventScroll: true }); } break; }
     case "addmodel": { const l = S.inv.recv[+b.dataset.i]; l.models.push({ size: "", qty: 1, weight: "" }); paintSec("recv"); const L = $$(`#sec-recv .line[data-i="${b.dataset.i}"] [name=m_size]`); if (L.length) L[L.length - 1].focus(); break; }
     case "delmodel": S.inv.recv[+b.dataset.i].models.splice(+b.dataset.m, 1); paintSec("recv"); break;
     case "theme": { const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; setTheme(dark ? "light" : "dark"); break; }
@@ -938,7 +967,7 @@ document.addEventListener("click", async e => {
     case "delexp": if (conf("این هزینه حذف شود؟")) { DB.remove("expenses", id); go("#/expenses"); } break;
     case "cam": openCamera(); break;
     case "rmid": S.idPhoto = ""; $("#idb").innerHTML = idBox(); b.remove(); break;
-    case "print": fitPaper(); window.print(); break;
+    case "print": window.print(); break;
     case "hmake": case "hnew": { const p = DB.get("parties", id); if (!p) break; if (b.dataset.act === "hnew" && !conf("لینک تازه ساخته شود؟ لینک قبلی دیگر باز نمی‌شود.")) break;
       DB.save("parties", { ...p, portal: { k: newSecret(), at: Date.now() } }); toast("لینک ساخته شد"); render(); break; }
     case "hoff": { const p = DB.get("parties", id); if (p && conf("«حساب من» این مشتری بسته شود؟ لینکش دیگر باز نمی‌شود.")) { DB.save("parties", { ...p, portal: { off: true } }); render(); } break; }
@@ -948,7 +977,7 @@ document.addEventListener("click", async e => {
     case "mkr": MK.range = b.dataset.k; marketItem(location.hash.split("/")[2]); break;
     case "oadd": { if (!S.ord) break; DB.save("orders", S.ord); S.ord = null; toast("سفارش ثبت شد"); go("#/vitrin"); break; }
     case "hfill": { const f = S.fill, p = f && DB.get("parties", f.id); if (!p) break; DB.save("parties", { ...p, ...f.F }); S.fill = null; toast("در پرونده ثبت شد"); go("#/party/" + p.id); break; }
-    case "pmode": { const bw = b.dataset.m === "bw"; lsSet("vellor.print", bw ? "bw" : "c"); $(".paper")?.classList.toggle("bw", bw); $$(".pmode button").forEach(x => { const on = (x.dataset.m === "bw") === bw; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); }); break; }
+    case "pmode": { const bw = b.dataset.m === "bw"; lsSet("vellor.print", bw ? "bw" : "c"); $$(".paper").forEach(x => x.classList.toggle("bw", bw)); $$(".pmode button").forEach(x => { const on = (x.dataset.m === "bw") === bw; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); }); break; }
     case "logout": lsSet("vellor.user", null); render(); break;
     case "theme": { const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = t; lsSet("vellor.theme", t); break; }
     case "syncnow": await DB.sync(); syncView(); break;

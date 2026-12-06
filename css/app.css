@@ -595,3 +595,14 @@ body { font-size: 15px; letter-spacing: 0; -webkit-font-smoothing: antialiased; 
 .top .thm { background: transparent; color: var(--on-forest); border-color: color-mix(in srgb, var(--gold) 45%, transparent); }
 .top .thm .sun { display: none; } :root[data-theme="dark"] .top .thm .sun { display: block; } :root[data-theme="dark"] .top .thm .moon { display: none; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .top .thm .sun { display: block; } :root:not([data-theme="light"]) .top .thm .moon { display: none; } }
+
+/* sheets laid out by paginate(): each as tall as the room between the letterhead's header and footer, the tail at its bottom */
+.paper.measure { position: absolute; left: -10000px; top: 0; visibility: hidden; zoom: 1 !important; }
+.paper.pg .paper-in { display: flex; flex-direction: column; height: 210mm; box-sizing: border-box; }
+.paper.pg .pt-tail { margin-top: auto; }
+.paper .pgno { font-size: 9px; color: #5f635a; text-align: left; margin-bottom: 1mm; }
+@media print {
+  .paper.measure { display: none; }
+  .paper.pg .paper-in { height: calc(var(--ph) - 1mm); }
+  .paper.pg { break-after: page; page-break-after: always; } .paper.pg:last-child { break-after: auto; page-break-after: auto; }
+}
