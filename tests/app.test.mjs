@@ -367,6 +367,12 @@ try {
   const BI = (await A(recs("invoices"))).find(i => (i.items || []).some(l => l.productId === (BP && BP.id)));
   await A(nav("#/inv/" + BI.id + "/edit") + T(300));
   check("editing it shows one row with both models", await A("return document.querySelectorAll('#sec-recv .line').length===1&&document.querySelectorAll('#sec-recv [name=m_size]').length===2"));
+  // an invoice number typed by hand; the same number again is refused
+  const mkNo = async no => { await A(nav("#/inv/new?party=" + M.id) + T(200) + set("#inv [name=no]", no) + click("[data-act=addrow][data-s=pays]") + T(200) + set("#sec-pays [name=amount]", "1000000") + set("#inv [name=seller]", "مدیر") + T(200) + "document.getElementById('inv').requestSubmit();" + T(600)); };
+  await mkNo("۵۰۰۰");
+  check("an invoice saved with the number typed by hand (5000)", (await A(recs("invoices"))).some(i => i.no === "5000"));
+  const nInv = (await A(recs("invoices"))).length; await mkNo("5000");
+  check("the same number again is refused", (await A(recs("invoices"))).length === nInv);
   check("no page errors", errors.length === 0, errors.join(" | "));
 } finally { ws.close(); chrome.kill(); site.close(); gh.close(); }
 process.exit(fails ? 1 : 0);

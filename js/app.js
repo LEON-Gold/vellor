@@ -242,7 +242,7 @@ function invFormView(id, params) {
   const I = S.inv, people = DB.all("users").filter(u => !u.off);
   shell(old ? `ویرایش فاکتور ${faDigits(old.no)}` : "فاکتور جدید", `<form id="inv" class="inv-form" autocomplete="off"><div class="stack inv-main">
     <section class="card"><h2>طرف‌حساب</h2>${partyPicker(I.partyId)}<div class="grid" style="margin-top:12px">
-      ${field("تاریخ", "date", dstr(I.day), { tel: 1 })}${field("قیمت هر گرم ۱۸ عیار (ریال)", "price", moneyIn(I.price), { num: 1 }).replace('class="num"', 'class="num money"')}
+      ${field("شماره فاکتور (خالی = خودکار)", "no", I.no ? faDigits(I.no) : "", { tel: 1 }).replace("<input", `<input placeholder="${faDigits(old ? old.no : nextNo())}"`)}${field("تاریخ", "date", dstr(I.day), { tel: 1 })}${field("قیمت هر گرم ۱۸ عیار (ریال)", "price", moneyIn(I.price), { num: 1 }).replace('class="num"', 'class="num money"')}
       ${field("مالیات بر ارزش افزوده (٪ اجرت و سود)", "tax", I.tax ? fa(I.tax, 2) : "", { num: 1 })}</div></section>
     <div id="secs">${Object.keys(SEC).map(secHTML).join("")}</div>
     <section class="card addbar"><h2>افزودن ردیف</h2><div class="adds">${Object.entries(SEC).map(([k, v]) => k === "melt" ? `<button type="button" class="btn" data-act="addrow" data-s="melt" data-d="in">+ خرید آبشده</button><button type="button" class="btn" data-act="addrow" data-s="melt" data-d="out">+ فروش آبشده</button><button type="button" class="btn" data-act="addrow" data-s="melt" data-d="g">+ آبشده به حساب گرمی</button>` : `<button type="button" class="btn" data-act="addrow" data-s="${k}">${v.add}</button>`).join("")}</div></section>
@@ -260,7 +260,7 @@ function invFormView(id, params) {
 }
 function readField(t) {
   const I = S.inv, n = t.name;
-  if (!t.dataset.s) { if (n === "date") { const d = J.parse(t.value); if (d) I.day = d; } else if (n === "price" || n === "discount" || n === "tax") I[n] = num(t.value); else if (n === "note") I.note = t.value.trim(); else if (n === "seller") I.seller = t.value; return; }
+  if (!t.dataset.s) { if (n === "date") { const d = J.parse(t.value); if (d) I.day = d; } else if (n === "price" || n === "discount" || n === "tax") I[n] = num(t.value); else if (n === "note") I.note = t.value.trim(); else if (n === "no") I.no = digits(t.value); else if (n === "seller") I.seller = t.value; return; }
   const l = I[t.dataset.s][+t.dataset.i]; if (!l) return;
   if (n === "rno" || n === "rcard" || n === "rname" || n === "rnid") { l.rcpt = l.rcpt || {}; l.rcpt[n.slice(1) === "card" ? "card" : n === "rno" ? "no" : n === "rname" ? "name" : "nid"] = n === "rname" ? t.value.trim() : digits(t.value); return; }
   if (n === "prod") return;
@@ -320,12 +320,15 @@ function bindPartyPicker(cb) {
       + `<button type="button" class="row add" data-act="pnew"><span class="t">+ طرف‌حساب جدید${q.value.trim() ? ": «" + esc(q.value.trim()) + "»" : ""}</span></button>`; };
   q.oninput = paint; paint();
 }
+// the next number: one after the largest (a number typed by hand counts too)
+const nextNo = () => String(DB.all("invoices").reduce((m, i) => Math.max(m, +i.no || 0), 1000) + 1);
 function saveInvoice(old) {
   const I = S.inv, C = calcForm();
   if (!I.partyId) return toast("طرف‌حساب را انتخاب کنید", 1);
   if (!I.seller) return toast("ثبت‌کننده را انتخاب کنید (پایین فاکتور)", 1);
   const rows = C.items.length + C.buys.length + C.melt.length + C.misc.length + C.fx.length + C.pays.length;
   if (!rows) return toast("دست‌کم یک ردیف بنویسید", 1);
+  if (I.no && DB.all("invoices").some(i => i.no === I.no && (!old || i.id !== old.id))) return toast(`فاکتور شماره‌ی ${faDigits(I.no)} قبلاً ثبت شده`, 1);
   if (C.items.some(l => !pctOk(l.wage) || !pctOk(l.profit) || !pctOk(l.costWage))) return toast("درصد اجرت و سود باید کمتر از ۱۰۰ باشد", 1);
   if (!(I.price > 0) && (C.items.some(l => l.mode === "r") || C.buys.some(l => l.mode === "r" && !(+l.price > 0)) || C.melt.some(l => l.mode === "r" && !(+l.price > 0)))) return toast("قیمت هر گرم را بنویسید", 1);
   for (const p of C.pays) if (p.rcpt) { if (p.rcpt.card && !cardOk(p.rcpt.card)) return toast("شماره کارت درست نیست (۱۶ رقم)", 1); if (p.rcpt.nid && !nidOk(p.rcpt.nid)) return toast("کد ملی صاحب کارت درست نیست", 1); }
@@ -341,7 +344,7 @@ function saveInvoice(old) {
       if (!va) { va = { id: DB.newId(), size: x.size, weight: each, open: 0 }; p = DB.save("products", { ...p, variants: [...(p.variants || []), va] }); }
       recvItems.push({ ...x, productId: p.id, variantId: va.id, grp: l.grp, code: undefined, dir: "in" }); }
     if (+l.wage) p = DB.save("products", { ...p, costWage: +l.wage }); }
-  const no = old ? old.no : String(DB.all("invoices").reduce((m, i) => Math.max(m, +i.no || 0), 1000) + 1);
+  const no = I.no || (old ? old.no : nextNo());
   const items = I.sale.map(l => ({ ...l, dir: "out" })).filter(l => +l.weight > 0).concat(recvItems);
   const clean = a => a.filter(l => +l.weight > 0 || +l.n > 0 || +l.amount > 0);
   const rec = DB.save("invoices", { ...(old || {}), id: old && old.id, no, c: (old && old.c) || Date.now(), partyId: I.partyId, day: I.day, price: I.price, tax: I.tax, seller: I.seller, discount: I.discount, note: I.note,
