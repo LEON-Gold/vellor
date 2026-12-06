@@ -166,6 +166,19 @@ try {
   check("stock 2 pieces → «سفارش بدهید» warning; melt 5 g, old gold 10 g, 100 dollars", /موجودی کم/.test(st2) && /۵ گرم/.test(st2) && /۱۰ گرم/.test(st2) && /۱۰۰ دلار/.test(st2), st2.slice(0, 500));
   check("home warns too", /موجودی کم/.test(await A(nav("#/") + text)));
 
+  // a single customer's saved invoice shows only each piece's whole price (wage and profit are typed apart, not shown)
+  const th = await A(nav("#/inv/" + I2.id) + "return [...document.querySelectorAll('#main th')].map(x=>x.innerText).join('|')");
+  check("retail invoice: no wage / profit columns, whole price only", !/اجرت|سود/.test(th) && /مبلغ/.test(th), th);
+  check("the form still asks wage and profit apart", await A(nav("#/inv/" + I2.id + "/edit") + "return !!document.querySelector('#sec-sale [name=wage]')&&!!document.querySelector('#sec-sale [name=profit]')"));
+  // melt sold for rials at a mithqal price: 2 g of 750 at 433,180,000 a mithqal = 100,000,000 a gram → 200,000,000
+  await A(nav("#/inv/new?melt=out&party=" + M.id) + T(200) + set("#sec-melt [name=unit]", "m") + T(200) + set("#sec-melt [name=weight]", "2") + set("#sec-melt [name=price]", "433180000") + set("#inv [name=seller]", "مدیر") + T(200));
+  const ml = await A("return document.querySelector('#sec-melt .lsum').innerText");
+  check("melt sale line: 2 g × 100,000,000 = 200,000,000", /۲۰۰٬۰۰۰٬۰۰۰ ریال/.test(ml), ml);
+  await A("document.getElementById('inv').requestSubmit();" + T(600));
+  const mp = await A(nav("#/melt") + T(300) + text);
+  check("melt page: 3 g left, the sale listed", /فروش · ۲ گرم/.test(mp) && /۳ <?\/?.*گرم ۷۵۰|۳\s*گرم ۷۵۰/.test(mp) || (/فروش · ۲ گرم/.test(mp) && /\b۳\b/.test(mp)), mp.slice(0, 600));
+  await A.shot("09-melt.png");
+
   // no payment outside an invoice: none in the menus, and one saved by an older version becomes an invoice
   check("no standalone payment page or button", !(await A(nav("#/") + "return !!document.querySelector('a[href^=\"#/pay\"]')")) && !/پرداخت \/ دریافت/.test(await A("return document.querySelector('.side').innerText")));
   await A(`__vellor.DB.save('payments',{partyId:'${COL.id}',dir:'in',unit:'r',method:'cash',amount:5000000,day:${(await A(recs("invoices")))[0].day},note:'قدیمی'});` + T(300) + nav("#/invoices"));
@@ -226,8 +239,9 @@ try {
   await C(click("[data-a=tab][data-k=inv]") + T(300));
   const ct = await C("return document.body.innerText");
   check("then straight to her invoices: number, date, total", /فاکتور ۱۰۰۲/.test(ct) && /ریال/.test(ct) && !document_has_form(ct), ct.slice(0, 200));
-  await C(click("[data-a=inv]") + T(300));
+  await C("[...document.querySelectorAll('[data-a=inv]')].find(b=>/۱۰۰۲/.test(b.innerText)).click();" + T(300));
   const it = await C("return document.body.innerText");
+  check("her invoice shows each piece's whole price, no wage or profit", !/اجرت|سود/.test(it), it.slice(0, 300));
   check("an invoice opens: its pieces, the old gold bought from her, the card payment, the effect", /کالاها/.test(it) && /طلای شما/.test(it) && /کارت به کارت/.test(it) && /اثر در حساب شما/.test(it) && !/دانیال|سود خالص|مشتری تک/.test(it), it.slice(0, 300));
   await C("history.back();" + T(300) + click("[data-a=tab][data-k=vit]") + T(300));
   check("the vitrin shows the piece with its photo", await C("return document.querySelectorAll('.hs-piece img').length===1"));
@@ -311,7 +325,7 @@ try {
   check("report: Danial and the manager each on their own row", /دانیال/.test(rep) && /مدیر \(مدیر\)/.test(rep), rep.slice(0, 600));
   // retail: wage 120M − cost 96M (bought at 8%) + profit 92.4M = 116.4M; wholesale: sold at 5% what was bought at 8% → 12 g × −3% = −0.36 g
   check("profit: 116,400,000 rials, and the wholesale sale below its cost wage shows −0.36 g", /۱۱۶٬۴۰۰٬۰۰۰/.test(rep) && /−۰٫۳۶/.test(rep));
-  check("melt and dollars in the report", /دریافت ۵ · پرداخت ۰ گرم/.test(rep) && /۱۰۰ دلار/.test(rep));
+  check("melt and dollars in the report", /دریافت ۵ · پرداخت ۲ گرم/.test(rep) && /فروش آبشده ۲ گرم · ۲۰۰٬۰۰۰٬۰۰۰/.test(rep.replace(/\n/g, " ")) && /۱۰۰ دلار/.test(rep), rep.slice(0, 800));
   await A.shot("07-report.png");
   if (SHOTS) { await A(`location.hash="#/";${T(900)}`); await A.shot("01-home.png"); }
   await A("await __vellor.DB.sync();");

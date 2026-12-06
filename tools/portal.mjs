@@ -36,11 +36,14 @@ const shopPub = { name: shop.name || "ولور", wa, phones: (shop.phones || [])
 function sections(i) {
   const S = [], add = (t, head, rows) => rows.length && S.push({ t, head, rows });
   const sold = i.items.filter(l => l.dir !== "in"), recv = i.items.filter(l => l.dir === "in"), tax = sold.some(l => l.tax);
-  add("کالاها", ["شرح", "تعداد", "وزن", "عیار", "اجرت", "سود", ...(tax ? ["مالیات"] : []), "مبلغ"], sold.map(l => [faDigits(l.desc || catName(l.cat)) + (l.size ? ` (سایز ${faDigits(l.size)})` : ""), fa(l.qty || 1), gr(l.weight), fa(l.karat),
+  const pk = (get("parties", i.partyId) || {}).kind, one = (!pk || pk === "retail" || pk === "customer") && sold.every(l => l.mode !== "g");
+  if (one) add("کالاها", ["شرح", "تعداد", "وزن", "عیار", "مبلغ"], sold.map(l => [faDigits(l.desc || catName(l.cat)) + (l.size ? ` (سایز ${faDigits(l.size)})` : ""), fa(l.qty || 1), gr(l.weight), fa(l.karat), rial(l.amount)]));
+  else add("کالاها", ["شرح", "تعداد", "وزن", "عیار", "اجرت", "سود", ...(tax ? ["مالیات"] : []), "مبلغ"], sold.map(l => [faDigits(l.desc || catName(l.cat)) + (l.size ? ` (سایز ${faDigits(l.size)})` : ""), fa(l.qty || 1), gr(l.weight), fa(l.karat),
     l.mode === "g" ? fa(l.wage || 0, 2) + "٪" : `${fa(l.wageR)} (${fa(l.wage || 0, 2)}٪)`, l.mode === "g" ? "—" : `${fa(l.profitR)} (${fa(l.profit || 0, 2)}٪)`, ...(tax ? [fa(l.tax)] : []), l.mode === "g" ? gr(l.totalG) + " گرم" : rial(l.amount)]));
   add("کالای دریافتی", ["شرح", "تعداد", "وزن", "عیار", "اجرت", "جمع"], recv.map(l => { const p = get("products", l.productId) || {}; return [(l.desc || p.name || "") + (l.size ? ` (سایز ${faDigits(l.size)})` : ""), fa(l.qty || 1), gr(l.weight), fa(l.karat), fa(l.wage || 0, 2) + "٪", l.mode === "g" ? gr(l.totalG) + " گرم" : rial(l.amount)]; }));
   add("طلای شما (خرید از شما)", ["شرح", "وزن", "عیار", "مبلغ"], i.buys.map(l => [l.desc || "طلا", gr(l.weight), fa(l.karat), l.mode === "g" ? "به حساب گرمی" : rial(l.amount)]));
-  add("آبشده", ["", "وزن", "عیار", "۷۵۰"], i.melt.map(l => [l.dir === "in" ? "از شما" : "به شما", gr(l.weight), fa(l.purity || 750), gr(l.w750)]));
+  const mr = i.melt.some(l => l.mode === "r");
+  add("آبشده", ["", "وزن", "عیار", "۷۵۰", mr ? "مبلغ" : null].filter(Boolean), i.melt.map(l => [l.mode === "r" ? (l.dir === "in" ? "خرید از شما" : "فروش به شما") : l.dir === "in" ? "از شما" : "به شما", gr(l.weight), fa(l.purity || 750), gr(l.w750), ...(mr ? [l.mode === "r" ? rial(l.amount) : "به حساب گرمی"] : [])]));
   add("متفرقه", ["", "شرح", "وزن", "عیار"], i.misc.map(l => [l.dir === "in" ? "از شما" : "به شما", l.desc || "", gr(l.weight), fa(l.karat)]));
   add("ارز و سکه", ["", "ارز یا سکه", "مقدار"], i.fx.map(l => [l.dir === "in" ? "از شما" : "به شما", fxName(l.cur), fxFmt(l.cur, l.n)]));
   add("پرداخت‌ها", ["", "روش", "مبلغ"], i.pays.map(p => [p.dir === "out" ? "به شما" : "از شما", PAY[p.method] || "", rial(p.amount)]));

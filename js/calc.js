@@ -42,26 +42,34 @@ export function buyCalc(l, price) {
   const w = to750(l.weight, l.karat);
   return l.mode === "g" ? { ...l, w750: w, totalG: w, amount: 0 } : { ...l, w750: w, price: +l.price || price, amount: r0(w * (+l.price || price)), totalG: 0 };
 }
-/** melt (آبشده) and miscellaneous gold (متفرقه): weight × fineness, in 750 grams */
-export const meltCalc = l => ({ ...l, w750: g3((+l.weight || 0) * lab(l.purity || 750) / 750) });
+/** melt (آبشده) and miscellaneous gold (متفرقه): weight × fineness, in 750 grams. Melt can also be bought or sold for rials
+ *  (mode "r", owner 2026-12-06): the 750 grams × a price per gram of 18 karat, or a price per mithqal (4.3318 grams of 750). */
+export const MITHQAL = 4.3318;
+export const meltCalc = (l, price = 0) => { const w = g3((+l.weight || 0) * lab(l.purity || 750) / 750);
+  if (l.mode !== "r") return { ...l, w750: w, amount: 0 };
+  const p = +l.price ? (l.unit === "m" ? +l.price / MITHQAL : +l.price) : +price || 0;
+  return { ...l, w750: w, gram: r0(p), amount: r0(w * p) }; };
 
 /** a whole invoice: each part, and what it does to the party's balance (r, g, fx) */
 export function invCalc(inv, opts = {}) {
   const price = +inv.price || 0, tax = +inv.tax || 0, I = normalize(inv);
   const items = (I.items || []).filter(l => +l.weight > 0).map(l => itemCalc(l, price, tax));
   const buys = (I.buys || []).filter(l => +l.weight > 0).map(l => buyCalc(l, price));
-  const melt = (I.melt || []).filter(l => +l.weight > 0).map(meltCalc), misc = (I.misc || []).filter(l => +l.weight > 0).map(l => meltCalc({ ...l, purity: lab(l.karat) }));
+  const melt = (I.melt || []).filter(l => +l.weight > 0).map(l => meltCalc(l, price)), misc = (I.misc || []).filter(l => +l.weight > 0).map(l => meltCalc({ ...l, purity: lab(l.karat) }));
   const fx = (I.fx || []).filter(l => +l.n > 0), pays = (I.pays || []).filter(p => +p.amount > 0);
   let r = 0, g = 0; const fxd = {};
   for (const l of items) { const s = l.dir === "in" ? -1 : 1; r += s * l.amount; g += s * (l.totalG || 0); }
   for (const l of buys) { r -= l.amount; g -= l.totalG; }
-  for (const l of melt.concat(misc)) g += (l.dir === "in" ? -1 : 1) * l.w750;
+  for (const l of melt) if (l.mode === "r") r += (l.dir === "in" ? -1 : 1) * l.amount; else g += (l.dir === "in" ? -1 : 1) * l.w750;
+  for (const l of misc) g += (l.dir === "in" ? -1 : 1) * l.w750;
   for (const l of fx) fxd[l.cur] = (fxd[l.cur] || 0) + (l.dir === "in" ? -1 : 1) * (+l.n || 0);
   const disc = r0(I.discount);
   const goodsR = r, paidIn = pays.filter(p => p.dir !== "out").reduce((a, p) => a + r0(p.amount), 0), paidOut = pays.filter(p => p.dir === "out").reduce((a, p) => a + r0(p.amount), 0);
   r = r - disc - paidIn + paidOut;
   const sold = items.filter(l => l.dir !== "in");
-  return { ...I, items, buys, melt, misc, fx, pays, disc, goodsR: goodsR - disc, paidIn, paidOut, r: r0(r), g: g3(g), fxd,
+  const mr = d => melt.filter(l => l.mode === "r" && (l.dir === "in") === d);
+  return { ...I, items, buys, melt, misc, fx, pays, disc, meltBuyR: mr(true).reduce((a, l) => a + l.amount, 0), meltSellR: mr(false).reduce((a, l) => a + l.amount, 0),
+    meltBuyG: g3(mr(true).reduce((a, l) => a + l.w750, 0)), meltSellG: g3(mr(false).reduce((a, l) => a + l.w750, 0)), goodsR: goodsR - disc, paidIn, paidOut, r: r0(r), g: g3(g), fxd,
     saleR: sold.reduce((a, l) => a + l.amount, 0), saleG: g3(sold.reduce((a, l) => a + (l.totalG || 0), 0)),
     marginR: sold.reduce((a, l) => a + (l.marginR || 0), 0) - disc, marginG: g3(sold.reduce((a, l) => a + (l.marginG || 0), 0)), noCost: sold.filter(l => !(+l.costWage)).length };
 }
@@ -102,7 +110,7 @@ export function period(kind, off, day = J.today()) { const P = period0(kind, off
 
 /** profit and the rest for days s..e, in total and for each person who made the invoices (seller or manager) */
 export function report(st, s, e) {
-  const R = { n: 0, saleR: 0, saleG: 0, marginR: 0, marginG: 0, buyR: 0, buyG: 0, meltIn: 0, meltOut: 0, miscIn: 0, miscOut: 0, fxIn: {}, fxOut: {}, expR: 0, expG: 0, inR: 0, outR: 0, noCost: 0, people: {}, recvG: 0 };
+  const R = { n: 0, saleR: 0, saleG: 0, marginR: 0, marginG: 0, buyR: 0, buyG: 0, meltIn: 0, meltOut: 0, meltBuyR: 0, meltSellR: 0, meltBuyG: 0, meltSellG: 0, miscIn: 0, miscOut: 0, fxIn: {}, fxOut: {}, expR: 0, expG: 0, inR: 0, outR: 0, noCost: 0, people: {}, recvG: 0 };
   let priceSum = 0, priceN = 0;
   for (const raw of st.invoices) {
     if (raw.day < s || raw.day > e) continue;
@@ -112,6 +120,7 @@ export function report(st, s, e) {
     for (const l of i.buys) { R.buyR += l.amount; R.buyG += l.w750; }
     for (const l of i.items) if (l.dir === "in") R.recvG += l.w750;
     for (const l of i.melt) R[l.dir === "in" ? "meltIn" : "meltOut"] += l.w750;
+    R.meltBuyR += i.meltBuyR; R.meltSellR += i.meltSellR; R.meltBuyG += i.meltBuyG; R.meltSellG += i.meltSellG;
     for (const l of i.misc) R[l.dir === "in" ? "miscIn" : "miscOut"] += l.w750;
     for (const l of i.fx) { const o = l.dir === "in" ? R.fxIn : R.fxOut; o[l.cur] = (o[l.cur] || 0) + (+l.n || 0); }
     R.inR += i.paidIn; R.outR += i.paidOut;
@@ -123,7 +132,7 @@ export function report(st, s, e) {
   const avg = priceN ? priceSum / priceN : priceOn(st.prices, e);
   R.price = avg; R.profitG = g3(R.marginG + (avg ? R.marginR / avg : 0)); R.profitR = r0(R.marginR + R.marginG * avg);
   R.netR = R.profitR - R.expR; R.netG = g3(R.profitG - R.expG);
-  for (const k of ["saleG", "marginG", "buyG", "meltIn", "meltOut", "miscIn", "miscOut", "recvG"]) R[k] = g3(R[k]);
+  for (const k of ["saleG", "marginG", "buyG", "meltIn", "meltOut", "meltBuyG", "meltSellG", "miscIn", "miscOut", "recvG"]) R[k] = g3(R[k]);
   return R;
 }
 

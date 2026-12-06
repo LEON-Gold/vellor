@@ -2,7 +2,7 @@
 import * as DB from "./store.js";
 import * as J from "./jalali.js";
 import { newSecret, unpackFill } from "./portal-crypto.js";
-import { num, digits, fa, gr, r0, g3, faDigits, lab, FX, fxName, fxFmt, itemCalc, buyCalc, meltCalc, invCalc, normalize, addBal, balance, priceOn, period, report, stock, holdings, nidOk, cardOk, latin } from "./calc.js";
+import { num, digits, fa, gr, r0, g3, faDigits, lab, MITHQAL, FX, fxName, fxFmt, itemCalc, buyCalc, meltCalc, invCalc, normalize, addBal, balance, priceOn, period, report, stock, holdings, nidOk, cardOk, latin } from "./calc.js";
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -53,7 +53,7 @@ function emblem(cls = "") { return `<img class="emb ${cls}" src="logo.jpg" alt="
 const NAV = [["#/", "خانه", "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z", 0, ""], ["#/invoices", "فاکتورها", "M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5", 0, ""],
   ["#/parties", "طرف‌حساب‌ها", "M16 19v-1a4 4 0 0 0-8 0v1M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM20 19v-1a3 3 0 0 0-2-2.8M17 5.2a3 3 0 0 1 0 5.6", 0, ""],
   ["#/report", "سود و گزارش", "M4 20V10M10 20V4M16 20v-7M22 20H2", 1, ""],
-["#/products", "موجودی کالا", "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8", 0, "d"], ["#/market", "بازار", "M4 19h16M6 16l4-5 3 3 5-7", 0, "d"], ["#/vitrin", "ویترین و سفارش‌ها", "M4 9h16l-1.5 10.5a1 1 0 0 1-1 .5h-11a1 1 0 0 1-1-.5zM8 9V7a4 4 0 0 1 8 0v2", 0, "d"],
+["#/products", "موجودی کالا", "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8", 0, "d"], ["#/market", "بازار", "M4 19h16M6 16l4-5 3 3 5-7", 0, "d"], ["#/melt", "خرید و فروش آبشده", "M5 17h14l-2-6H7zM8 11l1.5-4h5L16 11M4 20h16", 0, "d"], ["#/vitrin", "ویترین و سفارش‌ها", "M4 9h16l-1.5 10.5a1 1 0 0 1-1 .5h-11a1 1 0 0 1-1-.5zM8 9V7a4 4 0 0 1 8 0v2", 0, "d"],
   ["#/expenses", "هزینه‌های مغازه", "M3 7h18v12H3zM3 11h18M16 15h2", 1, "d"], ["#/prices", "تعیین قیمت", "M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6", 1, "d"],
   ["#/users", "پنل مدیر", "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z", 1, "d"], ["#/settings", "تنظیمات چاپ", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z", 1, "d"],
   ["#/sync", "همگام‌سازی و پشتیبان", "M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3M20 4v4h-4M4 20v-4h4", 0, "d"], ["#/more", "بیشتر", "M4 6h16M4 12h16M4 18h16", 0, "m"]];
@@ -152,7 +152,7 @@ function homeView() {
     : `<section class="card"><h2>امروزِ ${esc(mine.name)}</h2><p class="big">${fa(P.n)} فاکتور · ${money(P.saleR)}${P.saleG ? " · " + gr(P.saleG) + " گرم" : ""}</p></section>`}
     <section class="card"><h2>آخرین فاکتورها</h2>${recent.length ? `<div class="list">${recent.map(invRow).join("")}</div>` : `<p class="empty">هنوز فاکتوری ثبت نشده.</p>`}</section>`, { sub: dstr(d) });
 }
-const invRow = raw => { const i = invCalc(raw), parts = [i.items.some(l => l.dir !== "in") && "فروش", i.items.some(l => l.dir === "in") && "دریافت کالا", i.buys.length && "خرید از مشتری", i.melt.length && "آبشده", i.misc.length && "متفرقه", i.fx.length && "ارز", (i.pays.length && !i.items.length && !i.buys.length) && "پول"].filter(Boolean);
+const invRow = raw => { const i = invCalc(raw), parts = [i.items.some(l => l.dir !== "in") && "فروش", i.items.some(l => l.dir === "in") && "دریافت کالا", i.buys.length && "خرید از مشتری", i.melt.length && (i.meltBuyR && i.meltSellR ? "خرید و فروش آبشده" : i.meltBuyR ? "خرید آبشده" : i.meltSellR ? "فروش آبشده" : "آبشده"), i.misc.length && "متفرقه", i.fx.length && "ارز", (i.pays.length && !i.items.length && !i.buys.length) && "پول"].filter(Boolean);
   return `<a class="row" href="#/inv/${i.id}"><span class="t">${esc(partyName(i.partyId))}<em class="tag">${faDigits(i.no || "")}</em></span>
     <span class="s">${dstr(i.day)} · ${parts.join("، ") || "—"}${isOwner() && i.seller ? " · " + esc(i.seller) : ""}</span><span class="v"><small>${effect(i.r, i.g, i.fxd)}</small></span></a>`; };
 
@@ -170,20 +170,22 @@ const S = {}; // screen state that survives re-renders (filters, the invoice bei
    goods row is in rials (a single customer) or in grams with wage (a colleague: wholesale). */
 const SEC = {
   sale: { t: "فروش کالا", add: "+ فروش کالا" }, recv: { t: "دریافت کالا (از تأمین‌کننده، به موجودی)", add: "+ دریافت کالا" },
-  buys: { t: "خرید از مشتری (طلای کهنه)", add: "+ خرید از مشتری" }, melt: { t: "آبشده", add: "+ آبشده" }, misc: { t: "متفرقه", add: "+ متفرقه" },
+  buys: { t: "خرید از مشتری (طلای کهنه)", add: "+ خرید از مشتری" }, melt: { t: "آبشده (خرید، فروش، حساب گرمی)", add: "+ آبشده" }, misc: { t: "متفرقه", add: "+ متفرقه" },
   fx: { t: "ارز و سکه", add: "+ ارز و سکه" }, pays: { t: "دریافت و پرداخت پول", add: "+ دریافت / پرداخت پول" } };
 const MODE = { r: "ریالی (تکی)", g: "گرمی با اجرت (عمده)" }, DIR = { in: "دریافت از او", out: "پرداخت به او" };
+const MMODE = { r: "خرید و فروش ریالی", g: "به حساب گرمی" }, MDIR = { in: "خرید آبشده (از او)", out: "فروش آبشده (به او)" }, MUNIT = { g: "هر گرم ۱۸ عیار", m: "هر مثقال" };
 const defMode = () => ["colleague", "supplier"].includes(kindOf(DB.get("parties", S.inv && S.inv.partyId))) ? "g" : "r";
 function blankRow(sec) {
   const sh = shop(), m = defMode();
   return { sale: { dir: "out", mode: m, qty: 1, karat: 18, wage: sh.wage || "", profit: m === "r" ? sh.profit || "" : "" }, recv: { dir: "in", mode: "g", qty: 1, karat: 18, wage: "" },
-    buys: { mode: m === "g" ? "g" : "r", karat: 18 }, melt: { dir: "in", purity: 750 }, misc: { dir: "in", karat: 18 }, fx: { dir: "in", cur: "usd" }, pays: { dir: "in", method: "cash" } }[sec];
+    buys: { mode: m === "g" ? "g" : "r", karat: 18 }, melt: { dir: "in", mode: m === "g" ? "g" : "r", unit: "g", purity: 750 }, misc: { dir: "in", karat: 18 }, fx: { dir: "in", cur: "usd" }, pays: { dir: "in", method: "cash" } }[sec];
 }
 function invState(old, params) {
   if (old) { const I = structuredClone(normalize(old)); I.sale = (I.items || []).filter(l => l.dir !== "in"); I.recv = (I.items || []).filter(l => l.dir === "in"); delete I.items;
     for (const k of ["buys", "melt", "misc", "fx", "pays"]) I[k] = I[k] || []; return I; }
   const u = me();
-  return { partyId: params.get("party") || "", day: day(), price: todayPrice(), tax: +shop().tax || 0, seller: u.name, discount: 0, note: "", sale: [], recv: [], buys: [], melt: [], misc: [], fx: [], pays: [] };
+  const md = params.get("melt"), melt = md === "in" || md === "out" ? [{ dir: md, mode: "r", unit: "g", purity: 750 }] : [];
+  return { partyId: params.get("party") || "", day: day(), price: todayPrice(), tax: +shop().tax || 0, seller: u.name, discount: 0, note: "", sale: [], recv: [], buys: [], melt, misc: [], fx: [], pays: [] };
 }
 const fld = (sec, i, name, label, val, o = {}) => {
   const a = `name="${name}" data-s="${sec}" data-i="${i}"`;
@@ -208,7 +210,8 @@ function rowHTML(sec, l, i) {
     ${l.productId ? "" : f("code", "کد کالا (خالی = خودکار)", { tel: 1 })}${f("desc", "نام کار", { wide: !l.productId })}${f("cat", "دسته", { opts: catO })}${f("size", "سایز / مدل")}${f("qty", "تعداد", { num: 1 })}${f("weight", "وزن کل (گرم)", { num: 1 })}${f("karat", "عیار", { num: 1 })}
     ${f("wage", "اجرت دریافتی ٪", { num: 1 })}${f("mode", "حساب", { opts: MODE })}`;
   if (sec === "buys") body = `${f("desc", "شرح", { wide: 1, ph: "مثلاً النگو کهنه" })}${f("weight", "وزن (گرم)", { num: 1 })}${f("karat", "عیار", { num: 1 })}${l.mode === "r" ? f("price", "قیمت هر گرم ۱۸ (خالی = قیمت فاکتور)", { money: 1 }) : ""}${f("mode", "حساب", { opts: { r: "پرداخت ریالی", g: "به حساب گرمی" } })}`;
-  if (sec === "melt") body = `${f("dir", "", { opts: DIR })}${f("weight", "وزن (گرم)", { num: 1 })}${f("purity", "عیار (از ۱۰۰۰)", { num: 1 })}${f("labName", "آزمایشگاه / انگ")}${f("note", "توضیح", { wide: 1 })}`;
+  if (sec === "melt") body = `${f("mode", "حساب", { opts: MMODE })}${f("dir", "", { opts: l.mode === "r" ? MDIR : DIR })}${f("weight", "وزن (گرم)", { num: 1 })}${f("purity", "عیار (از ۱۰۰۰)", { num: 1 })}
+    ${l.mode === "r" ? f("unit", "قیمت بر اساس", { opts: MUNIT }) + f("price", l.unit === "m" ? "قیمت هر مثقال (ریال)" : "قیمت هر گرم ۱۸ (خالی = قیمت فاکتور)", { money: 1 }) : ""}${f("labName", "آزمایشگاه / انگ")}${f("note", "توضیح", { wide: 1 })}`;
   if (sec === "misc") body = `${f("dir", "", { opts: DIR })}${f("desc", "شرح")}${f("weight", "وزن (گرم)", { num: 1 })}${f("karat", "عیار", { num: 1 })}`;
   if (sec === "fx") body = `${f("dir", "", { opts: DIR })}${f("cur", "ارز یا سکه", { opts: Object.fromEntries(Object.entries(FX).map(([k, v]) => [k, v.n])) })}${f("n", "تعداد / مبلغ", { num: 1 })}`;
   if (sec === "pays") { const r = l.rcpt || {}; body = `${f("dir", "", { opts: DIR })}${f("method", "روش", { opts: PAY })}${f("amount", "مبلغ (ریال)", { money: 1 })}
@@ -236,7 +239,7 @@ function invFormView(id, params) {
   const f = $("#inv");
   f.addEventListener("input", e => { readField(e.target); paintTotals(); });
   f.addEventListener("change", e => { const t = e.target; readField(t);
-    if (t.dataset.s && ["prod", "mode", "method", "dir"].includes(t.name)) { if (t.name === "prod") pickProduct(t.dataset.s, +t.dataset.i, t.value); paintSec(t.dataset.s); } else paintTotals(); });
+    if (t.dataset.s && ["prod", "mode", "method", "dir", "unit"].includes(t.name)) { if (t.name === "prod") pickProduct(t.dataset.s, +t.dataset.i, t.value); paintSec(t.dataset.s); } else paintTotals(); });
   f.onsubmit = e => { e.preventDefault(); saveInvoice(old); };
   paintTotals();
 }
@@ -263,12 +266,13 @@ function paintTotals() {
   for (const sec of Object.keys(SEC)) I[sec].forEach((l, i) => { const el = $(`#ls-${sec}-${i}`); if (!el) return; let t = "";
     if (sec === "sale" || sec === "recv") { if (+l.weight > 0) { const c = itemCalc({ ...l, dir: sec === "sale" ? "out" : "in" }, I.price, I.tax); t = c.mode === "g" ? `${gr(c.w750)} گرم ۷۵۰ + اجرت = <b>${gr(c.totalG)} گرم</b>` : `طلا ${fa(c.gold)} + اجرت ${fa(c.wageR)}${c.profitR ? " + سود " + fa(c.profitR) : ""}${c.tax ? " + مالیات " + fa(c.tax) : ""} = <b>${fa(c.amount)} ریال</b>`; } }
     else if (sec === "buys") { if (+l.weight > 0) { const c = buyCalc(l, I.price); t = c.mode === "g" ? `<b>${gr(c.w750)} گرم</b> به حساب او` : `${gr(c.w750)} گرم × ${fa(c.price)} = <b>${fa(c.amount)} ریال</b>`; } }
+    else if (sec === "melt" && l.mode === "r") { if (+l.weight > 0) { const c = meltCalc(l, I.price); t = `${gr(c.w750)} گرم ۷۵۰ × ${fa(c.gram)} = <b>${fa(c.amount)} ریال</b> ${l.dir === "in" ? "به او" : "از او"}`; } }
     else if (sec === "melt" || sec === "misc") { if (+l.weight > 0) t = `<b>${gr(meltCalc(sec === "misc" ? { ...l, purity: lab(l.karat) } : l).w750)} گرم ۷۵۰</b>`; }
     el.innerHTML = t; });
   const before = P ? balance(P.id, DB.all("invoices"), DB.all("payments"), P, S.invFor !== "new" ? DB.get("invoices", S.invFor) : null) : { r: 0, g: 0, fx: {} };
   const after = addBal({ r: before.r, g: before.g, fx: { ...before.fx } }, C);
   const tr = (label, b, big) => `<div class="tr${big ? " big" : ""}"><span>${label}</span><b>${effectHTML(b)}</b></div>`;
-  $("#tot").innerHTML = `<h2>جمع فاکتور</h2>${C.saleR ? `<div class="tr"><span>فروش ریالی</span><b>${money(C.saleR)}</b></div>` : ""}${C.saleG ? `<div class="tr"><span>فروش گرمی</span><b>${gr(C.saleG)} گرم</b></div>` : ""}
+  $("#tot").innerHTML = `<h2>جمع فاکتور</h2>${C.saleR ? `<div class="tr"><span>فروش ریالی</span><b>${money(C.saleR)}</b></div>` : ""}${C.saleG ? `<div class="tr"><span>فروش گرمی</span><b>${gr(C.saleG)} گرم</b></div>` : ""}${C.meltBuyR ? `<div class="tr"><span>خرید آبشده</span><b>${money(C.meltBuyR)}</b></div>` : ""}${C.meltSellR ? `<div class="tr"><span>فروش آبشده</span><b>${money(C.meltSellR)}</b></div>` : ""}
     ${C.disc ? `<div class="tr"><span>تخفیف</span><b>${money(C.disc)}</b></div>` : ""}${C.paidIn ? `<div class="tr"><span>دریافت پول</span><b>${money(C.paidIn)}</b></div>` : ""}${C.paidOut ? `<div class="tr"><span>پرداخت پول</span><b>${money(C.paidOut)}</b></div>` : ""}
     ${tr("این فاکتور", { r: C.r, g: C.g, fx: C.fxd }, 1)}${P ? tr("مانده قبلی", before) + tr("مانده نهایی", after, 1) : ""}`;
 }
@@ -295,7 +299,7 @@ function saveInvoice(old) {
   if (!I.seller) return toast("ثبت‌کننده را انتخاب کنید (پایین فاکتور)", 1);
   const rows = C.items.length + C.buys.length + C.melt.length + C.misc.length + C.fx.length + C.pays.length;
   if (!rows) return toast("دست‌کم یک ردیف بنویسید", 1);
-  if (!(I.price > 0) && (C.items.some(l => l.mode === "r") || C.buys.some(l => l.mode === "r" && !(+l.price > 0)))) return toast("قیمت هر گرم را بنویسید", 1);
+  if (!(I.price > 0) && (C.items.some(l => l.mode === "r") || C.buys.some(l => l.mode === "r" && !(+l.price > 0)) || C.melt.some(l => l.mode === "r" && !(+l.price > 0)))) return toast("قیمت هر گرم را بنویسید", 1);
   for (const p of C.pays) if (p.rcpt) { if (p.rcpt.card && !cardOk(p.rcpt.card)) return toast("شماره کارت درست نیست (۱۶ رقم)", 1); if (p.rcpt.nid && !nidOk(p.rcpt.nid)) return toast("کد ملی صاحب کارت درست نیست", 1); }
   for (const l of I.recv) if (+l.weight > 0 && !l.productId && l.code && DB.all("products").some(p => p.code === l.code)) return toast(`کد ${faDigits(l.code)} قبلاً هست؛ یا خالی بگذارید یا از «به کدام کالا اضافه شود» انتخابش کنید`, 1);
   // goods received become stock: a new product with its own code, or a new model of an existing one; the wage paid is kept
@@ -318,11 +322,15 @@ function sectionsView(i, print) {
   const T = (head, rows) => rows.length ? `<table class="items"><thead><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>` : "";
   const H = t => print ? `<h3 class="ph3">${t}</h3>` : `<h2>${t}</h2>`, wrap = (t, html) => html ? (print ? H(t) + html : `<section class="card">${H(t)}<div class="tscroll">${html}</div></section>`) : "";
   const sold = i.items.filter(l => l.dir !== "in"), recv = i.items.filter(l => l.dir === "in"), tax = sold.some(l => l.tax);
-  return wrap("فروش کالا", T(["#", "شرح", "تعداد", "وزن", "عیار", "اجرت", "سود", tax ? "مالیات" : null, "مبلغ"].filter(Boolean), sold.map((l, n) => [fa(n + 1), esc(faDigits(l.desc || catName(l.cat))) + (l.size ? ` <small>سایز ${esc(faDigits(l.size))}</small>` : ""), fa(l.qty), gr(l.weight), fa(l.karat),
+  // a single customer (owner 2026-12-06): the saved invoice shows each piece's whole price only; wage and profit are typed apart but not shown
+  const one = kindOf(DB.get("parties", i.partyId)) === "retail" && sold.every(l => l.mode !== "g");
+  return wrap("فروش کالا", one ? T(["#", "شرح", "تعداد", "وزن", "عیار", "مبلغ"], sold.map((l, n) => [fa(n + 1), esc(faDigits(l.desc || catName(l.cat))) + (l.size ? ` <small>سایز ${esc(faDigits(l.size))}</small>` : ""), fa(l.qty), gr(l.weight), fa(l.karat), fa(l.amount) + " ریال"]))
+    : T(["#", "شرح", "تعداد", "وزن", "عیار", "اجرت", "سود", tax ? "مالیات" : null, "مبلغ"].filter(Boolean), sold.map((l, n) => [fa(n + 1), esc(faDigits(l.desc || catName(l.cat))) + (l.size ? ` <small>سایز ${esc(faDigits(l.size))}</small>` : ""), fa(l.qty), gr(l.weight), fa(l.karat),
       l.mode === "g" ? fa(l.wage || 0, 2) + "٪" : `${fa(l.wageR)}<small> (${fa(l.wage || 0, 2)}٪)</small>`, l.mode === "g" ? "—" : `${fa(l.profitR)}<small> (${fa(l.profit || 0, 2)}٪)</small>`, ...(tax ? [fa(l.tax)] : []), l.mode === "g" ? gr(l.totalG) + " گرم" : fa(l.amount) + " ریال"])))
     + wrap("دریافت کالا", T(["#", "کد", "شرح", "تعداد", "وزن", "عیار", "اجرت", "جمع"], recv.map((l, n) => { const p = DB.get("products", l.productId) || {}; return [fa(n + 1), esc(faDigits(p.code || "")), esc(l.desc || p.name || "") + (l.size ? ` <small>سایز ${esc(faDigits(l.size))}</small>` : ""), fa(l.qty), gr(l.weight), fa(l.karat), fa(l.wage || 0, 2) + "٪", l.mode === "g" ? gr(l.totalG) + " گرم" : fa(l.amount) + " ریال"]; })))
     + wrap("خرید از مشتری", T(["#", "شرح", "وزن", "عیار", "۷۵۰", "مبلغ"], i.buys.map((l, n) => [fa(n + 1), esc(l.desc || "طلا"), gr(l.weight), fa(l.karat), gr(l.w750), l.mode === "g" ? "به حساب گرمی" : `${fa(l.amount)} ریال <small>(${fa(l.price)})</small>`])))
-    + wrap("آبشده", T(["#", "", "وزن", "عیار", "آزمایشگاه / انگ", "۷۵۰"], i.melt.map((l, n) => [fa(n + 1), l.dir === "in" ? "دریافت" : "پرداخت", gr(l.weight), fa(l.purity || 750), esc(l.labName || "") + (l.note ? " " + esc(l.note) : ""), gr(l.w750)])))
+    + wrap("آبشده", T(["#", "", "وزن", "عیار", "آزمایشگاه / انگ", "۷۵۰", i.melt.some(l => l.mode === "r") ? "مبلغ" : null].filter(Boolean), i.melt.map((l, n) => [fa(n + 1), l.mode === "r" ? (l.dir === "in" ? "خرید" : "فروش") : l.dir === "in" ? "دریافت" : "پرداخت", gr(l.weight), fa(l.purity || 750), esc(l.labName || "") + (l.note ? " " + esc(l.note) : ""), gr(l.w750),
+      ...(i.melt.some(x => x.mode === "r") ? [l.mode === "r" ? `${fa(l.amount)} ریال <small>(${fa(l.gram)})</small>` : "به حساب گرمی"] : [])])))
     + wrap("متفرقه", T(["#", "", "شرح", "وزن", "عیار", "۷۵۰"], i.misc.map((l, n) => { const c = meltCalc({ ...l, purity: lab(l.karat) }); return [fa(n + 1), l.dir === "in" ? "دریافت" : "پرداخت", esc(l.desc || ""), gr(l.weight), fa(l.karat), gr(c.w750)]; })))
     + wrap("ارز و سکه", T(["#", "", "ارز یا سکه", "تعداد / مبلغ"], i.fx.map((l, n) => [fa(n + 1), l.dir === "in" ? "دریافت" : "پرداخت", fxName(l.cur), fxFmt(l.cur, l.n)])))
     + wrap("دریافت و پرداخت پول", T(["#", "", "روش", "مبلغ (ریال)", "رسید"], i.pays.map((p, n) => [fa(n + 1), p.dir === "out" ? "پرداخت" : "دریافت", PAY[p.method] || "", fa(p.amount),
@@ -639,11 +647,29 @@ function reportView() {
       <div class="kv big"><span>جمع سود</span><b>${money(R.profitR)}<small class="sub">${gr(R.profitG)} گرم</small></b></div>
       ${R.noCost ? `<p class="note">${fa(R.noCost)} قلم «اجرت خرید» نداشت؛ کل اجرتش سود حساب شد.</p>` : ""}</section>
     <section class="card"><h2>طلا، ارز و پول</h2><div class="kv"><span>خرید از مشتری</span><b>${gr(R.buyG)} گرم · ${money(R.buyR)}</b></div><div class="kv"><span>کالای دریافتی از تأمین‌کننده</span><b>${gr(R.recvG)} گرم</b></div>
-      <div class="kv"><span>آبشده</span><b>دریافت ${gr(R.meltIn)} · پرداخت ${gr(R.meltOut)} گرم</b></div><div class="kv"><span>متفرقه</span><b>دریافت ${gr(R.miscIn)} · پرداخت ${gr(R.miscOut)} گرم</b></div>
+      <div class="kv"><span>آبشده</span><b>دریافت ${gr(R.meltIn)} · پرداخت ${gr(R.meltOut)} گرم</b></div>${R.meltBuyR || R.meltSellR ? `<div class="kv"><span>خرید آبشده</span><b>${gr(R.meltBuyG)} گرم · ${money(R.meltBuyR)}</b></div><div class="kv"><span>فروش آبشده</span><b>${gr(R.meltSellG)} گرم · ${money(R.meltSellR)}</b></div>` : ""}<div class="kv"><span>متفرقه</span><b>دریافت ${gr(R.miscIn)} · پرداخت ${gr(R.miscOut)} گرم</b></div>
       <div class="kv"><span>ارز و سکه دریافتی</span><b>${fxl(R.fxIn)}</b></div><div class="kv"><span>ارز و سکه پرداختی</span><b>${fxl(R.fxOut)}</b></div>
       <div class="kv"><span>دریافت پول</span><b>${money(R.inR)}</b></div><div class="kv"><span>پرداخت پول</span><b>${money(R.outR)}</b></div></section>
     <section class="card"><h2>هزینه‌ها</h2><div class="kv"><span>هزینه‌های مغازه</span><b>${money(R.expR)}</b></div><div class="kv"><span>به گرم</span><b>${gr(R.expG)} گرم</b></div></section>
     <p class="note">سود ریالی و گرمی با میانگین قیمت فاکتورهای همین بازه به هم تبدیل می‌شوند؛ هزینه‌ها با قیمت همان روز.</p>`);
+}
+
+// ---------- melt (owner 2026-12-06: «بخش خرید فروش آبشده») ----------
+/** what melt the shop holds, today's prices, and every melt row of every invoice, newest first */
+async function meltView() {
+  const H = holdings(DB.all("invoices"), DB.get("settings", "hold") || {}), tp = todayPrice(), d = day(), R = report(st(), d, d);
+  const rows = DB.all("invoices").flatMap(raw => { const i = invCalc(raw); return i.melt.map(l => ({ i, l })); }).sort((a, b) => b.i.day - a.i.day || b.i.u - a.i.u).slice(0, 60);
+  const kind = l => l.mode === "r" ? (l.dir === "in" ? "خرید" : "فروش") : l.dir === "in" ? "دریافت گرمی" : "پرداخت گرمی";
+  const page = mq => shell("خرید و فروش آبشده", `<section class="card price"><div><small>آبشده‌ی موجود در مغازه</small><b>${cnt(H.melt, "g")} <small>گرم ۷۵۰</small></b></div></section>
+    <div class="quick"><a class="btn pri" href="#/inv/new?melt=in">+ خرید آبشده</a><a class="btn" href="#/inv/new?melt=out">+ فروش آبشده</a></div>
+    <section class="card"><h2>قیمت</h2><div class="kv"><span>هر گرم ۱۸ عیار (قیمت فاکتورها)</span><b>${tp ? money(tp) : "تعیین نشده"}</b></div><div class="kv"><span>هر مثقال با همین قیمت</span><b>${tp ? money(r0(tp * MITHQAL)) : "—"}</b></div>
+      ${mq ? `<div class="kv"><span>مثقال در بازار</span><b>${money(mq)}</b></div>` : ""}</section>
+    <section class="card"><h2>امروز</h2><div class="kv"><span>خرید</span><b>${gr(R.meltBuyG)} گرم · ${money(R.meltBuyR)}</b></div><div class="kv"><span>فروش</span><b>${gr(R.meltSellG)} گرم · ${money(R.meltSellR)}</b></div></section>
+    <section class="card"><h2>آخرین ردیف‌های آبشده</h2>${rows.length ? `<div class="list">${rows.map(({ i, l }) => `<a class="row" href="#/inv/${i.id}"><span class="t">${esc(partyName(i.partyId))}<em class="tag">${faDigits(i.no || "")}</em></span>
+      <span class="s">${dstr(i.day)} · ${kind(l)} · ${gr(l.weight)} گرم عیار ${fa(l.purity || 750)}${l.labName ? " · " + esc(l.labName) : ""}</span><span class="v"><small>${gr(l.w750)} گرم ۷۵۰${l.mode === "r" ? " · " + fa(l.amount) + " ریال" : ""}</small></span></a>`).join("")}</div>` : `<p class="empty">هنوز آبشده‌ای ثبت نشده.</p>`}</section>
+    <p class="note">هر خرید یا فروش آبشده یک فاکتور با طرف‌حساب است؛ مبلغش به حساب ریالی او می‌رود و وزنش به موجودی آبشده‌ی مغازه.</p>`);
+  page(MK.m && MK.m.items.mithqal && MK.m.items.mithqal.p);
+  if (!MK.m) { await mkLoad(false); if (location.hash === "#/melt" && MK.m && MK.m.items.mithqal) page(MK.m.items.mithqal.p); }
 }
 
 // ---------- prices ----------
@@ -730,7 +756,7 @@ function chart(el, P, k, intraday) {
 
 // ---------- more, settings, users ----------
 function moreView() {
-  const items = [["#/market", "بازار"], ["#/products", "موجودی"], ["#/vitrin", "ویترین و سفارش‌ها"], ["#/cats", "دسته‌های کالا", 1], ["#/prices", "تعیین قیمت", 1], ["#/expenses", "هزینه‌های مغازه", 1], ["#/settings", "تنظیمات چاپ", 1], ["#/users", "پنل مدیر: کاربران و دستگاه‌ها", 1], ["#/sync", "همگام‌سازی و پشتیبان"]];
+  const items = [["#/market", "بازار"], ["#/melt", "خرید و فروش آبشده"], ["#/products", "موجودی"], ["#/vitrin", "ویترین و سفارش‌ها"], ["#/cats", "دسته‌های کالا", 1], ["#/prices", "تعیین قیمت", 1], ["#/expenses", "هزینه‌های مغازه", 1], ["#/settings", "تنظیمات چاپ", 1], ["#/users", "پنل مدیر: کاربران و دستگاه‌ها", 1], ["#/sync", "همگام‌سازی و پشتیبان"]];
   shell("بیشتر", `<div class="list">${items.filter(x => !x[2] || isOwner()).map(([h, t]) => `<a class="row" href="${h}"><span class="t">${t}</span></a>`).join("")}
     <button class="row" data-act="logout"><span class="t">خروج (${esc(me().name)})</span></button><button class="row" data-act="theme"><span class="t">حالت روشن / تیره</span></button></div>`);
 }
@@ -790,6 +816,7 @@ function newDocSheet() {
   d.innerHTML = `<form method="dialog"><h2>سند جدید</h2><div class="list">
     <a class="row" href="#/inv/new"><span class="t">فاکتور</span><span class="s">فروش، خرید از مشتری، دریافت کالا، آبشده، ارز و پول در یک فاکتور</span></a>
     ${isOwner() ? `<a class="row" href="#/expense/new"><span class="t">هزینه‌ی مغازه</span></a><a class="row" href="#/product/new/edit"><span class="t">کالای جدید</span></a>` : ""}
+    <a class="row" href="#/inv/new?melt=in"><span class="t">خرید آبشده</span></a><a class="row" href="#/inv/new?melt=out"><span class="t">فروش آبشده</span></a>
     <a class="row" href="#/party/new/edit"><span class="t">طرف‌حساب جدید</span></a></div><button class="btn ghost wide">بستن</button></form>`;
   document.body.append(d); d.showModal(); d.onclose = () => d.remove(); d.onclick = e => { if (e.target === d || e.target.closest("a")) d.close(); };
 }
@@ -891,6 +918,7 @@ export function render() {
     case "fill": return fillView("");
     case "vitrin": return vitrinView();
     case "market": return seg[1] ? marketItem(seg[1]) : marketView();
+    case "melt": return meltView();
     case "more": return moreView();
     default: return homeView();
   }
