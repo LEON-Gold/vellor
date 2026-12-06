@@ -618,3 +618,6 @@ body { font-size: 15px; letter-spacing: 0; -webkit-font-smoothing: antialiased; 
 .items.ledger td { white-space: nowrap; } .items.ledger td:nth-child(2) { white-space: normal; } .items.ledger tr.tot td { font-weight: 800; background: var(--surface2); }
 .items.ledger small { color: var(--muted); font-size: .85em; } .paper .items.ledger tr.tot td { background: #f3f1ea; }
 .card h3 { font-size: 14px; margin: 14px 0 8px; }
+
+/* invoice kinds: one row that scrolls sideways on a phone */
+.seg.ikind { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .seg.ikind button { white-space: nowrap; flex: 0 0 auto; } .seg.ikind small { opacity: .7; }

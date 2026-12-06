@@ -357,6 +357,8 @@ try {
   const is = await A(nav("#/invoices") + T(200) + "const s=document.getElementById('is');s.value='no1';s.dispatchEvent(new Event('change'));await new Promise(r=>setTimeout(r,300));return document.querySelector('.list .row .tag').innerText");
   check("invoices sorted by number, smallest first: 1001", /۱۰۰۱/.test(is), is);
   await A("const s=document.getElementById('is');s.value='new';s.dispatchEvent(new Event('change'));" + T(200));
+  const ik = await A(`const tab=k=>{document.querySelector('[data-act=ikind][data-k='+k+']').click();return [...document.querySelectorAll('.list .row')].length};const all=tab('all'),r={};for(const k of ['rs','rb','ws','wb'])r[k]=tab(k);tab('all');return {all,...r}`);
+  check("invoices apart: sold to / bought from customers, wholesale sold / bought", ik.rs > 0 && ik.rb > 0 && ik.ws > 0 && ik.rs < ik.all && ik.ws < ik.all, JSON.stringify(ik));
   // a party's account like a ledger: summary of the gram and rial accounts, then each account with its running balance
   const lg = await A(nav("#/party/" + M.id) + T(300) + text);
   check("party ledger: summary and each account with debit, credit and balance", /خلاصه حساب/.test(lg) && /حساب ریالی \(ریال\)/.test(lg) && /بدهکار\s*بستانکار\s*مانده/.test(lg) && /مانده نهایی/.test(lg), lg.slice(0, 600));

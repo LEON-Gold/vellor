@@ -197,12 +197,21 @@ const invRow = raw => { const i = invCalc(raw), parts = [i.items.some(l => l.dir
 
 // ---------- invoices ----------
 const ISORT = { new: "تازه‌ترین", old: "قدیمی‌ترین", no: "شماره (بزرگ به کوچک)", no1: "شماره (کوچک به بزرگ)", big: "بیشترین مبلغ", party: "نام طرف‌حساب" };
+/* invoices apart by kind (owner 2026-12-07): selling to / buying from a single customer, and wholesale selling / buying
+   (a colleague or supplier, or rows in grams). An invoice with both a sale and a buy shows under both. */
+const IKIND = { all: "همه", rs: "فروش به مشتری", rb: "خرید از مشتری", ws: "فروش عمده", wb: "خرید عمده" };
+function invKinds(raw) { const i = invCalc(raw), w = kindOf(DB.get("parties", i.partyId)) !== "retail" || i.items.some(l => l.mode === "g") ? "w" : "r";
+  const sell = i.items.some(l => l.dir !== "in") || !!(i.meltSellR || i.meltSellG), buy = i.buys.length > 0 || i.items.some(l => l.dir === "in") || !!(i.meltBuyR || i.meltBuyG);
+  return [sell && w + "s", buy && w + "b"].filter(Boolean); }
 function invoicesView() {
+  const ik = S.ik || "all", KS = {}; DB.all("invoices").forEach(i => { KS[i.id] = invKinds(i); });
+  const cnt = k => DB.all("invoices").filter(i => KS[i.id].includes(k)).length;
   const q = (S.iq || "").trim(), o = S.is || "new", amt = i => { const c = invCalc(i); return Math.abs(c.saleR) + Math.abs(c.buys.reduce((a, l) => a + l.amount, 0)) + Math.abs(c.paidIn) + Math.abs(c.paidOut); };
-  const L = DB.all("invoices").filter(i => !q || (partyName(i.partyId) + " " + (i.no || "") + " " + (i.seller || "")).includes(latin(q)) || partyName(i.partyId).includes(q))
+  const L = DB.all("invoices").filter(i => ik === "all" || KS[i.id].includes(ik)).filter(i => !q || (partyName(i.partyId) + " " + (i.no || "") + " " + (i.seller || "")).includes(latin(q)) || partyName(i.partyId).includes(q))
     .map(i => ({ i, a: o === "big" ? amt(i) : 0 })).sort((x, y) => { const a = x.i, b = y.i;
       return o === "old" ? a.day - b.day || a.u - b.u : o === "no" ? (+b.no || 0) - (+a.no || 0) : o === "no1" ? (+a.no || 0) - (+b.no || 0) : o === "big" ? y.a - x.a : o === "party" ? partyName(a.partyId).localeCompare(partyName(b.partyId), "fa") || b.day - a.day : b.day - a.day || b.u - a.u; }).map(x => x.i);
   shell("فاکتورها", `<div class="filters one"><input id="iq" type="search" placeholder="جستجو: نام، شماره" value="${esc(S.iq || "")}"><a class="btn pri" href="#/inv/new">+ فاکتور</a></div>
+    <div class="seg ikind">${Object.entries(IKIND).map(([x, t]) => `<button data-act="ikind" data-k="${x}" class="${ik === x ? "on" : ""}">${t}${x === "all" ? "" : ` <small>${fa(cnt(x))}</small>`}</button>`).join("")}</div>
     <label class="f sortf"><span>ترتیب</span><select id="is">${Object.entries(ISORT).map(([x, l]) => `<option value="${x}"${o === x ? " selected" : ""}>${l}</option>`).join("")}</select></label>
     ${L.length ? `<div class="list">${L.slice(0, 300).map(invRow).join("")}</div>` : `<p class="empty">فاکتوری پیدا نشد.</p>`}`);
   const iq = $("#iq"); iq.oninput = () => { S.iq = iq.value; const p = iq.selectionStart; invoicesView(); const n = $("#iq"); n.focus(); n.setSelectionRange(p, p); };
@@ -1031,6 +1040,7 @@ document.addEventListener("click", async e => {
     case "syncinfo": go("#/sync"); break;
     case "localonly": lsSet("vellor.local", "1"); render(); break;
     case "pkind": S.pk = b.dataset.k; partiesView(); break;
+    case "ikind": S.ik = b.dataset.k; invoicesView(); break;
     case "pcat": S.pc = b.dataset.k; productsView(); break;
     case "pfilt": S.pf = b.dataset.k; partiesView(); break;
     case "rk": S.rk = b.dataset.k; S.ro = 0; reportView(); break;
