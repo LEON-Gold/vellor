@@ -103,4 +103,6 @@ for (const p of all("parties")) {
 // the inputs' fingerprint: the data and the photos used (not the encrypted files, which differ on every run)
 const stamp = crypto.createHash("sha256").update(raw).update(fs.readdirSync(path.join(out, "ph")).sort().join()).update(process.env.APP_SHA || "").digest("hex");
 fs.writeFileSync(path.join(out, "stamp.txt"), stamp);
+// signing in on a new device: each allowed user's GitHub key, locked with that user's own long password (see app.js sealKey)
+fs.writeFileSync(path.join(out, "k.json"), JSON.stringify(((get("settings", "keys") || {}).list || []).filter(e => { const u = get("users", e.u); return u && !u.off; }).map(({ u, n, s, iv, ct, it }) => ({ u, n, s, iv, ct, it }))));
 console.log(`vitrin ${pieces.length} pieces, ${n} customer page(s), stamp ${stamp.slice(0, 12)}`);

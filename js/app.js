@@ -96,13 +96,46 @@ function countUp(root) {
 // ---------- first run: connection, owner, sign-in ----------
 function connectView(msg = "") {
   main().innerHTML = `<div class="gate"><div class="brand">${emblem("big")}<span>حسابداری ولور</span></div>
-    <form id="cn" class="card"><h2>همگام‌سازی دستگاه‌ها</h2><p class="note">اطلاعات همه‌ی دستگاه‌های مغازه در یک مخزن خصوصی گیت‌هاب نگه داشته می‌شود. کلید گیت‌هاب را بچسبانید، یا لینکی را که از دستگاه دیگر گرفته‌اید باز کنید.</p>
+    <form id="rl" class="card" autocomplete="on"><h2>ورود</h2><p class="note">نام و «رمز ورود از دستگاه تازه» را که مدیر برایتان گذاشته بنویسید؛ اطلاعات مغازه روی این دستگاه می‌آید و همگام می‌ماند.</p>
+    ${field("نام", "n", "", { wide: 1 })}<label class="f wide"><span>رمز ورود از دستگاه تازه</span><input name="p" type="password" autocomplete="current-password"></label>
+    <p class="err" id="rle"></p><button class="btn pri wide">ورود</button></form>
+    <details class="card adv"><summary>مدیر: اتصال با کلید گیت‌هاب</summary><form id="cn"><p class="note">اطلاعات همه‌ی دستگاه‌های مغازه در یک مخزن خصوصی گیت‌هاب نگه داشته می‌شود. کلید گیت‌هاب را بچسبانید، یا لینکی را که از دستگاه دیگر گرفته‌اید باز کنید.</p>
     <label class="f wide"><span>کلید گیت‌هاب</span><input name="k" type="password" dir="ltr" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
     <p class="err">${esc(msg)}</p><button class="btn pri wide">اتصال</button>
-    <button type="button" class="btn ghost wide" data-act="localonly">فعلاً فقط روی همین دستگاه</button></form></div>`;
+    <button type="button" class="btn ghost wide" data-act="localonly">فعلاً فقط روی همین دستگاه</button></form></details></div>`;
+  if (msg) $(".adv").open = true;
+  $("#rl").onsubmit = async e => { e.preventDefault(); const f = e.target, b = $("button", f), er = $("#rle"), n = normName(f.n.value), pass = f.p.value; er.textContent = "";
+    if (!n || !pass) { er.textContent = "نام و رمز را بنویسید."; return; }
+    b.disabled = true; b.textContent = "در حال ورود…";
+    const fail = t => { er.textContent = t; b.disabled = false; b.textContent = "ورود"; };
+    let L; try { L = await (await fetch("p/k.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch { return fail("به سایت وصل نشد؛ اینترنت را بررسی کنید."); }
+    const en = (L || []).find(x => x.n === n); if (!en) return fail("برای این نام ورود از دستگاه تازه فعال نیست؛ از مدیر بخواهید.");
+    let k; try { k = await openKey(en, pass); } catch { return fail("رمز درست نیست."); }
+    try { await DB.connect(k); } catch (x) { return fail(x.status === 401 || x.status === 403 ? "کلید مغازه عوض شده؛ از مدیر بخواهید رمزتان را دوباره بگذارد." : "به گیت‌هاب وصل نشد؛ اینترنت را بررسی کنید."); }
+    lsSet("vellor.user", en.u); go("#/"); render(); };
   $("#cn").onsubmit = async e => { e.preventDefault(); const b = $("button", e.target); b.disabled = true; b.textContent = "در حال اتصال…";
     try { await DB.connect(e.target.k.value); render(); } catch (x) { connectView(x.status === 401 || x.status === 403 ? "این کلید اجازه‌ی خواندن و نوشتن مخزن vellor-data را ندارد." : x.status === 0 ? "کلید را بنویسید." : "به گیت‌هاب وصل نشد؛ اینترنت را بررسی کنید."); } };
 }
+/* signing in on a new device with a name and a password (owner 2026-12-06: «کسی که یوزر پس می‌زنه وارد میشه اطلاعات براش بیاد»):
+   for each user the owner allows, the GitHub key is locked with that user's own long password (PBKDF2 600,000 rounds, AES-GCM)
+   and published as p/k.json; a new device fetches it, unlocks the key with the name and password typed and joins. The daily
+   4–8 digit PIN never locks anything public: it is too short for that. */
+const b64 = u8 => btoa(String.fromCharCode(...u8)), unb64 = x => Uint8Array.from(atob(x), c => c.charCodeAt(0));
+const normName = n => String(n || "").trim().replace(/\s+/g, " ").replace(/ي/g, "ی").replace(/ك/g, "ک");
+const passOk = x => x.length >= 10 && /\p{L}/u.test(x) && /\d/.test(latin(x));
+async function keyFrom(pass, name, salt, it) {
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(normName(name) + "\n" + pass), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: unb64(salt), iterations: it }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+async function sealKey(u, pass) {
+  const salt = b64(crypto.getRandomValues(new Uint8Array(16))), iv = crypto.getRandomValues(new Uint8Array(12)), it = 600000, k = await keyFrom(pass, u.name, salt, it);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, k, new TextEncoder().encode(DB.key())));
+  return { u: u.id, n: normName(u.name), s: salt, iv: b64(iv), ct: b64(ct), it };
+}
+async function openKey(e, pass) { const k = await keyFrom(pass, e.n, e.s, e.it); return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(e.iv) }, k, unb64(e.ct))); }
+const keyList = () => (DB.get("settings", "keys") || {}).list || [];
+const setKeys = L => DB.save("settings", { id: "keys", list: L });
+const dropKey = id => { if (keyList().some(e => e.u === id)) setKeys(keyList().filter(e => e.u !== id)); };
 async function hashPin(pin, salt) {
   const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(String(pin)), "PBKDF2", false, ["deriveBits"]);
   const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: new TextEncoder().encode(salt), iterations: 120000 }, k, 256);
@@ -946,7 +979,7 @@ function usersView() {
   const L = DB.all("users").sort((a, b) => (a.role === "owner" ? 0 : 1) - (b.role === "owner" ? 0 : 1) || a.name.localeCompare(b.name, "fa")), add = S.uAdd || "";
   shell("پنل مدیر", `<section class="card"><h2>کاربران</h2><p class="note">مدیر همه‌ی بخش‌ها را می‌بیند. فروشنده فقط فاکتور فروش و خرید از مشتری می‌زند و طرف‌حساب ثبت می‌کند؛ اسمش خودکار روی فاکتورش می‌نشیند.</p>
     <div class="list">${L.map(u => `<div class="row"><span class="t">${esc(u.name)}<em class="tag">${u.role === "owner" ? "مدیر" : "فروشنده"}</em>${u.off ? `<em class="tag off">غیرفعال</em>` : ""}${u.id === me().id ? `<em class="tag">شما</em>` : ""}</span>
-      <span class="btns"><button class="btn sm" data-act="upin" data-id="${u.id}">رمز تازه</button>${u.id !== me().id ? `<button class="btn sm ghost" data-act="uoff" data-id="${u.id}">${u.off ? "فعال کن" : "غیرفعال"}</button><button class="btn sm danger" data-act="udel" data-id="${u.id}">حذف</button>` : ""}</span></div>`).join("")}</div></section>
+      <span class="btns"><button class="btn sm" data-act="upin" data-id="${u.id}">رمز تازه</button>${DB.info().connected && !u.off ? `<button class="btn sm" data-act="ukey" data-id="${u.id}">${keyList().some(e => e.u === u.id) ? "رمز دستگاه تازه ✓" : "ورود از دستگاه تازه"}</button>` : ""}${u.id !== me().id ? `<button class="btn sm ghost" data-act="uoff" data-id="${u.id}">${u.off ? "فعال کن" : "غیرفعال"}</button><button class="btn sm danger" data-act="udel" data-id="${u.id}">حذف</button>` : ""}</span></div>`).join("")}</div></section>
     <div class="quick"><button class="btn${add === "owner" ? " pri" : ""}" data-act="uadd" data-r="owner">+ افزودن مدیر</button><button class="btn${add === "seller" ? " pri" : ""}" data-act="uadd" data-r="seller">+ افزودن فروشنده</button></div>
     ${add ? `<form id="uf" class="card"><h2>${add === "owner" ? "مدیر جدید" : "فروشنده‌ی جدید"}</h2><div class="grid">${field("نام", "n", "", { req: 1 })}${field("رمز (۴ تا ۸ رقم)", "p", "", { tel: 1, type: "password" })}</div><button class="btn pri wide">افزودن</button></form>` : ""}
     <section class="card"><h2>دستگاه‌ها</h2>${DB.info().connected ? `<p class="note">برای وصل کردن گوشی یا کامپیوتر تازه، «افزودن دستگاه» را بزنید و کد را با دوربین آن دستگاه اسکن کنید (یا لینک را برایش بفرستید). بعد با اسم و رمز خودش وارد می‌شود.</p>
@@ -1041,11 +1074,18 @@ document.addEventListener("click", async e => {
     case "joinlink": { const L = DB.joinLink(); let ok = false; try { await navigator.clipboard.writeText(L); ok = true; } catch {} if (!ok && navigator.share) { try { await navigator.share({ url: L }); ok = true; } catch {} }
       $("#jl").textContent = ok ? "لینک کپی شد. فقط برای دستگاه‌های خود مغازه بفرستید؛ هر کس این لینک را داشته باشد به حساب‌ها دسترسی دارد." : L; break; }
     case "export": { const bl = await DB.exportAll(), u = URL.createObjectURL(bl), x = document.createElement("a"); x.href = u; x.download = `vellor-${J.str(day()).replace(/\//g, "-")}.json`; x.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); break; }
+    case "ukey": { const u = DB.get("users", id); if (!u || !isOwner()) return;
+      const p1 = prompt(`رمز ورود از دستگاه تازه برای «${u.name}»\nدست‌کم ۱۰ حرف، با حرف و عدد. با این نام و رمز هر دستگاهی وارد ولور می‌شود.\n(خالی بگذارید و «تأیید» بزنید تا ورود از دستگاه تازه برای او بسته شود)`);
+      if (p1 === null) return; if (p1 === "") { dropKey(u.id); toast("ورود از دستگاه تازه برایش بسته شد"); usersView(); return; }
+      if (!passOk(p1)) return toast("دست‌کم ۱۰ حرف، با حرف و عدد", 1);
+      if (prompt("همان رمز را دوباره بنویسید") !== p1) return toast("دو رمز یکی نبود", 1);
+      const en = await sealKey(u, p1); setKeys(keyList().filter(e => e.u !== u.id).concat(en));
+      toast("ثبت شد؛ تا چند دقیقه‌ی دیگر روی سایت فعال می‌شود"); usersView(); break; }
     case "upin": { const p = digits(prompt("رمز تازه (۴ تا ۸ رقم)") || ""); if (!/^\d{4,8}$/.test(p)) return toast("رمز ۴ تا ۸ رقم است", 1); DB.save("users", await setPin(DB.get("users", id), p)); toast("رمز عوض شد"); break; }
-    case "uoff": { const u = DB.get("users", id); if (!u.off && u.role === "owner" && DB.all("users").filter(x => x.role === "owner" && !x.off).length < 2) return toast("دست‌کم یک مدیر فعال باید بماند", 1); DB.save("users", { ...u, off: !u.off }); usersView(); break; }
+    case "uoff": { const u = DB.get("users", id); if (!u.off && u.role === "owner" && DB.all("users").filter(x => x.role === "owner" && !x.off).length < 2) return toast("دست‌کم یک مدیر فعال باید بماند", 1); DB.save("users", { ...u, off: !u.off }); if (!u.off) dropKey(u.id); usersView(); break; }
     case "udel": { const u = DB.get("users", id); if (!u || u.id === me().id || !isOwner()) return;
       if (u.role === "owner" && DB.all("users").filter(x => x.role === "owner" && !x.off && x.id !== id).length < 1) return toast("دست‌کم یک مدیر فعال باید بماند", 1);
-      if (conf(`«${u.name}» حذف شود؟ دیگر نمی‌تواند وارد شود؛ فاکتورهایی که زده با اسمش می‌مانند.`)) { DB.remove("users", id); toast("حذف شد"); usersView(); } break; }
+      if (conf(`«${u.name}» حذف شود؟ دیگر نمی‌تواند وارد شود؛ فاکتورهایی که زده با اسمش می‌مانند.`)) { DB.remove("users", id); dropKey(id); toast("حذف شد"); usersView(); } break; }
     case "uadd": S.uAdd = S.uAdd === b.dataset.r ? "" : b.dataset.r; usersView(); break;
     case "adddev": S.devOpen = true; showDevice(); break;
     case "devcopy": { let ok = false; try { await navigator.clipboard.writeText(DB.joinLink()); ok = true; } catch {} toast(ok ? "لینک کپی شد" : "کپی نشد؛ لینک را از «فرستادن لینک» بفرستید", !ok); break; }

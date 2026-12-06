@@ -56,8 +56,9 @@ ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && wait.has(m.id)) 
   if (m.method === "Fetch.requestPaused") { asked.push(m.params.request.url); send("Fetch.failRequest", { requestId: m.params.requestId, errorReason: "Aborted" }, m.sessionId); }
   if (m.method === "Page.javascriptDialogOpening") send("Page.handleJavaScriptDialog", { accept: true, promptText: "5678" }, m.sessionId); };
 const send = (method, params = {}, sessionId) => new Promise(r => { const i = ++id; wait.set(i, r); ws.send(JSON.stringify({ id: i, method, params, sessionId })); });
-async function device(origin, hash = "") {
-  const { result: { targetId } } = await send("Target.createTarget", { url: "about:blank" });
+async function device(origin, hash = "", fresh) { // fresh: a browser of its own, like a new phone
+  const ctx = fresh ? (await send("Target.createBrowserContext", {})).result.browserContextId : undefined;
+  const { result: { targetId } } = await send("Target.createTarget", { url: "about:blank", ...(ctx ? { browserContextId: ctx } : {}) });
   const { result: { sessionId } } = await send("Target.attachToTarget", { targetId, flatten: true });
   for (const d of ["Page", "Runtime"]) await send(d + ".enable", {}, sessionId);
   const W = +process.env.WIDTH || 390; // WIDTH=1366 runs it as a Windows laptop browser
@@ -83,7 +84,7 @@ try {
   const A = await device("http://127.0.0.1:8773");
   check("a new device asks for the GitHub key", await A("return !!document.querySelector('#cn [name=k]')"));
   await A(set("#cn [name=k]", "bad-key") + "document.getElementById('cn').requestSubmit();" + T(800));
-  check("a wrong key is refused", /اجازه/.test(await A("return document.querySelector('.err').textContent")));
+  check("a wrong key is refused", /اجازه/.test(await A("return document.querySelector('#cn .err').textContent")));
   await A(set("#cn [name=k]", "good-key") + "document.getElementById('cn').requestSubmit();" + T(1200));
   await A(set("#ow [name=n]", "مدیر") + set("#ow [name=p]", "۱۳۷۹") + "document.getElementById('ow').requestSubmit();" + T(1200));
   check("home opens", /قیمت هر گرم طلای ۱۸ عیار امروز/.test(await A(text)));
@@ -427,6 +428,21 @@ try {
   await A.shot("11-theme.png");
   await A(click(".top [data-act=theme]") + T(200));
   check("and back", (await bg()) === bg0);
+  // a new device signs in with a name and a long password: the GitHub key comes locked in p/k.json, opens, and syncs
+  { const dan = (await A(recs("users"))).find(u => u.name === "دانیال");
+    await A(nav("#/users") + T(300) + "window.prompt=(()=>{const q=['danial-pass-2026','danial-pass-2026'];return()=>q.shift()})();" + `document.querySelector('[data-act=ukey][data-id="${dan.id}"]').click();` + T(4000) + "await __vellor.DB.sync();" + T(300));
+    const keysRec = (await A(recs("settings"))).find(x => x.id === "keys");
+    check("the owner gives Danial a new-device password; the key is stored locked, never plain", keysRec && keysRec.list.length === 1 && !JSON.stringify(keysRec).includes("good-key"));
+    fs.writeFileSync(path.join(PDATA, "db.json"), Buffer.from(files.get("db.json").b64, "base64")); build();
+    const kj = JSON.parse(fs.readFileSync(path.join(POUT, "k.json"), "utf8"));
+    check("the site publishes it as p/k.json, still locked", kj.length === 1 && kj[0].n === "دانیال" && !fs.readFileSync(path.join(POUT, "k.json"), "utf8").includes("good-key"));
+    const E = await device("http://127.0.0.1:8773", "", true); await E(T(500));
+    check("a fresh device opens on «ورود» with name and password", await E("return !!document.getElementById('rl')"), await E(text));
+    await E(set("#rl [name=n]", "دانیال") + set("#rl [name=p]", "wrong-pass-1") + "document.getElementById('rl').requestSubmit();" + T(5000));
+    check("a wrong password is refused", /رمز درست نیست/.test(await E("return document.getElementById('rle').innerText")));
+    await E(set("#rl [name=p]", "danial-pass-2026") + "document.getElementById('rl').requestSubmit();" + T(7000));
+    const et = await E(nav("#/invoices") + text);
+    check("the right password: signed in as Danial, the shop's invoices are here, in sync", /فاکتور/.test(et) && (await E(recs("invoices"))).length > 3 && (await E("return __vellor.DB.info().connected")) && (await E("return localStorage.getItem('vellor.user')")) === dan.id, et.slice(0, 200)); }
   check("no page errors", errors.length === 0, errors.join(" | "));
 } finally { ws.close(); chrome.kill(); site.close(); gh.close(); }
 process.exit(fails ? 1 : 0);
