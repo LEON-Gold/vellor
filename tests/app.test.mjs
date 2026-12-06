@@ -167,6 +167,7 @@ try {
   await A("document.getElementById('inv').requestSubmit();" + T(600));
   const st2 = await A(nav("#/products") + text);
   check("stock 2 pieces → «سفارش بدهید» warning; melt 5 g, old gold 10 g, 100 dollars", /موجودی کم/.test(st2) && /۵ گرم/.test(st2) && /۱۰ گرم/.test(st2) && /۱۰۰ دلار/.test(st2), st2.slice(0, 500));
+  check("old gold bought from a customer counts as «متفرقه» (10 g)", /متفرقه\s*۱۰ گرم/.test(st2) && /از خرید مشتری ۱۰ گرم/.test(st2), st2.slice(0, 300));
   check("home warns too", /موجودی کم/.test(await A(nav("#/") + text)));
 
   // a single customer's saved invoice shows only each piece's whole price (wage and profit are typed apart, not shown)

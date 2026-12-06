@@ -188,9 +188,11 @@ export function stock(products, invoices) {
 export function holdings(invoices, opening = {}) {
   const H = { melt: g3(opening.melt), misc: g3(opening.misc), oldGold: 0, fx: { ...(opening.fx || {}) } };
   for (const raw of invoices) { const i = invCalc(raw);
-    for (const l of i.melt) H.melt += (l.dir === "in" ? 1 : -1) * l.w750;
+    /* old gold bought from customers is «متفرقه» (owner 2026-12-07): it never goes back on sale; it is melted or paid out
+       against an account. So it adds to the miscellaneous gold, and a «متفرقه» row given out takes from it. */
+    for (const l of i.melt) if (l.type === "mt") H.misc += (l.dir === "in" ? 1 : -1) * l.w750; else H.melt += (l.dir === "in" ? 1 : -1) * l.w750;
     for (const l of i.misc) H.misc += (l.dir === "in" ? 1 : -1) * l.w750;
-    for (const l of i.buys) H.oldGold += l.w750;
+    for (const l of i.buys) { H.misc += l.w750; H.oldGold += l.w750; }
     for (const l of i.fx) H.fx[l.cur] = (H.fx[l.cur] || 0) + (l.dir === "in" ? 1 : -1) * (+l.n || 0); }
   H.melt = g3(H.melt); H.misc = g3(H.misc); H.oldGold = g3(H.oldGold); return H;
 }

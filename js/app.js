@@ -2,7 +2,7 @@
 import * as DB from "./store.js";
 import * as J from "./jalali.js";
 import { newSecret, unpackFill } from "./portal-crypto.js";
-import { num, digits, fa, gr, r0, g3, faDigits, lab, MITHQAL, pctOk, FX, fxName, fxFmt, itemCalc, buyCalc, meltCalc, tradeCalc, invCalc, normalize, addBal, balance, priceOn, period, report, stock, holdings, nidOk, cardOk, latin } from "./calc.js?v=22";
+import { num, digits, fa, gr, r0, g3, faDigits, lab, MITHQAL, pctOk, FX, fxName, fxFmt, itemCalc, buyCalc, meltCalc, tradeCalc, invCalc, normalize, addBal, balance, priceOn, period, report, stock, holdings, nidOk, cardOk, latin } from "./calc.js?v=23";
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -227,7 +227,7 @@ const S = {}; // screen state that survives re-renders (filters, the invoice bei
    price by the gram and by the mithqal, the goods, then each other part brought in from the bar at the top and closed again. */
 const SEC = {
   sale: { t: "اقلام فاکتور", add: "+ کالا" }, recv: { t: "اقلام دریافتی (به موجودی)", add: "+ کالای دریافتی" },
-  buys: { t: "خرید از مشتری (طلای کهنه)", add: "+ خرید از مشتری" }, melt: { t: "آبشده و متفرقه", add: "+ آبشده / متفرقه" },
+  buys: { t: "خرید از مشتری (متفرقه)", add: "+ خرید از مشتری" }, melt: { t: "آبشده و متفرقه", add: "+ آبشده / متفرقه" },
   trade: { t: "خرید و فروش طلا", add: "+ خرید و فروش طلا" }, fx: { t: "ارز و سکه", add: "+ ارز و سکه" },
   misc: { t: "متفرقه", add: "+ متفرقه" }, pays: { t: "تسویه و مانده", add: "+ پرداخت، تخفیف و مانده" } };
 const MODE = { r: "ریالی (تکی)", g: "گرمی با اجرت (عمده)" }, DIR = { in: "دریافت از او", out: "پرداخت به او" };
@@ -802,7 +802,8 @@ function productsView() {
   const F = PR.filter(p => (c === "all" || (c === "low" ? SK[p.id].low : p.cat === c)) && (!q || (p.code + " " + p.name).includes(latin(q)) || p.name.includes(q))).sort((a, b) => String(a.code).localeCompare(String(b.code), "fa", { numeric: true }));
   const totalQ = PR.reduce((a, p) => a + SK[p.id].qty, 0), totalW = PR.reduce((a, p) => a + SK[p.id].weight, 0);
   shell("موجودی", `<section class="card"><div class="kpis"><div><small>کالا</small><b>${fa(totalQ)} عدد</b><span>${gr(totalW)} گرم</span></div><div><small>آبشده</small><b>${gr(H.melt)} گرم</b><span>عیار ۷۵۰</span></div>
-      <div><small>طلای کهنه (خرید از مشتری)</small><b>${gr(H.oldGold)} گرم</b><span>عیار ۷۵۰</span></div><div><small>متفرقه</small><b>${gr(H.misc)} گرم</b><span>عیار ۷۵۰</span></div></div>
+      <div><small>متفرقه</small><b>${gr(H.misc)} گرم</b><span>عیار ۷۵۰${H.oldGold ? ` · از خرید مشتری ${gr(H.oldGold)} گرم` : ""}</span></div></div>
+      <p class="note">خرید از مشتری متفرقه حساب می‌شود و به فروش برنمی‌گردد؛ ذوب می‌شود یا با ردیف «متفرقه · پرداختی» به حساب کسی داده می‌شود.</p>
       ${Object.keys(H.fx).filter(k => H.fx[k]).length ? `<div class="fxrow">${Object.entries(H.fx).filter(([, v]) => v).map(([k, v]) => `<span class="chip">${fxFmt(k, v)} ${fxName(k)}</span>`).join("")}</div>` : ""}</section>
     ${low.length ? `<section class="card warnc"><h2>موجودی کم: ${fa(low.length)} کالا باید سفارش داده شود</h2><div class="fxrow">${low.map(p => `<a class="chip" href="#/product/${p.id}">${esc(faDigits(p.code))} ${esc(p.name)}: ${fa(SK[p.id].qty)} عدد</a>`).join("")}</div></section>` : ""}
     <div class="filters one"><input id="prq" type="search" placeholder="کد یا نام" value="${esc(q)}">${isOwner() ? `<a class="btn" href="#/product/new/edit">+ کالا</a><a class="btn ghost" href="#/cats">دسته‌ها</a>` : ""}</div>
