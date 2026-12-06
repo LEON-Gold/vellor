@@ -173,6 +173,11 @@ try {
   check("retail invoice: no wage / profit columns, whole price only", !/اجرت|سود/.test(th) && /مبلغ/.test(th), th);
   check("the form still asks wage and profit apart", await A(nav("#/inv/" + I2.id + "/edit") + "return !!document.querySelector('#sec-sale [name=wage]')&&!!document.querySelector('#sec-sale [name=profit]')"));
   // melt sold for rials at a mithqal price: 2 g of 750 at 433,180,000 a mithqal = 100,000,000 a gram → 200,000,000
+  // the party menu: every party, by kind; choosing one fills the invoice
+  await A(nav("#/inv/new") + T(200));
+  check("the invoice has a party menu with every party", await A("return document.querySelectorAll('#psel option').length") >= 5);
+  await A(`{const s=document.getElementById('psel');s.value='${M.id}';s.dispatchEvent(new Event('change',{bubbles:true}))}` + T(300));
+  check("choosing from the menu picks the party", /مریم/.test(await A("return document.querySelector('#pp .chosen').innerText")));
   await A(nav("#/inv/new?melt=out&party=" + M.id) + T(200) + set("#sec-melt [name=unit]", "m") + T(200) + set("#sec-melt [name=weight]", "2") + set("#sec-melt [name=price]", "433180000") + set("#inv [name=seller]", "مدیر") + T(200));
   const ml = await A("return document.querySelector('#sec-melt .lsum').innerText");
   check("melt sale line: 2 g × 100,000,000 = 200,000,000", /۲۰۰٬۰۰۰٬۰۰۰ ریال/.test(ml), ml);

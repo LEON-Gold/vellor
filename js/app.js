@@ -223,7 +223,8 @@ function paintSec(sec) { const el = $("#sec-" + sec), h = secHTML(sec); if (el) 
 function invFormView(id, params) {
   const old = id !== "new" ? DB.get("invoices", id) : null;
   if (old && !isOwner()) return invView(id);
-  if (!S.inv || S.invFor !== id) { S.inv = invState(old, params); S.invFor = id; }
+  const key = id + "?" + params.toString();
+  if (!S.inv || S.invKey !== key) { S.inv = invState(old, params); S.invFor = id; S.invKey = key; }
   const I = S.inv, people = DB.all("users").filter(u => !u.off);
   shell(old ? `ویرایش فاکتور ${faDigits(old.no)}` : "فاکتور جدید", `<form id="inv" class="inv-form" autocomplete="off"><div class="stack inv-main">
     <section class="card"><h2>طرف‌حساب</h2>${partyPicker(I.partyId)}<div class="grid" style="margin-top:12px">
@@ -283,11 +284,20 @@ const effectHTML = b => { const p = []; if (Math.abs(b.r) >= 1) p.push(`<span cl
 function partyPicker(pid) {
   const p = DB.get("parties", pid);
   return `<div class="picker" id="pp">${p ? `<div class="chosen"><b>${esc(p.name)}</b><span>${esc(faDigits(p.phone || ""))}${p.nid ? " · کد ملی " + faDigits(p.nid) : ""}</span><button type="button" class="btn sm ghost" data-act="pclear">تغییر</button></div>`
-    : `<input id="pq" type="search" placeholder="نام، تلفن یا کد ملی" aria-label="جستجوی طرف‌حساب"><div id="pr" class="list mini"></div>`}</div>`;
+    : `${partyMenu()}<input id="pq" type="search" placeholder="یا جستجو: نام، تلفن یا کد ملی" aria-label="جستجوی طرف‌حساب"><div id="pr" class="list mini"></div>`}</div>`;
+}
+// every party in one menu, by kind (owner 2026-12-06: «طرف حساب رو … منو بذار براش»)
+function partyMenu() {
+  const P = DB.all("parties").sort((a, b) => a.name.localeCompare(b.name, "fa"));
+  return `<label class="f wide pmenu" style="margin-bottom:10px"><span>انتخاب از فهرست طرف‌حساب‌ها</span><select id="psel"><option value="">— انتخاب کنید (${fa(P.length)} طرف‌حساب) —</option>
+    ${Object.entries(KIND).map(([k, t]) => { const L = P.filter(p => kindOf(p) === k); return L.length ? `<optgroup label="${t}">${L.map(p => `<option value="${p.id}">${esc(p.name)}${p.phone ? " · " + esc(faDigits(p.phone)) : ""}</option>`).join("")}</optgroup>` : ""; }).join("")}
+    <option value="+">+ طرف‌حساب جدید</option></select></label>`;
 }
 let onPick = null;
 function bindPartyPicker(cb) {
   onPick = cb; const q = $("#pq"); if (!q) return;
+  const sel = $("#psel"); if (sel) sel.onchange = () => { const v = sel.value; if (!v) return; if (v === "+") { S.pickReturn = location.hash; return go("#/party/new/edit"); }
+    const b = document.createElement("button"); b.dataset.act = "pick"; b.dataset.id = v; b.type = "button"; b.hidden = true; $("#pp").append(b); b.click(); };
   const paint = () => { const v = latin(q.value.trim()), L = DB.all("parties").filter(p => !v || (p.name + " " + (p.phone || "") + " " + (p.nid || "")).includes(v) || p.name.includes(q.value.trim())).sort((a, b) => b.u - a.u).slice(0, 8);
     $("#pr").innerHTML = L.map(p => `<button type="button" class="row" data-act="pick" data-id="${p.id}"><span class="t">${esc(p.name)}</span><span class="s">${esc(faDigits(p.phone || ""))}</span></button>`).join("")
       + `<button type="button" class="row add" data-act="pnew"><span class="t">+ طرف‌حساب جدید${q.value.trim() ? ": «" + esc(q.value.trim()) + "»" : ""}</span></button>`; };
