@@ -416,6 +416,15 @@ function printParty(id) {
     ${tail("امضای طرف‌حساب")}`);
 }
 const balTxt = b => effectHTML(b).replace(/<br>/g, " · ");
+/* one sheet only (owner 2026-12-06: «همه باید تو یه صفحه باشه»): if the invoice is taller than the space between the
+   letterhead's printed header and footer, it is made just small enough to fit; the preview shows the same */
+function fitPaper() {
+  const f = $(".paper .fit"); if (!f) return; f.style.zoom = 1;
+  const m = PM(), probe = document.createElement("div"); probe.style.cssText = "height:100mm;width:1px;position:absolute;visibility:hidden"; f.append(probe);
+  const mm = probe.offsetHeight / 100; probe.remove(); if (!mm) return;
+  const room = (210 - m.top - m.bottom) * mm * 0.97, h = f.offsetHeight;
+  if (h > room) f.style.zoom = Math.max(0.55, room / h).toFixed(3);
+}
 function printShell(html) {
   const m = PM();
   // the page margins are the letterhead's own: the browser keeps them on every sheet, the second one too
@@ -423,7 +432,8 @@ function printShell(html) {
     <div class="noprint bar"><button class="btn" data-act="back">بازگشت</button><button class="btn pri" data-act="print">چاپ روی سربرگ (A5)</button></div>
     <div class="noprint pmode"><div class="seg" role="group" aria-label="نوع چاپ">${[["c", "رنگی"], ["bw", "سیاه‌سفید"]].map(([k, t]) => `<button type="button" data-act="pmode" data-m="${k}" class="${PBW() === (k === "bw") ? "on" : ""}" aria-pressed="${PBW() === (k === "bw")}">${t}</button>`).join("")}</div></div>
     <p class="noprint note fnote">قسمت هاشورخورده جای سربرگ چاپ‌شده‌ی مغازه است و چیزی آن‌جا چاپ نمی‌شود. اندازه‌اش در «تنظیمات چاپ» است.</p>
-    <article class="paper${PBW() ? " bw" : ""}" style="--mt:${m.top}mm;--mb:${m.bottom}mm;--ms:${m.side}mm"><div class="paper-in">${html}</div></article>`;
+    <article class="paper${PBW() ? " bw" : ""}" style="--mt:${m.top}mm;--mb:${m.bottom}mm;--ms:${m.side}mm"><div class="paper-in"><div class="fit">${html}</div></div></article>`;
+  fitPaper();
 }
 
 // ---------- parties ----------
@@ -915,7 +925,7 @@ document.addEventListener("click", async e => {
     case "delexp": if (conf("این هزینه حذف شود؟")) { DB.remove("expenses", id); go("#/expenses"); } break;
     case "cam": openCamera(); break;
     case "rmid": S.idPhoto = ""; $("#idb").innerHTML = idBox(); b.remove(); break;
-    case "print": window.print(); break;
+    case "print": fitPaper(); window.print(); break;
     case "hmake": case "hnew": { const p = DB.get("parties", id); if (!p) break; if (b.dataset.act === "hnew" && !conf("لینک تازه ساخته شود؟ لینک قبلی دیگر باز نمی‌شود.")) break;
       DB.save("parties", { ...p, portal: { k: newSecret(), at: Date.now() } }); toast("لینک ساخته شد"); render(); break; }
     case "hoff": { const p = DB.get("parties", id); if (p && conf("«حساب من» این مشتری بسته شود؟ لینکش دیگر باز نمی‌شود.")) { DB.save("parties", { ...p, portal: { off: true } }); render(); } break; }

@@ -1,6 +1,6 @@
 // Keeps the app itself available offline. The data never passes through here: it is in IndexedDB and on GitHub's API.
-const V = "vellor-29";
-const FILES = ["./", "index.html", "css/app.css?v=20", "js/app.js?v=27", "js/store.js", "js/portal-crypto.js", "js/calc.js?v=20", "js/jalali.js", "js/vendor/qrcode.min.js", "fonts/vazirmatn-arabic.woff2", "fonts/vazirmatn-latin.woff2", "fonts/marcellus-latin.woff2", "icon-180.png", "logo.jpg", "manifest.webmanifest"];
+const V = "vellor-30";
+const FILES = ["./", "index.html", "css/app.css?v=20", "js/app.js?v=28", "js/store.js", "js/portal-crypto.js", "js/calc.js?v=20", "js/jalali.js", "js/vendor/qrcode.min.js", "fonts/vazirmatn-arabic.woff2", "fonts/vazirmatn-latin.woff2", "fonts/marcellus-latin.woff2", "icon-180.png", "logo.jpg", "manifest.webmanifest"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {

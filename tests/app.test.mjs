@@ -208,6 +208,14 @@ try {
   check("party kind is not printed", !/مشتری تک|همکار/.test(pr));
   await A(nav("#/print/inv/" + I2.id)); await A.pdf("06-print.pdf");
   await A(nav("#/print/inv/" + I2.id)); await A.shot("06-print.png");
+  // a long invoice still prints on one sheet: made smaller to fit between the letterhead's header and footer
+  { const id = await A(`const I=__vellor.DB.get('invoices','${I2.id}');const r=__vellor.DB.save('invoices',{...I,id:undefined,no:'7777',pays:Array.from({length:5},(_,k)=>({dir:'in',method:'cash',amount:1000000+k}))});return r.id`);
+    await A(nav("#/print/inv/" + id) + T(300));
+    const z = await A("return +document.querySelector('.paper .fit').style.zoom||1");
+    const { result } = await send("Page.printToPDF", { preferCSSPageSize: true, printBackground: true }, A.sid);
+    const pages = (Buffer.from(result.data, "base64").toString("latin1").match(/\/Type\s*\/Page[^s]/g) || []).length;
+    check("a long invoice is shrunk to one sheet", pages === 1 && z < 1, "pages " + pages + ", zoom " + z);
+    await A(`__vellor.DB.remove('invoices','${'${id}'}')`.replace("${id}", id)); }
   // colour or black-and-white print, remembered on the device
   await A("document.querySelector('[data-act=pmode][data-m=bw]').click();" + T(150));
   check("black-and-white: no colour left on the sheet", await A("const p=document.querySelector('.paper');if(!p.classList.contains('bw'))return false;return [...p.querySelectorAll('.paper-in *')].every(e=>{const s=getComputedStyle(e);return /^rgba?\\(0, 0, 0/.test(s.color)&&(s.backgroundColor==='rgba(0, 0, 0, 0)'||s.backgroundColor==='rgb(255, 255, 255)')})"));
