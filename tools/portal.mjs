@@ -44,6 +44,8 @@ function sections(i) {
   add("طلای شما (خرید از شما)", ["شرح", "وزن", "عیار", "مبلغ"], i.buys.map(l => [l.desc || "طلا", gr(l.weight), fa(l.karat), l.mode === "g" ? "به حساب گرمی" : rial(l.amount)]));
   const mr = i.melt.some(l => l.mode === "r");
   add("آبشده", ["", "وزن", "عیار", "۷۵۰", mr ? "مبلغ" : null].filter(Boolean), i.melt.map(l => [l.mode === "r" ? (l.dir === "in" ? "خرید از شما" : "فروش به شما") : l.dir === "in" ? "از شما" : "به شما", gr(l.weight), fa(l.purity || 750), gr(l.w750), ...(mr ? [l.mode === "r" ? rial(l.amount) : "به حساب گرمی"] : [])]));
+  const TU = { "": "طلا", emami: "سکه طرح جدید", bahar: "سکه طرح قدیم", half: "نیم سکه", quarter: "ربع سکه", grami: "سکه گرمی", silver: "شمش نقره" };
+  add("خرید و فروش طلا", ["", "کالا", "وزن ۷۵۰ / تعداد", "قیمت", "مبلغ"], (i.trade || []).map(l => [l.dir === "in" ? "خرید از شما" : "فروش به شما", TU[l.u || ""], l.u ? fa(l.n) + " عدد" : gr(l.w750) + " گرم", fa(l.gram), rial(l.amount)]));
   add("متفرقه", ["", "شرح", "وزن", "عیار"], i.misc.map(l => [l.dir === "in" ? "از شما" : "به شما", l.desc || "", gr(l.weight), fa(l.karat)]));
   add("ارز و سکه", ["", "ارز یا سکه", "مقدار"], i.fx.map(l => [l.dir === "in" ? "از شما" : "به شما", fxName(l.cur), fxFmt(l.cur, l.n)]));
   add("پرداخت‌ها", ["", "روش", "مبلغ"], i.pays.map(p => [p.dir === "out" ? "به شما" : "از شما", PAY[p.method] || "", rial(p.amount)]));

@@ -119,9 +119,9 @@ try {
   check("party kinds", SUP.kind === "supplier" && COL.kind === "colleague");
 
   // the supplier's work comes in: 3 bangles size 60, 36 g, wage 8%, in grams
-  await A(nav("#/inv/new?party=" + SUP.id) + click("[data-act=addrow][data-s=recv]") + T(300));
+  await A(nav("#/inv/new?party=" + SUP.id) + T(200) + click("[data-act=idoc][data-k=rc]") + T(300));
   await A(set("#sec-recv [name=desc]", "النگو فیوژن") + set("#sec-recv [name=cat]", "bangle") + set("#sec-recv [name=m_size]", "60") + set("#sec-recv [name=m_qty]", "3") + set("#sec-recv [name=m_weight]", "36") + set("#sec-recv [name=wage]", "8") + T(200));
-  check("receiving from a supplier is in grams by default", await A("return document.querySelector('#sec-recv [name=mode]').value==='g'"));
+  check("a supplier's invoice is wholesale (grams), «سند دریافتی» shows the goods received", await A("return !!document.querySelector('.kindbar [data-k=g].on')&&!!document.querySelector('#sec-recv')&&!document.querySelector('#sec-recv [name=mode]')"));
   { const C = await import("../js/calc.js"), x = C.itemCalc({ dir: "out", mode: "r", weight: 10, karat: 18, wage: 12, profit: 7 }, 260000000, 0);
     check("Casio DS-3B: 2,600,000,000 ÷ 0.88 ÷ 0.93 = 3,176,930,596 (rounded only at the end)", x.amount === 3176930596 && x.gold + x.wageR + x.profitR === x.amount, JSON.stringify(x)); }
   check("the shop owes the supplier 36 ÷ 0.92 = 39.13 g (Casio %)", /۳۹٫۱۳ گرم بستانکار/.test(await A("return document.getElementById('tot').innerText")), await A("return document.getElementById('tot').innerText"));
@@ -143,9 +143,9 @@ try {
   await A(nav("#/inv/new?party=" + M.id) + click("[data-act=addrow][data-s=sale]") + T(300));
   const vid = (await A(recs("products")))[0].variants[0].id;
   await A(`{const s=document.querySelector('#sec-sale [name=prod]');s.value='${PR.id}|${vid}';s.dispatchEvent(new Event('change',{bubbles:true}))}` + T(300));
-  check("the stock pick fills the row (12 g, sale wage, cost wage 8)", await A("const q=n=>document.querySelector('#sec-sale [name='+n+']').value;return /۱۲/.test(q('weight'))&&/۸/.test(q('costWage'))&&q('mode')==='r'"));
-  await A(click("[data-act=addrow][data-s=buys]") + T(200) + set("#sec-buys [name=desc]", "النگو کهنه") + set("#sec-buys [name=weight]", "10") + set("#sec-buys [name=price]", "95000000"));
-  await A(click("[data-act=addrow][data-s=pays]") + T(200) + set("#sec-pays [name=method]", "card") + T(300) + set("#sec-pays [name=amount]", "400000000") + set("#sec-pays [name=rno]", "456789") + set("#sec-pays [name=rcard]", "6037991234567893") + set("#sec-pays [name=rname]", "مریم احمدی") + set("#sec-pays [name=rnid]", "0499370899"));
+  check("the stock pick fills the row (12 g, sale wage, cost wage 8)", await A("const q=n=>document.querySelector('#sec-sale [name='+n+']').value;return /۱۲/.test(q('weight'))&&/۸/.test(q('costWage'))&&!!document.querySelector('.kindbar [data-k=r].on')"));
+  await A(click("[data-act=secadd][data-s=buys]") + T(200) + set("#sec-buys [name=desc]", "النگو کهنه") + set("#sec-buys [name=weight]", "10") + set("#sec-buys [name=price]", "95000000"));
+  await A(click("[data-act=secadd][data-s=pays]") + T(200) + click("[data-act=addrow][data-s=pays]") + T(200) + set("#sec-pays [name=method]", "card") + T(300) + set("#sec-pays [name=amount]", "400000000") + set("#sec-pays [name=rno]", "456789") + set("#sec-pays [name=rcard]", "6037991234567893") + set("#sec-pays [name=rname]", "مریم احمدی") + set("#sec-pays [name=rnid]", "0499370899"));
   await A(set("#inv [name=seller]", "دانیال") + T(200));
   // 1,200,000,000 gold + 120,000,000 wage + 92,400,000 profit − 950,000,000 old gold − 400,000,000 paid = 62,400,000
   const tot = await A("return document.getElementById('tot').innerText");
@@ -158,10 +158,10 @@ try {
 
   // a colleague's wholesale invoice: 10 g free piece at 5% wage, 5 g melt received, 100 dollars received
   await A(nav("#/inv/new?party=" + COL.id) + click("[data-act=addrow][data-s=sale]") + T(200));
-  check("a colleague's rows default to grams", await A("return document.querySelector('#sec-sale [name=mode]').value==='g'"));
+  check("a colleague's invoice opens wholesale (grams)", await A("return !!document.querySelector('.kindbar [data-k=g].on')&&!document.querySelector('#sec-sale [name=profit]')"));
   await A(`{const s=document.querySelector('#sec-sale [name=prod]');s.value='${PR.id}|${vid}';s.dispatchEvent(new Event('change',{bubbles:true}))}` + T(300) + set("#sec-sale [name=wage]", "5"));
-  await A(click("[data-act=addrow][data-s=melt][data-d=g]") + T(200) + set("#sec-melt [name=weight]", "5") + set("#sec-melt [name=labName]", "آزمایشگاه نمونه"));
-  await A(click("[data-act=addrow][data-s=fx]") + T(200) + set("#sec-fx [name=cur]", "usd") + set("#sec-fx [name=n]", "100") + set("#inv [name=seller]", "مدیر") + T(200));
+  await A(click("[data-act=secadd][data-s=melt]") + T(200) + set("#sec-melt [name=weight]", "5") + set("#sec-melt [name=labName]", "آزمایشگاه نمونه"));
+  await A(click("[data-act=secadd][data-s=fx]") + T(200) + set("#sec-fx [name=cur]", "usd") + set("#sec-fx [name=n]", "100") + set("#inv [name=seller]", "مدیر") + T(200));
   const tot2 = await A("return document.getElementById('tot').innerText");
   check("wholesale: 12 ÷ 0.95 − 5 g melt = 7.632 g owed, 100 dollars to his credit", /۷٫۶۳۲ گرم بدهکار/.test(tot2) && /۱۰۰ دلار بستانکار/.test(tot2), tot2);
   await A("document.getElementById('inv').requestSubmit();" + T(600));
@@ -182,9 +182,13 @@ try {
   check("the invoice has a party menu with every party", await A("return document.querySelectorAll('#psel option').length") >= 5);
   await A(`{const s=document.getElementById('psel');s.value='${M.id}';s.dispatchEvent(new Event('change',{bubbles:true}))}` + T(300));
   check("choosing from the menu picks the party", /مریم/.test(await A("return document.querySelector('#pp .chosen').innerText")));
-  await A(nav("#/inv/new?melt=out&party=" + M.id) + T(200) + set("#sec-melt [name=unit]", "m") + T(200) + set("#sec-melt [name=weight]", "2") + set("#sec-melt [name=price]", "433180000") + set("#inv [name=seller]", "مدیر") + T(200));
-  const ml = await A("return document.querySelector('#sec-melt .lsum').innerText");
-  check("melt sale line: 2 g × 100,000,000 = 200,000,000", /۲۰۰٬۰۰۰٬۰۰۰ ریال/.test(ml), ml);
+  await A(nav("#/inv/new?melt=out&party=" + M.id) + T(200) + set("#sec-melt [name=weight]", "2") + T(100) + set("#sec-trade [name=mq]", "433180000") + set("#inv [name=seller]", "مدیر") + T(200));
+  const ml = await A("return document.querySelector('#sec-trade .lsum').innerText");
+  check("Leon's «فروش آبشده»: 2 g melt given + gold sold, the weight taken from the melt, a mithqal 433,180,000 = 100,000,000 a gram → 200,000,000", /۲۰۰٬۰۰۰٬۰۰۰ ریال/.test(ml) && /حساب طلایی طرف ۲ گرم بستانکار/.test(ml) && /۱۰۰٬۰۰۰٬۰۰۰/.test(await A("return document.querySelector('#sec-trade [name=price]').value")), ml);
+  // «مبنا: به مبلغ»: 250,000,000 at 100,000,000 a gram = 2.5 g; a coin by count × price
+  await A(set("#sec-trade [name=basis]", "a") + T(200) + set("#sec-trade [name=amt]", "250000000") + T(200));
+  check("gold trade by amount: 250,000,000 ÷ 100,000,000 = 2.5 g", /۲٫۵ گرم/.test(await A("return document.querySelector('#sec-trade .lsum').innerText")), await A("return document.querySelector('#sec-trade .lsum').innerText"));
+  await A(set("#sec-trade [name=basis]", "w") + T(200) + set("#sec-trade [name=weight]", "2") + T(200));
   await A("document.getElementById('inv').requestSubmit();" + T(1000));
   const mp = await A(nav("#/melt") + T(300) + text);
   check("melt page: 3 g left, the sale listed", /فروش · ۲ گرم/.test(mp) && /۳ <?\/?.*گرم ۷۵۰|۳\s*گرم ۷۵۰/.test(mp) || (/فروش · ۲ گرم/.test(mp) && /\b۳\b/.test(mp)), mp.slice(0, 600));
@@ -388,14 +392,14 @@ try {
   check("Danial sees no profit pages", !(await D("return !!document.querySelector('.side a[href=\"#/report\"]')")) && !/سود خالص/.test(await D(nav("#/report") + text)));
   await D(nav("#/inv/new?party=" + M.id) + click("[data-act=addrow][data-s=sale]") + T(200) + set("#sec-sale [name=desc]", "گوشواره") + set("#sec-sale [name=weight]", "1") + T(100));
   check("Danial's own name is the default «ثبت‌کننده»", await D("return document.querySelector('#inv [name=seller]').value==='دانیال'"));
-  await D(click("[data-act=addrow][data-s=pays]") + T(200) + set("#sec-pays [name=method]", "snapp") + T(300));
+  await D(click("[data-act=secadd][data-s=pays]") + T(200) + click("[data-act=addrow][data-s=pays]") + T(200) + set("#sec-pays [name=method]", "snapp") + T(300));
   check("اسنپ‌پی is a payment method and asks only for its order number", await D("return [...document.querySelectorAll('#sec-pays [name=method] option')].map(o=>o.textContent).join()==='نقد,کارتخوان,کارت به کارت,چک,اسنپ‌پی,دیجی‌پی,تارا,ازکی‌پی,ترب‌پی,تخفیف ریالی'&&!!document.querySelector('#sec-pays [name=rno]')&&!document.querySelector('#sec-pays [name=rcard]')"));
   await D(set("#sec-pays [name=amount]", "120000000") + set("#sec-pays [name=rno]", "998877") + "document.getElementById('inv').requestSubmit();" + T(600));
   check("saved with its order number", (await D(recs("invoices"))).some(i => (i.pays || []).some(p => p.method === "snapp" && p.rcpt && p.rcpt.no === "998877")));
   await D("await __vellor.DB.sync();"); await A("await __vellor.DB.sync();" + T(400));
   check("the owner sees Danial's invoice", (await A(recs("invoices"))).some(i => (i.items || []).some(l => l.desc === "گوشواره")));
   // one received piece of work with two models: one product, two models, its whole weight (owner 2026-12-06)
-  await A(nav("#/inv/new?party=" + SUP.id) + click("[data-act=addrow][data-s=recv]") + T(300));
+  await A(nav("#/inv/new?party=" + SUP.id) + T(200) + click("[data-act=idoc][data-k=rc]") + T(300));
   await A(set("#sec-recv [name=desc]", "دستبند مدل‌دار") + set("#sec-recv [name=m_size]", "17") + set("#sec-recv [name=m_qty]", "2") + set("#sec-recv [name=m_weight]", "10") + click("[data-act=addmodel]") + T(200));
   await A("{const L=document.querySelectorAll('#sec-recv [name=m_size]');const s=(n,v)=>{const e=document.querySelectorAll('#sec-recv [name='+n+']')[1];e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))};s('m_size','19');s('m_qty','3');s('m_weight','18')}" + set("#inv [name=seller]", "مدیر") + T(200));
   check("the row sums its models: 2 models, 5 pieces, 28 g", /۲ مدل · ۵ عدد · ۲۸ گرم/.test(await A("return document.querySelector('#sec-recv .lsum').innerText")), await A("return document.querySelector('#sec-recv .lsum').innerText"));
@@ -408,7 +412,7 @@ try {
   await A(nav("#/inv/" + BI.id + "/edit") + T(300));
   check("editing it shows one row with both models", await A("return document.querySelectorAll('#sec-recv .line').length===1&&document.querySelectorAll('#sec-recv [name=m_size]').length===2"));
   // a rial discount among the money rows: lowers the balance like a payment but is no money in
-  await A(nav("#/inv/new?party=" + M.id) + T(200) + click("[data-act=addrow][data-s=pays][data-d=disc]") + T(200) + set("#sec-pays [name=amount]", "500000") + set("#inv [name=seller]", "مدیر") + T(200));
+  await A(nav("#/inv/new?party=" + M.id) + T(200) + click("[data-act=secadd][data-s=pays]") + T(200) + click("[data-act=addrow][data-s=pays][data-d=disc]") + T(200) + set("#sec-pays [name=amount]", "500000") + set("#inv [name=seller]", "مدیر") + T(200));
   const dt = await A("return document.getElementById('tot').innerText");
   check("discount row: shown as «تخفیف», 500,000 off the balance", /تخفیف\s*۵۰۰٬۰۰۰/.test(dt) && /۵۰۰٬۰۰۰ ریال بستانکار/.test(dt) && !(await A("return !!document.querySelector('#sec-pays [name=dir]')")), dt);
   const in0 = await A("return document.getElementById('main').innerText.length");
@@ -417,7 +421,7 @@ try {
   check("saved with the discount row", DI && DI.pays[0].amount === 500000);
   await A(`__vellor.DB.remove('invoices','${'$'}{DI.id}')`.replace("${DI.id}", DI.id));
   // an invoice number typed by hand; the same number again is refused
-  const mkNo = async no => { await A(nav("#/inv/new?party=" + M.id) + T(200) + set("#inv [name=no]", no) + click("[data-act=addrow][data-s=pays]") + T(200) + set("#sec-pays [name=amount]", "1000000") + set("#inv [name=seller]", "مدیر") + T(200) + "document.getElementById('inv').requestSubmit();" + T(600)); };
+  const mkNo = async no => { await A(nav("#/inv/new?party=" + M.id) + T(200) + set("#inv [name=no]", no) + click("[data-act=secadd][data-s=pays]") + T(150) + click("[data-act=addrow][data-s=pays]") + T(200) + set("#sec-pays [name=amount]", "1000000") + set("#inv [name=seller]", "مدیر") + T(200) + "document.getElementById('inv').requestSubmit();" + T(600)); };
   await mkNo("۵۰۰۰");
   check("an invoice saved with the number typed by hand (5000)", (await A(recs("invoices"))).some(i => i.no === "5000"));
   const nInv = (await A(recs("invoices"))).length; await mkNo("5000");

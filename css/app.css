@@ -621,3 +621,27 @@ body { font-size: 15px; letter-spacing: 0; -webkit-font-smoothing: antialiased; 
 
 /* invoice kinds: one row that scrolls sideways on a phone */
 .seg.ikind { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .seg.ikind button { white-space: nowrap; flex: 0 0 auto; } .seg.ikind small { opacity: .7; }
+
+/* the invoice laid out like the Leon ledger's: the kind at the top, the «افزودن» bar that stays while scrolling, each part with
+   its own colour mark and «بستن», a running total at the bottom on a phone */
+.inv-form .kindbar button { min-height: 44px; font-size: 14.5px; }
+.inv-form .addbar { position: sticky; top: calc(56px + env(safe-area-inset-top)); z-index: 4; display: flex; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none;
+  padding: 8px 2px; margin: -4px 0; background: var(--bg); }
+.inv-form .addbar::-webkit-scrollbar { display: none; }
+.inv-form .addbar b { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.inv-form .addbar .btn { flex: 0 0 auto; white-space: nowrap; min-height: 38px; padding: 6px 13px; font-size: 13px; }
+.inv-form .addbar .btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.inv-form .isec { border-inline-start: 4px solid var(--tone, var(--line)); }
+.isec[data-tone=cust] { --tone: #3F6E9E; } .isec[data-tone=doc] { --tone: #7A8077; } .isec[data-tone=price] { --tone: var(--gold); } .isec[data-tone=items] { --tone: var(--accent); }
+.isec[data-tone=buy] { --tone: #A0402B; } .isec[data-tone=melt] { --tone: #B5662B; } .isec[data-tone=trade] { --tone: #6E4FA0; } .isec[data-tone=fx] { --tone: #2E7F86; }
+.isec[data-tone=pay] { --tone: #2C6A50; } .isec[data-tone=note] { --tone: #8A8F86; }
+.ihead { display: flex; align-items: center; gap: 10px; min-height: 40px; } .ihead h2 { margin: 0; flex: 0 0 auto; }
+.ihead .isum { flex: 1 1 auto; min-width: 0; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ihead .itog { margin-inline-start: auto; white-space: nowrap; flex: 0 0 auto; border: 0; background: none; color: var(--accent); font: inherit; font-size: 13px; font-weight: 700; min-height: 40px; padding: 0 6px; cursor: pointer; }
+.isec .ibody { margin-top: 10px; } .isec.shut .ibody { display: none; }
+.dseg { grid-column: 1 / -1; } .dseg button { font-size: 12.5px; }
+.totbar { position: sticky; bottom: 0; z-index: 4; display: flex; gap: 10px; justify-content: space-between; padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+  margin: 0 -2px; background: var(--forest); color: var(--on-forest); border-radius: 14px 14px 0 0; font-size: 13px; }
+.totbar:empty { display: none; } .totbar small { display: block; color: var(--on-forest-mute); font-size: 11px; } .totbar b { font-weight: 700; }
+.totbar .dr, .totbar .cr { color: inherit; }
+@media (min-width: 900px) { .totbar { display: none; } }

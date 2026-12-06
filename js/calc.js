@@ -19,7 +19,7 @@ export const to750 = (w, k) => g3((+w || 0) * lab(k) / 750);
 
 /** currencies and coins: each kept as its own count */
 export const FX = { usd: { n: "دلار", d: 2 }, eur: { n: "یورو", d: 2 }, aed: { n: "درهم", d: 2 }, try: { n: "لیر ترکیه", d: 0 }, cny: { n: "یوآن", d: 2 },
-  emami: { n: "سکه امامی", d: 0 }, bahar: { n: "سکه بهار آزادی", d: 0 }, half: { n: "نیم سکه", d: 0 }, quarter: { n: "ربع سکه", d: 0 }, grami: { n: "سکه گرمی", d: 0 } };
+  emami: { n: "سکه امامی", d: 0 }, bahar: { n: "سکه بهار آزادی", d: 0 }, half: { n: "نیم سکه", d: 0 }, quarter: { n: "ربع سکه", d: 0 }, grami: { n: "سکه گرمی", d: 0 }, silver: { n: "شمش نقره", d: 0 } };
 export const fxName = k => (FX[k] || { n: k }).n;
 export const fxFmt = (k, n) => fa(n, (FX[k] || { d: 2 }).d);
 
@@ -51,11 +51,21 @@ export function buyCalc(l, price) {
 /** melt (آبشده) and miscellaneous gold (متفرقه): weight × fineness, in 750 grams. Melt can also be bought or sold for rials
  *  (mode "r", owner 2026-12-06): the 750 grams × a price per gram of 18 karat, or a price per mithqal (4.3318 grams of 750). */
 export const MITHQAL = 4.3318;
-export const meltCalc = (l, price = 0) => { const w = g3((+l.weight || 0) * lab(l.purity || 750) / 750);
+export const meltCalc = (l, price = 0) => { const w = g3((+l.weight || 0) * lab(l.type === "sh" ? 750 : l.purity || 750) / 750);
   if (l.mode !== "r") return { ...l, w750: w, amount: 0 };
   const p = +l.price ? (l.unit === "m" ? +l.price / MITHQAL : +l.price) : +price || 0;
   return { ...l, w750: w, gram: r0(p), amount: r0(w * p) }; };
 
+/** «خرید و فروش طلا» the way the Leon ledger does it (owner 2026-12-07): no gold changes hands here; the party's gold account
+ *  turns into rials or back. Selling gold to the party: their gold account goes down by the 750 grams and their rial account
+ *  up by the amount; buying: the other way. «مبنا» is by weight (amount = grams × price) or by amount (grams = amount ÷ price).
+ *  A coin or a silver bar: count × price per piece, against that coin's own account. */
+export function tradeCalc(l, price = 0) {
+  if (l.u) { const n = +l.n || 0, each = +l.price || 0; return { ...l, n, w750: 0, gram: each, amount: r0(n * each) }; }
+  const p = +l.price || +price || 0;
+  if (l.basis === "a") { const a = r0(+l.amt || 0); return { ...l, w750: p ? g3(a / p) : 0, gram: r0(p), amount: a }; }
+  const w = g3(+l.weight || 0); return { ...l, w750: w, gram: r0(p), amount: r0(w * p) };
+}
 /** a whole invoice: each part, and what it does to the party's balance (r, g, fx) */
 export function invCalc(inv, opts = {}) {
   const price = +inv.price || 0, tax = +inv.tax || 0, I = normalize(inv);
@@ -63,6 +73,7 @@ export function invCalc(inv, opts = {}) {
   const buys = (I.buys || []).filter(l => +l.weight > 0).map(l => buyCalc(l, price));
   const melt = (I.melt || []).filter(l => +l.weight > 0).map(l => meltCalc(l, price)), misc = (I.misc || []).filter(l => +l.weight > 0).map(l => meltCalc({ ...l, purity: lab(l.karat) }));
   const fx = (I.fx || []).filter(l => +l.n > 0), all = (I.pays || []).filter(p => +p.amount > 0);
+  const trade = (I.trade || []).map(l => tradeCalc(l, price)).filter(l => l.amount > 0 || l.w750 > 0);
   // a rial discount written among the money rows (owner 2026-12-06) is a discount, not money that came in
   const pays = all.filter(p => p.method !== "disc"), discRows = all.filter(p => p.method === "disc");
   let r = 0, g = 0; const fxd = {};
@@ -71,15 +82,19 @@ export function invCalc(inv, opts = {}) {
   for (const l of melt) if (l.mode === "r") r += (l.dir === "in" ? -1 : 1) * l.amount; else g += (l.dir === "in" ? -1 : 1) * l.w750;
   for (const l of misc) g += (l.dir === "in" ? -1 : 1) * l.w750;
   for (const l of fx) fxd[l.cur] = (fxd[l.cur] || 0) + (l.dir === "in" ? -1 : 1) * (+l.n || 0);
-  const disc = r0(I.discount) + discRows.reduce((a, p) => a + r0(p.amount), 0);
+  for (const l of trade) { const s = l.dir === "in" ? 1 : -1; r -= s * l.amount; if (l.u) fxd[l.u] = (fxd[l.u] || 0) + s * l.n; else g += s * l.w750; }
+  // a discount in grams (Leon's «تخفیف (گرم)»): off the gold account on a wholesale invoice, at the invoice's price on a retail one
+  const discG = g3(+I.discG || 0), gWhole = I.kind === "g";
+  if (discG > 0 && gWhole) g -= discG;
+  const disc = r0(I.discount) + discRows.reduce((a, p) => a + r0(p.amount), 0) + (discG > 0 && !gWhole ? r0(discG * price) : 0);
   const goodsR = r, paidIn = pays.filter(p => p.dir !== "out").reduce((a, p) => a + r0(p.amount), 0), paidOut = pays.filter(p => p.dir === "out").reduce((a, p) => a + r0(p.amount), 0);
   r = r - disc - paidIn + paidOut;
   const sold = items.filter(l => l.dir !== "in");
-  const mr = d => melt.filter(l => l.mode === "r" && (l.dir === "in") === d);
-  return { ...I, items, buys, melt, misc, fx, pays, disc, meltBuyR: mr(true).reduce((a, l) => a + l.amount, 0), meltSellR: mr(false).reduce((a, l) => a + l.amount, 0),
+  const mr = d => melt.filter(l => l.mode === "r" && (l.dir === "in") === d).concat(trade.filter(l => !l.u && (l.dir === "in") === d));
+  return { ...I, items, buys, melt, misc, fx, pays, trade, discG, disc, meltBuyR: mr(true).reduce((a, l) => a + l.amount, 0), meltSellR: mr(false).reduce((a, l) => a + l.amount, 0),
     meltBuyG: g3(mr(true).reduce((a, l) => a + l.w750, 0)), meltSellG: g3(mr(false).reduce((a, l) => a + l.w750, 0)), goodsR: goodsR - disc, paidIn, paidOut, r: r0(r), g: g3(g), fxd,
     saleR: sold.reduce((a, l) => a + l.amount, 0), saleG: g3(sold.reduce((a, l) => a + (l.totalG || 0), 0)),
-    marginR: sold.reduce((a, l) => a + (l.marginR || 0), 0) - disc, marginG: g3(sold.reduce((a, l) => a + (l.marginG || 0), 0)), noCost: sold.filter(l => !(+l.costWage)).length };
+    marginR: sold.reduce((a, l) => a + (l.marginR || 0), 0) - disc, marginG: g3(sold.reduce((a, l) => a + (l.marginG || 0), 0) - (gWhole ? discG : 0)), noCost: sold.filter(l => !(+l.costWage)).length };
 }
 /** invoices saved before the single invoice (a sale or a purchase with `lines`) read as the new shape */
 export function normalize(inv) {
