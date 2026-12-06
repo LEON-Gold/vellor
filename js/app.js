@@ -2,7 +2,7 @@
 import * as DB from "./store.js";
 import * as J from "./jalali.js";
 import { newSecret, unpackFill } from "./portal-crypto.js";
-import { num, digits, fa, gr, r0, g3, faDigits, lab, MITHQAL, pctOk, FX, fxName, fxFmt, itemCalc, buyCalc, meltCalc, tradeCalc, invCalc, normalize, addBal, balance, priceOn, period, report, stock, holdings, nidOk, cardOk, latin } from "./calc.js?v=21";
+import { num, digits, fa, gr, r0, g3, faDigits, lab, MITHQAL, pctOk, FX, fxName, fxFmt, itemCalc, buyCalc, meltCalc, tradeCalc, invCalc, normalize, addBal, balance, priceOn, period, report, stock, holdings, nidOk, cardOk, latin } from "./calc.js?v=22";
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -191,7 +191,7 @@ function homeView() {
     : `<section class="card"><h2>امروزِ ${esc(mine.name)}</h2><p class="big">${fa(P.n)} فاکتور · ${money(P.saleR)}${P.saleG ? " · " + gr(P.saleG) + " گرم" : ""}</p></section>`}
     <section class="card"><h2>آخرین فاکتورها</h2>${recent.length ? `<div class="list">${recent.map(invRow).join("")}</div>` : `<p class="empty">هنوز فاکتوری ثبت نشده.</p>`}</section>`, { sub: dstr(d) });
 }
-const invRow = raw => { const i = invCalc(raw), parts = [i.items.some(l => l.dir !== "in") && "فروش", i.items.some(l => l.dir === "in") && "دریافت کالا", i.buys.length && "خرید از مشتری", i.melt.length && (i.meltBuyR && i.meltSellR ? "خرید و فروش آبشده" : i.meltBuyR ? "خرید آبشده" : i.meltSellR ? "فروش آبشده" : "آبشده"), i.misc.length && "متفرقه", i.fx.length && "ارز", (i.pays.length && !i.items.length && !i.buys.length) && "پول"].filter(Boolean);
+const invRow = raw => { const i = invCalc(raw), parts = [i.items.some(l => l.dir !== "in" && !l.ret) && "فروش", i.items.some(l => l.dir === "in" && !l.ret) && "دریافت کالا", i.items.some(l => l.ret) && "مرجوعی", i.buys.length && "خرید از مشتری", i.melt.length && (i.meltBuyR && i.meltSellR ? "خرید و فروش آبشده" : i.meltBuyR ? "خرید آبشده" : i.meltSellR ? "فروش آبشده" : "آبشده"), i.misc.length && "متفرقه", i.fx.length && "ارز", (i.pays.length && !i.items.length && !i.buys.length) && "پول"].filter(Boolean);
   return `<a class="row" href="#/inv/${i.id}"><span class="t">${esc(partyName(i.partyId))}<em class="tag">${faDigits(i.no || "")}</em></span>
     <span class="s">${dstr(i.day)} · ${parts.join("، ") || "—"}${isOwner() && i.seller ? " · " + esc(i.seller) : ""}</span><span class="v"><small>${effect(i.r, i.g, i.fxd)}</small></span></a>`; };
 
@@ -201,7 +201,7 @@ const ISORT = { new: "تازه‌ترین", old: "قدیمی‌ترین", no: "�
    (a colleague or supplier, or rows in grams). An invoice with both a sale and a buy shows under both. */
 const IKIND = { all: "همه", rs: "فروش به مشتری", rb: "خرید از مشتری", ws: "فروش عمده", wb: "خرید عمده" };
 function invKinds(raw) { const i = invCalc(raw), w = kindOf(DB.get("parties", i.partyId)) !== "retail" || i.items.some(l => l.mode === "g") ? "w" : "r";
-  const sell = i.items.some(l => l.dir !== "in") || !!(i.meltSellR || i.meltSellG), buy = i.buys.length > 0 || i.items.some(l => l.dir === "in") || !!(i.meltBuyR || i.meltBuyG);
+  const sell = i.items.some(l => l.dir !== "in" && !l.ret) || !!(i.meltSellR || i.meltSellG), buy = i.buys.length > 0 || i.items.some(l => l.dir === "in" && !l.ret) || !!(i.meltBuyR || i.meltBuyG);
   return [sell && w + "s", buy && w + "b"].filter(Boolean); }
 function invoicesView() {
   const ik = S.ik || "all", KS = {}; DB.all("invoices").forEach(i => { KS[i.id] = invKinds(i); });
@@ -253,7 +253,7 @@ function groupRecv(items) {
   return rows;
 }
 function invState(old, params) {
-  if (old) { const I = structuredClone(normalize(old)); I.sale = (I.items || []).filter(l => l.dir !== "in"); I.recv = groupRecv((I.items || []).filter(l => l.dir === "in")); delete I.items;
+  if (old) { const I = structuredClone(normalize(old)); I.sale = (I.items || []).filter(l => !l.grp && (l.dir !== "in" || l.ret)); I.recv = groupRecv((I.items || []).filter(l => l.dir === "in" && !(l.ret && !l.grp))); delete I.items;
     for (const k of ["buys", "melt", "trade", "misc", "fx", "pays"]) I[k] = I[k] || [];
     I.kind = I.kind || ([...I.sale, ...I.recv].some(l => l.mode === "g") || (!I.sale.length && !I.recv.length && I.melt.some(l => l.mode !== "r")) ? "g" : "r");
     I.doc = I.doc || (I.recv.length && !I.sale.length ? "rc" : "pd"); return I; }
@@ -302,7 +302,10 @@ function rowHTML(sec, l, i) {
   if (sec === "fx") body = `${f("dir", "", { opts: DIR })}${f("cur", "ارز یا سکه", { opts: Object.fromEntries(Object.entries(FX).map(([k, v]) => [k, v.n])) })}${f("n", "تعداد / مبلغ", { num: 1 })}`;
   if (sec === "pays") { const r = l.rcpt || {}; body = `${l.method === "disc" ? "" : f("dir", "", { opts: DIR })}${f("method", "روش", { opts: { ...PAY, disc: "تخفیف ریالی" } })}${f("amount", "مبلغ (ریال)", { money: 1 })}
     ${TRACK.has(l.method) ? fld(sec, i, "rno", "شماره سفارش / پیگیری", r.no, { tel: 1 }) : ""}${RECEIPT.has(l.method) ? fld(sec, i, "rno", "شماره رسید / پیگیری", r.no, { tel: 1 }) + fld(sec, i, "rcard", "شماره کارت", r.card, { tel: 1, ph: "۱۶ رقم" }) + fld(sec, i, "rname", "نام صاحب کارت", r.name) + fld(sec, i, "rnid", "کد ملی صاحب کارت", r.nid, { tel: 1 }) : ""}`; }
-  return `<div class="line" data-s="${sec}" data-i="${i}"><div class="lh"><b>ردیف ${fa(i + 1)}</b><button type="button" class="ic" data-act="delrow" data-s="${sec}" data-i="${i}" aria-label="حذف ردیف">✕</button></div><div class="grid">${body}</div><p class="lsum" id="ls-${sec}-${i}"></p></div>`;
+  if (sec === "sale" || sec === "recv") { const h = sec === "recv" ? "طرف کالایی را که از ما خریده بود پس آورده؛ به موجودی برمی‌گردد و از فروش کم می‌شود."
+      : I.kind === "g" ? "کالایی را که خریده بودیم به تأمین‌کننده پس می‌دهیم؛ از موجودی کم می‌شود و فروش حساب نمی‌شود." : "مشتری کالایی را که خریده بود پس آورده؛ به موجودی برمی‌گردد و از فروش کم می‌شود.";
+    body += `<label class="retck wide"><input type="checkbox" name="ret" data-s="${sec}" data-i="${i}"${l.ret ? " checked" : ""}><span><b>مرجوعی</b><small>${h}</small></span></label>`; }
+  return `<div class="line${l.ret ? " isret" : ""}" data-s="${sec}" data-i="${i}"><div class="lh"><b>ردیف ${fa(i + 1)}${l.ret ? ` <em class="tag ret">مرجوعی</em>` : ""}</b><button type="button" class="ic" data-act="delrow" data-s="${sec}" data-i="${i}" aria-label="حذف ردیف">✕</button></div><div class="grid">${body}</div><p class="lsum" id="ls-${sec}-${i}"></p></div>`;
 }
 // each part: its name, one line of what is in it when closed, and «بستن» / «باز کردن»; an empty part closed goes back to the bar
 const TONE = { meta: "doc", sale: "items", recv: "items", buys: "buy", melt: "melt", trade: "trade", fx: "fx", misc: "melt", pays: "pay", note: "note" };
@@ -370,7 +373,7 @@ function invFormView(id, params) {
   const f = $("#inv");
   f.addEventListener("input", e => { readField(e.target); paintTotals(); });
   f.addEventListener("change", e => { const t = e.target; readField(t);
-    if (t.dataset.s && ["prod", "mode", "method", "dir", "unit", "type", "u", "basis"].includes(t.name)) { if (t.name === "prod") pickProduct(t.dataset.s, +t.dataset.i, t.value); paintSec(t.dataset.s); } else paintTotals(); });
+    if (t.dataset.s && ["prod", "mode", "method", "dir", "unit", "type", "u", "basis", "ret"].includes(t.name)) { if (t.name === "prod") pickProduct(t.dataset.s, +t.dataset.i, t.value); paintSec(t.dataset.s); } else paintTotals(); });
   f.onsubmit = e => { e.preventDefault(); saveInvoice(old); };
   paintTotals();
 }
@@ -389,6 +392,7 @@ function readField(t) {
   const l = I[t.dataset.s][+t.dataset.i]; if (!l) return;
   if (n === "rno" || n === "rcard" || n === "rname" || n === "rnid") { l.rcpt = l.rcpt || {}; l.rcpt[n.slice(1) === "card" ? "card" : n === "rno" ? "no" : n === "rname" ? "name" : "nid"] = n === "rname" ? t.value.trim() : digits(t.value); return; }
   if (n === "prod") return;
+  if (n === "ret") { l.ret = t.checked ? 1 : 0; return; }
   if (n === "mq") { l.price = t.value.trim() === "" ? "" : r0(num(t.value) / MITHQAL); twin("price", l.price); return; }
   if (n === "ang") { l.ang = digits(t.value); return; }
   if (t.dataset.s === "trade" && n === "price" && !l.u) twin("mq", +l.price ? r0(l.price * MITHQAL) : 0);
@@ -405,7 +409,8 @@ function pickProduct(sec, i, v) {
   const va = (p.variants || []).find(x => x.id === vid) || (p.variants || [])[0] || {};
   Object.assign(l, { variantId: va.id || "", desc: (p.code ? p.code + " " : "") + p.name, cat: p.cat || "", size: va.size || "", qty: 1, weight: +va.weight || "", karat: p.karat || 18, wage: p.wage ?? l.wage, costWage: p.costWage || "" });
 }
-function calcForm() { const I = S.inv; return invCalc({ ...I, items: I.sale.map(l => ({ ...l, dir: "out" })).concat(I.recv.flatMap(recvLines).map(l => ({ ...l, dir: "in" }))) }); }
+const saleDir = l => l.ret && S.inv.kind !== "g" ? "in" : "out";
+function calcForm() { const I = S.inv; return invCalc({ ...I, items: I.sale.map(l => ({ ...l, dir: saleDir(l) })).concat(I.recv.flatMap(recvLines).map(l => ({ ...l, dir: "in" }))) }); }
 function paintTotals() {
   const I = S.inv;
   // a gold trade opened with «+ خرید / فروش آبشده» takes the melt's 750 grams until its own weight is typed
@@ -479,14 +484,14 @@ function saveInvoice(old) {
   const recvItems = [];
   for (const l of I.recv) { const L = recvLines(l); if (!L.length) continue; l.grp = l.grp || DB.newId();
     let p = l.productId && DB.get("products", l.productId);
-    if (!p) p = DB.save("products", { code: l.code || String(++code), name: l.desc || catName(l.cat) || "کالا", cat: l.cat || "", karat: +l.karat || 18, wage: shop().wage || "", costWage: +l.wage || "", supplierId: I.partyId, minQty: 0, variants: [] });
+    if (!p) p = DB.save("products", { code: l.code || String(++code), name: l.desc || catName(l.cat) || "کالا", cat: l.cat || "", karat: +l.karat || 18, wage: shop().wage || "", costWage: +l.wage || "", supplierId: l.ret ? "" : I.partyId, minQty: 0, variants: [] });
     for (const x of L) { const each = g3(x.weight / x.qty);
       let va = (p.variants || []).find(v => (v.size || "") === x.size && Math.abs((+v.weight || 0) - each) < 0.0005);
       if (!va) { va = { id: DB.newId(), size: x.size, weight: each, open: 0 }; p = DB.save("products", { ...p, variants: [...(p.variants || []), va] }); }
       recvItems.push({ ...x, productId: p.id, variantId: va.id, grp: l.grp, code: undefined, dir: "in" }); }
-    if (+l.wage) p = DB.save("products", { ...p, costWage: +l.wage }); }
+    if (+l.wage && !l.ret) p = DB.save("products", { ...p, costWage: +l.wage }); }
   const no = I.no || (old ? old.no : nextNo());
-  const items = I.sale.map(l => ({ ...l, dir: "out" })).filter(l => +l.weight > 0).concat(recvItems);
+  const items = I.sale.map(l => ({ ...l, dir: saleDir(l), ret: l.ret ? 1 : undefined })).filter(l => +l.weight > 0).concat(recvItems.map(l => ({ ...l, ret: l.ret ? 1 : undefined })));
   const clean = a => a.filter(l => +l.weight > 0 || +l.n > 0 || +l.amount > 0);
   const trade = I.trade.filter(l => tradeCalc(l, I.price).amount > 0).map(l => { const x = { ...l }; delete x.auto; if (x.u) { delete x.weight; delete x.amt; delete x.basis; } else if (x.basis === "a") delete x.weight; else delete x.amt; return x; });
   const rec = DB.save("invoices", { ...(old || {}), id: old && old.id, no, c: (old && old.c) || Date.now(), partyId: I.partyId, day: I.day, price: I.price, tax: I.tax, seller: I.seller, discount: I.discount, note: I.note,
@@ -497,13 +502,14 @@ function saveInvoice(old) {
 function sectionsView(i, print) {
   const T = (head, rows) => rows.length ? `<table class="items"><thead><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table>` : "";
   const H = t => print ? `<h3 class="ph3">${t}</h3>` : `<h2>${t}</h2>`, wrap = (t, html) => html ? (print ? H(t) + html : `<section class="card">${H(t)}<div class="tscroll">${html}</div></section>`) : "";
-  const sold = i.items.filter(l => l.dir !== "in"), recv = i.items.filter(l => l.dir === "in"), tax = sold.some(l => l.tax);
+  const sold = i.items.filter(l => l.dir !== "in" && !l.ret), recv = i.items.filter(l => l.dir === "in" && !l.ret), rets = i.items.filter(l => l.ret), tax = sold.some(l => l.tax);
   // a single customer (owner 2026-12-06): the saved invoice shows each piece's whole price only; wage and profit are typed apart but not shown
   const one = kindOf(DB.get("parties", i.partyId)) === "retail" && sold.every(l => l.mode !== "g");
   return wrap("فروش کالا", one ? T(["#", "شرح", "تعداد", "وزن", "عیار", "مبلغ"], sold.map((l, n) => [fa(n + 1), esc(faDigits(l.desc || catName(l.cat))) + (l.size ? ` <small>سایز ${esc(faDigits(l.size))}</small>` : ""), fa(l.qty), gr(l.weight), fa(l.karat), fa(l.amount) + " ریال"]))
     : T(["#", "شرح", "تعداد", "وزن", "عیار", "اجرت", "سود", tax ? "مالیات" : null, "مبلغ"].filter(Boolean), sold.map((l, n) => [fa(n + 1), esc(faDigits(l.desc || catName(l.cat))) + (l.size ? ` <small>سایز ${esc(faDigits(l.size))}</small>` : ""), fa(l.qty), gr(l.weight), fa(l.karat),
       l.mode === "g" ? fa(l.wage || 0, 2) + "٪" : `${fa(l.wageR)}<small> (${fa(l.wage || 0, 2)}٪)</small>`, l.mode === "g" ? "—" : `${fa(l.profitR)}<small> (${fa(l.profit || 0, 2)}٪)</small>`, ...(tax ? [fa(l.tax)] : []), l.mode === "g" ? gr(l.totalG) + " گرم" : fa(l.amount) + " ریال"])))
     + wrap("دریافت کالا", T(["#", "کد", "شرح", "تعداد", "وزن", "عیار", "اجرت", "جمع"], recv.map((l, n) => { const p = DB.get("products", l.productId) || {}; return [fa(n + 1), esc(faDigits(p.code || "")), esc(l.desc || p.name || "") + (l.size ? ` <small>سایز ${esc(faDigits(l.size))}</small>` : ""), fa(l.qty), gr(l.weight), fa(l.karat), fa(l.wage || 0, 2) + "٪", l.mode === "g" ? gr(l.totalG) + " گرم" : fa(l.amount) + " ریال"]; })))
+    + wrap("مرجوعی", T(["#", "", "شرح", "تعداد", "وزن", "عیار", "مبلغ"], rets.map((l, n) => [fa(n + 1), l.dir === "in" ? "پس آورده" : "پس داده به تأمین‌کننده", esc(faDigits(l.desc || catName(l.cat))) + (l.size ? ` <small>سایز ${esc(faDigits(l.size))}</small>` : ""), fa(l.qty), gr(l.weight), fa(l.karat), l.mode === "g" ? gr(l.totalG) + " گرم" : fa(l.amount) + " ریال"])))
     + wrap("خرید از مشتری", T(["#", "شرح", "وزن", "عیار", "۷۵۰", "مبلغ"], i.buys.map((l, n) => [fa(n + 1), esc(l.desc || "طلا"), gr(l.weight), fa(l.karat), gr(l.w750), l.mode === "g" ? "به حساب گرمی" : `${fa(l.amount)} ریال <small>(${fa(l.price)})</small>`])))
     + wrap("آبشده", T(["#", "", "وزن", "عیار", "آزمایشگاه / انگ", "۷۵۰", i.melt.some(l => l.mode === "r") ? "مبلغ" : null].filter(Boolean), i.melt.map((l, n) => [fa(n + 1), l.mode === "r" ? (l.dir === "in" ? "خرید" : "فروش") : (GXT[l.type || "ab"]) + " · " + (l.dir === "in" ? "دریافتی" : "پرداختی"), gr(l.weight), fa(l.type === "sh" ? 750 : l.purity || 750), esc(l.labName || "") + (l.ang ? " · انگ " + esc(faDigits(l.ang)) : "") + (l.note ? " " + esc(l.note) : ""), gr(l.w750),
       ...(i.melt.some(x => x.mode === "r") ? [l.mode === "r" ? `${fa(l.amount)} ریال <small>(${fa(l.gram)})</small>` : "به حساب گرمی"] : [])])))
@@ -814,7 +820,7 @@ function productView(id) {
     ${sup ? `<div class="kv"><span>تأمین‌کننده</span><a href="#/party/${sup.id}">${esc(sup.name)}</a></div>` : ""}<div class="kv big"><span>موجودی</span><b class="${X.low ? "dr" : ""}">${fa(X.qty)} عدد · ${gr(X.weight)} گرم${X.low ? " · سفارش بدهید" : ""}</b></div>
     ${+p.minQty ? `<div class="kv"><span>حد سفارش</span><b>${fa(p.minQty)} عدد</b></div>` : ""}</section>
     <section class="card"><h2>مدل‌ها</h2><div class="tscroll"><table class="items app"><thead><tr><th>سایز / مدل</th><th>وزن هر عدد</th><th>موجودی</th></tr></thead><tbody>${(p.variants || []).map(v => `<tr><td>${esc(faDigits(v.size || "—"))}</td><td>${gr(v.weight)} گرم</td><td class="${(X.v[v.id] || 0) <= 0 ? "dr" : ""}">${fa(X.v[v.id] || 0)} عدد</td></tr>`).join("")}</tbody></table></div></section>
-    <section class="card"><h2>گردش کالا</h2>${X.moves.length ? `<div class="list">${X.moves.map(m => `<a class="row" href="#/inv/${m.inv}"><span class="t">${m.dir === "in" ? "ورود" : "فروش"} · فاکتور ${faDigits(m.no)}</span><span class="s">${dstr(m.day)} · ${esc(partyName(m.partyId))}${m.size ? " · سایز " + esc(faDigits(m.size)) : ""}${m.dir === "in" && isOwner() && m.wage ? " · اجرت " + fa(m.wage, 2) + "٪" : ""}</span><span class="v"><span class="${m.dir === "in" ? "cr" : "dr"}">${m.dir === "in" ? "+" : "−"}${fa(m.qty)} عدد</span><small>${gr(m.weight)} گرم</small></span></a>`).join("")}</div>` : `<p class="empty">هنوز ورود و خروجی ندارد.</p>`}</section>
+    <section class="card"><h2>گردش کالا</h2>${X.moves.length ? `<div class="list">${X.moves.map(m => `<a class="row" href="#/inv/${m.inv}"><span class="t">${m.ret ? "مرجوعی · " : ""}${m.dir === "in" ? "ورود" : "فروش"} · فاکتور ${faDigits(m.no)}</span><span class="s">${dstr(m.day)} · ${esc(partyName(m.partyId))}${m.size ? " · سایز " + esc(faDigits(m.size)) : ""}${m.dir === "in" && isOwner() && m.wage ? " · اجرت " + fa(m.wage, 2) + "٪" : ""}</span><span class="v"><span class="${m.dir === "in" ? "cr" : "dr"}">${m.dir === "in" ? "+" : "−"}${fa(m.qty)} عدد</span><small>${gr(m.weight)} گرم</small></span></a>`).join("")}</div>` : `<p class="empty">هنوز ورود و خروجی ندارد.</p>`}</section>
     ${isOwner() ? `<div class="actions"><a class="btn pri" href="#/product/${p.id}/edit">ویرایش</a></div>` : ""}`, { back: 1 });
 }
 function productForm(id) {

@@ -363,6 +363,19 @@ try {
   await A("const s=document.getElementById('is');s.value='new';s.dispatchEvent(new Event('change'));" + T(200));
   const ik = await A(`const tab=k=>{document.querySelector('[data-act=ikind][data-k='+k+']').click();return [...document.querySelectorAll('.list .row')].length};const all=tab('all'),r={};for(const k of ['rs','rb','ws','wb'])r[k]=tab(k);tab('all');return {all,...r}`);
   check("invoices apart: sold to / bought from customers, wholesale sold / bought", ik.rs > 0 && ik.rb > 0 && ik.ws > 0 && ik.rs < ik.all && ik.ws < ik.all, JSON.stringify(ik));
+  // «مرجوعی»: Maryam brings a bangle back; it returns to stock, comes off the sales and is owed to her
+  { const before = await A(nav("#/product/" + PR.id) + text), q0 = +((before.match(/موجودی\s*([۰-۹]+) عدد/) || [])[1] || "").replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d));
+    await A(nav("#/inv/new?party=" + M.id) + T(200) + `{const s=document.querySelector('#sec-sale [name=prod]');s.value='${PR.id}|${vid}';s.dispatchEvent(new Event('change',{bubbles:true}))}` + T(300)
+      + "{const c=document.querySelector('#sec-sale [name=ret]');c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}))}" + T(200) + set("#inv [name=seller]", "مدیر") + T(200));
+    const tt = await A("return document.getElementById('tot').innerText");
+    await A("document.getElementById('inv').requestSubmit();" + T(600));
+    const RI = (await A(recs("invoices"))).find(i => i.items && i.items.some(l => l.ret));
+    const after = await A(nav("#/product/" + PR.id) + text), q1 = +((after.match(/موجودی\s*([۰-۹]+) عدد/) || [])[1] || "").replace(/[۰-۹]/g, d => "۰۱۲۳۴۵۶۷۸۹".indexOf(d));
+    check("a returned piece: back in stock, the invoice owes Maryam, «مرجوعی» in the stock moves", RI && RI.items[0].dir === "in" && /بستانکار/.test(tt) && q1 === q0 + 1 && /مرجوعی/.test(after), JSON.stringify({ q0, q1, tt: tt.slice(0, 120) }));
+    const C = await import("../js/calc.js?r"), ci = C.invCalc(RI);
+    check("a return comes off the sales and the margin", ci.saleR < 0 && ci.retR > 0 && ci.marginR < 0, JSON.stringify({ s: ci.saleR, m: ci.marginR }));
+    const vw = await A(nav("#/inv/" + RI.id) + text);
+    check("the saved invoice lists it under «مرجوعی»", /مرجوعی/.test(vw) && /پس آورده/.test(vw), vw.slice(0, 300)); }
   // a party's account like a ledger: summary of the gram and rial accounts, then each account with its running balance
   const lg = await A(nav("#/party/" + M.id) + T(300) + text);
   check("party ledger: summary and each account with debit, credit and balance", /خلاصه حساب/.test(lg) && /حساب ریالی \(ریال\)/.test(lg) && /بدهکار\s*بستانکار\s*مانده/.test(lg) && /مانده نهایی/.test(lg), lg.slice(0, 600));

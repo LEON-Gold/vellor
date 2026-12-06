@@ -645,3 +645,10 @@ body { font-size: 15px; letter-spacing: 0; -webkit-font-smoothing: antialiased; 
 .totbar:empty { display: none; } .totbar small { display: block; color: var(--on-forest-mute); font-size: 11px; } .totbar b { font-weight: 700; }
 .totbar .dr, .totbar .cr { color: inherit; }
 @media (min-width: 900px) { .totbar { display: none; } }
+
+/* «مرجوعی» on a goods row */
+.retck { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 12px; cursor: pointer; }
+.retck input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--dr); flex: 0 0 auto; }
+.retck b { display: block; font-size: 13.5px; } .retck small { display: block; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.line.isret { background: color-mix(in srgb, var(--dr) 7%, transparent); border-radius: 12px; }
+.tag.ret { background: color-mix(in srgb, var(--dr) 16%, transparent); color: var(--dr); margin-inline-start: 6px; }

@@ -69,7 +69,9 @@ export function tradeCalc(l, price = 0) {
 /** a whole invoice: each part, and what it does to the party's balance (r, g, fx) */
 export function invCalc(inv, opts = {}) {
   const price = +inv.price || 0, tax = +inv.tax || 0, I = normalize(inv);
-  const items = (I.items || []).filter(l => +l.weight > 0).map(l => itemCalc(l, price, tax));
+  /* «مرجوعی» (owner 2026-12-07, as in Leon): a piece the party brings back (in) is priced as it was sold and comes off the sales;
+     a piece we give back to a supplier (out) is priced as it was received and is not a sale */
+  const items = (I.items || []).filter(l => +l.weight > 0).map(l => l.ret ? { ...itemCalc({ ...l, dir: l.dir === "in" ? "out" : "in" }, price, tax), dir: l.dir } : itemCalc(l, price, tax));
   const buys = (I.buys || []).filter(l => +l.weight > 0).map(l => buyCalc(l, price));
   const melt = (I.melt || []).filter(l => +l.weight > 0).map(l => meltCalc(l, price)), misc = (I.misc || []).filter(l => +l.weight > 0).map(l => meltCalc({ ...l, purity: lab(l.karat) }));
   const fx = (I.fx || []).filter(l => +l.n > 0), all = (I.pays || []).filter(p => +p.amount > 0);
@@ -89,12 +91,12 @@ export function invCalc(inv, opts = {}) {
   const disc = r0(I.discount) + discRows.reduce((a, p) => a + r0(p.amount), 0) + (discG > 0 && !gWhole ? r0(discG * price) : 0);
   const goodsR = r, paidIn = pays.filter(p => p.dir !== "out").reduce((a, p) => a + r0(p.amount), 0), paidOut = pays.filter(p => p.dir === "out").reduce((a, p) => a + r0(p.amount), 0);
   r = r - disc - paidIn + paidOut;
-  const sold = items.filter(l => l.dir !== "in");
+  const sold = items.filter(l => l.dir !== "in" && !l.ret), back = items.filter(l => l.dir === "in" && l.ret), sum = (L, k) => L.reduce((a, l) => a + (l[k] || 0), 0);
   const mr = d => melt.filter(l => l.mode === "r" && (l.dir === "in") === d).concat(trade.filter(l => !l.u && (l.dir === "in") === d));
   return { ...I, items, buys, melt, misc, fx, pays, trade, discG, disc, meltBuyR: mr(true).reduce((a, l) => a + l.amount, 0), meltSellR: mr(false).reduce((a, l) => a + l.amount, 0),
     meltBuyG: g3(mr(true).reduce((a, l) => a + l.w750, 0)), meltSellG: g3(mr(false).reduce((a, l) => a + l.w750, 0)), goodsR: goodsR - disc, paidIn, paidOut, r: r0(r), g: g3(g), fxd,
-    saleR: sold.reduce((a, l) => a + l.amount, 0), saleG: g3(sold.reduce((a, l) => a + (l.totalG || 0), 0)),
-    marginR: sold.reduce((a, l) => a + (l.marginR || 0), 0) - disc, marginG: g3(sold.reduce((a, l) => a + (l.marginG || 0), 0) - (gWhole ? discG : 0)), noCost: sold.filter(l => !(+l.costWage)).length };
+    saleR: sum(sold, "amount") - sum(back, "amount"), saleG: g3(sum(sold, "totalG") - sum(back, "totalG")), retR: sum(back, "amount"), retG: g3(sum(back, "totalG")),
+    marginR: sum(sold, "marginR") - sum(back, "marginR") - disc, marginG: g3(sum(sold, "marginG") - sum(back, "marginG") - (gWhole ? discG : 0)), noCost: sold.filter(l => !(+l.costWage)).length };
 }
 /** invoices saved before the single invoice (a sale or a purchase with `lines`) read as the new shape */
 export function normalize(inv) {
@@ -141,9 +143,10 @@ export function report(st, s, e) {
     if (pr) { priceSum += pr; priceN++; }
     R.n++; R.saleR += i.saleR; R.saleG += i.saleG; R.marginR += i.marginR; R.marginG += i.marginG; R.noCost += i.noCost;
     const D = R.byDay[i.day] || (R.byDay[i.day] = { soldW: 0, soldG: 0, buyW: 0, buyG: 0 });
-    for (const l of i.items) if (l.dir !== "in") { R.soldW += +l.weight || 0; R.soldG += l.w750; R.soldQty += l.qty; D.soldW += +l.weight || 0; D.soldG += l.w750; }
+    for (const l of i.items) if (l.ret && l.dir === "in") { R.soldW -= +l.weight || 0; R.soldG -= l.w750; R.soldQty -= l.qty; D.soldW -= +l.weight || 0; D.soldG -= l.w750; }
+    else if (l.dir !== "in" && !l.ret) { R.soldW += +l.weight || 0; R.soldG += l.w750; R.soldQty += l.qty; D.soldW += +l.weight || 0; D.soldG += l.w750; }
     for (const l of i.buys) { R.buyR += l.amount; R.buyG += l.w750; R.buyW += +l.weight || 0; D.buyW += +l.weight || 0; D.buyG += l.w750; if (l.mode === "g") R.buyGg += l.w750; }
-    for (const l of i.items) if (l.dir === "in") R.recvG += l.w750;
+    for (const l of i.items) if (l.dir === "in" && !l.ret) R.recvG += l.w750;
     for (const l of i.melt) R[l.dir === "in" ? "meltIn" : "meltOut"] += l.w750;
     R.meltBuyR += i.meltBuyR; R.meltSellR += i.meltSellR; R.meltBuyG += i.meltBuyG; R.meltSellG += i.meltSellG;
     for (const l of i.misc) R[l.dir === "in" ? "miscIn" : "miscOut"] += l.w750;
@@ -175,7 +178,7 @@ export function stock(products, invoices) {
   for (const raw of invoices) { const i = normalize(raw);
     for (const l of i.items || []) { if (!l.productId || !S[l.productId] || !(+l.weight > 0)) continue; const X = S[l.productId], q = Math.max(1, r0(l.qty) || 1), s = l.dir === "in" ? 1 : -1;
       if (l.variantId) X.v[l.variantId] = (X.v[l.variantId] || 0) + s * q;
-      X.moves.push({ inv: raw.id, no: raw.no, day: raw.day, u: raw.u, partyId: raw.partyId, dir: l.dir, qty: q, weight: +l.weight, size: l.size || "", wage: l.wage }); } }
+      X.moves.push({ ret: l.ret, inv: raw.id, no: raw.no, day: raw.day, u: raw.u, partyId: raw.partyId, dir: l.dir, qty: q, weight: +l.weight, size: l.size || "", wage: l.wage }); } }
   for (const p of products) { const X = S[p.id]; X.qty = Object.values(X.v).reduce((a, n) => a + n, 0);
     X.weight = g3((p.variants || []).reduce((a, v) => a + (X.v[v.id] || 0) * (+v.weight || 0), 0)); X.moves.sort((a, b) => b.day - a.day || b.u - a.u);
     X.low = (+p.minQty || 0) > 0 && X.qty <= +p.minQty; }
