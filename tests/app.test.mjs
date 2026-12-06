@@ -119,7 +119,7 @@ try {
 
   // the supplier's work comes in: 3 bangles size 60, 36 g, wage 8%, in grams
   await A(nav("#/inv/new?party=" + SUP.id) + click("[data-act=addrow][data-s=recv]") + T(300));
-  await A(set("#sec-recv [name=desc]", "النگو فیوژن") + set("#sec-recv [name=cat]", "bangle") + set("#sec-recv [name=size]", "60") + set("#sec-recv [name=qty]", "3") + set("#sec-recv [name=weight]", "36") + set("#sec-recv [name=wage]", "8") + T(200));
+  await A(set("#sec-recv [name=desc]", "النگو فیوژن") + set("#sec-recv [name=cat]", "bangle") + set("#sec-recv [name=m_size]", "60") + set("#sec-recv [name=m_qty]", "3") + set("#sec-recv [name=m_weight]", "36") + set("#sec-recv [name=wage]", "8") + T(200));
   check("receiving from a supplier is in grams by default", await A("return document.querySelector('#sec-recv [name=mode]').value==='g'"));
   { const C = await import("../js/calc.js"), x = C.itemCalc({ dir: "out", mode: "r", weight: 10, karat: 18, wage: 12, profit: 7 }, 260000000, 0);
     check("Casio DS-3B: 2,600,000,000 ÷ 0.88 ÷ 0.93 = 3,176,930,596 (rounded only at the end)", x.amount === 3176930596 && x.gold + x.wageR + x.profitR === x.amount, JSON.stringify(x)); }
@@ -331,6 +331,7 @@ try {
   const rep = await A(nav("#/report") + text);
   check("report: Danial and the manager each on their own row", /دانیال/.test(rep) && /مدیر \(مدیر\)/.test(rep), rep.slice(0, 600));
   // retail: wage 120M − cost 96M (bought at 8%) + profit 92.4M = 116.4M; wholesale: sold at 5% what was bought at 8% → 12 g × −3% = −0.36 g
+  check("profit and loss: rials less the gold bought, the gold bought as gold profit, each in the other unit", /سود و زیان ریالی/.test(rep) && /−۹۵۰٬۰۰۰٬۰۰۰ ریال/.test(rep) && /طلای خریداری‌شده از مشتری/.test(rep) && /برابر/.test(rep), rep.slice(0, 1200));
   check("profit: 129,343,930 rials, and the wholesale sale below its cost wage shows −0.412 g", /۱۲۹٬۳۴۳٬۹۳۰/.test(rep) && /−۰٫۴۱۲/.test(rep), rep.slice(0, 900));
   check("melt and dollars in the report", /دریافت ۵ · پرداخت ۲ گرم/.test(rep) && /فروش آبشده ۲ گرم · ۲۰۰٬۰۰۰٬۰۰۰/.test(rep.replace(/\n/g, " ")) && /۱۰۰ دلار/.test(rep), rep.slice(0, 800));
   await A.shot("07-report.png");
@@ -353,6 +354,19 @@ try {
   check("saved with its order number", (await D(recs("invoices"))).some(i => (i.pays || []).some(p => p.method === "snapp" && p.rcpt && p.rcpt.no === "998877")));
   await D("await __vellor.DB.sync();"); await A("await __vellor.DB.sync();" + T(400));
   check("the owner sees Danial's invoice", (await A(recs("invoices"))).some(i => (i.items || []).some(l => l.desc === "گوشواره")));
+  // one received piece of work with two models: one product, two models, its whole weight (owner 2026-12-06)
+  await A(nav("#/inv/new?party=" + SUP.id) + click("[data-act=addrow][data-s=recv]") + T(300));
+  await A(set("#sec-recv [name=desc]", "دستبند مدل‌دار") + set("#sec-recv [name=m_size]", "17") + set("#sec-recv [name=m_qty]", "2") + set("#sec-recv [name=m_weight]", "10") + click("[data-act=addmodel]") + T(200));
+  await A("{const L=document.querySelectorAll('#sec-recv [name=m_size]');const s=(n,v)=>{const e=document.querySelectorAll('#sec-recv [name='+n+']')[1];e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))};s('m_size','19');s('m_qty','3');s('m_weight','18')}" + set("#inv [name=seller]", "مدیر") + T(200));
+  check("the row sums its models: 2 models, 5 pieces, 28 g", /۲ مدل · ۵ عدد · ۲۸ گرم/.test(await A("return document.querySelector('#sec-recv .lsum').innerText")), await A("return document.querySelector('#sec-recv .lsum').innerText"));
+  await A("document.getElementById('inv').requestSubmit();" + T(600));
+  const BP = (await A(recs("products"))).find(p => p.name === "دستبند مدل‌دار");
+  check("saved as one product with two models (5 g and 6 g each)", BP && BP.variants.length === 2 && BP.variants.some(v => v.size === "17" && v.weight === 5) && BP.variants.some(v => v.size === "19" && v.weight === 6), JSON.stringify(BP && BP.variants));
+  const bpt = await A(nav("#/product/" + (BP && BP.id)) + text);
+  check("its stock page: 5 pieces, 28 g in all", /۵ عدد · ۲۸ گرم/.test(bpt), bpt.slice(0, 300));
+  const BI = (await A(recs("invoices"))).find(i => (i.items || []).some(l => l.productId === (BP && BP.id)));
+  await A(nav("#/inv/" + BI.id + "/edit") + T(300));
+  check("editing it shows one row with both models", await A("return document.querySelectorAll('#sec-recv .line').length===1&&document.querySelectorAll('#sec-recv [name=m_size]').length===2"));
   check("no page errors", errors.length === 0, errors.join(" | "));
 } finally { ws.close(); chrome.kill(); site.close(); gh.close(); }
 process.exit(fails ? 1 : 0);

@@ -177,11 +177,21 @@ const MMODE = { r: "خرید و فروش ریالی", g: "به حساب گرمی
 const defMode = () => ["colleague", "supplier"].includes(kindOf(DB.get("parties", S.inv && S.inv.partyId))) ? "g" : "r";
 function blankRow(sec) {
   const sh = shop(), m = defMode();
-  return { sale: { dir: "out", mode: m, qty: 1, karat: 18, wage: sh.wage || "", profit: m === "r" ? sh.profit || "" : "" }, recv: { dir: "in", mode: "g", qty: 1, karat: 18, wage: "" },
+  return { sale: { dir: "out", mode: m, qty: 1, karat: 18, wage: sh.wage || "", profit: m === "r" ? sh.profit || "" : "" }, recv: { dir: "in", mode: "g", karat: 18, wage: "", grp: DB.newId(), models: [{ size: "", qty: 1, weight: "" }] },
     buys: { mode: m === "g" ? "g" : "r", karat: 18 }, melt: { dir: "in", mode: m === "g" ? "g" : "r", unit: "g", purity: 750 }, misc: { dir: "in", karat: 18 }, fx: { dir: "in", cur: "usd" }, pays: { dir: "in", method: "cash" } }[sec];
 }
+/* goods received: one row is one piece of work with any number of models (owner 2026-12-06: «موقع فاکتور زدن هم باید بتونیم
+   مدل‌های مختلف رو ثبت کنیم»): each model has its size, count and total weight; saved as one item per model, tied by grp */
+const recvLines = l => (l.models || [{ size: l.size, qty: l.qty, weight: l.weight, variantId: l.variantId }]).filter(m => +m.weight > 0)
+  .map(m => { const x = { ...l, size: m.size || "", qty: Math.max(1, r0(m.qty) || 1), weight: +m.weight, variantId: m.variantId }; delete x.models; return x; });
+function groupRecv(items) {
+  const rows = [];
+  for (const it of items) { const r = it.grp && rows.find(x => x.grp === it.grp), m = { size: it.size || "", qty: it.qty || 1, weight: it.weight, variantId: it.variantId };
+    if (r) r.models.push(m); else { const x = { ...it, models: [m] }; delete x.size; delete x.qty; delete x.weight; delete x.variantId; rows.push(x); } }
+  return rows;
+}
 function invState(old, params) {
-  if (old) { const I = structuredClone(normalize(old)); I.sale = (I.items || []).filter(l => l.dir !== "in"); I.recv = (I.items || []).filter(l => l.dir === "in"); delete I.items;
+  if (old) { const I = structuredClone(normalize(old)); I.sale = (I.items || []).filter(l => l.dir !== "in"); I.recv = groupRecv((I.items || []).filter(l => l.dir === "in")); delete I.items;
     for (const k of ["buys", "melt", "misc", "fx", "pays"]) I[k] = I[k] || []; return I; }
   const u = me();
   const md = params.get("melt"), melt = md === "in" || md === "out" ? [{ dir: md, mode: "r", unit: "g", purity: 750 }] : [];
@@ -207,8 +217,12 @@ function rowHTML(sec, l, i) {
     ${f("desc", "شرح", { wide: 1 })}${f("cat", "دسته", { opts: catO })}${f("size", "سایز / مدل")}${f("qty", "تعداد", { num: 1 })}${f("weight", "وزن (گرم)", { num: 1 })}${f("karat", "عیار", { num: 1 })}
     ${f("wage", "اجرت ٪", { num: 1 })}${l.mode === "r" ? f("profit", "سود ٪", { num: 1 }) : ""}${f("costWage", "اجرت خرید ٪ (چاپ نمی‌شود)", { num: 1 })}${f("mode", "حساب", { opts: MODE })}`;
   if (sec === "recv") body = `${f("prod", "به کدام کالا اضافه شود", { opts: Object.fromEntries([["", "— کالای تازه (کد می‌گیرد) —"]].concat(DB.all("products").map(p => [p.id, faDigits(p.code + " · " + p.name)]))), wide: 1 })}
-    ${l.productId ? "" : f("code", "کد کالا (خالی = خودکار)", { tel: 1 })}${f("desc", "نام کار", { wide: !l.productId })}${f("cat", "دسته", { opts: catO })}${f("size", "سایز / مدل")}${f("qty", "تعداد", { num: 1 })}${f("weight", "وزن کل (گرم)", { num: 1 })}${f("karat", "عیار", { num: 1 })}
-    ${f("wage", "اجرت دریافتی ٪", { num: 1 })}${f("mode", "حساب", { opts: MODE })}`;
+    ${l.productId ? "" : f("code", "کد کالا (خالی = خودکار)", { tel: 1 })}${f("desc", "نام کار", { wide: !l.productId })}${f("cat", "دسته", { opts: catO })}${f("karat", "عیار", { num: 1 })}
+    ${f("wage", "اجرت دریافتی ٪", { num: 1 })}${f("mode", "حساب", { opts: MODE })}
+    <div class="models wide"><b class="mh">مدل‌ها</b>${(l.models || []).map((m, j) => { const a = `data-s="${sec}" data-i="${i}" data-m="${j}"`;
+      return `<div class="vrow"><label class="f"><span>سایز / مدل</span><input name="m_size" ${a} value="${esc(faDigits(m.size || ""))}"></label><label class="f"><span>تعداد</span><input name="m_qty" ${a} class="num" inputmode="decimal" value="${esc(m.qty === "" || m.qty == null ? "" : faDigits(m.qty))}"></label>
+        <label class="f"><span>وزن کل این مدل (گرم)</span><input name="m_weight" ${a} class="num" inputmode="decimal" value="${esc(m.weight === "" || m.weight == null ? "" : faDigits(m.weight))}"></label>${l.models.length > 1 ? `<button type="button" class="ic" data-act="delmodel" ${a} aria-label="حذف مدل">✕</button>` : ""}</div>`; }).join("")}
+      <button type="button" class="btn ghost sm" data-act="addmodel" data-s="${sec}" data-i="${i}">+ مدل دیگر از همین کار</button></div>`;
   if (sec === "buys") body = `${f("desc", "شرح", { wide: 1, ph: "مثلاً النگو کهنه" })}${f("weight", "وزن (گرم)", { num: 1 })}${f("karat", "عیار", { num: 1 })}${l.mode === "r" ? f("price", "قیمت هر گرم ۱۸ (خالی = قیمت فاکتور)", { money: 1 }) : ""}${f("mode", "حساب", { opts: { r: "پرداخت ریالی", g: "به حساب گرمی" } })}`;
   if (sec === "melt") body = `${f("mode", "حساب", { opts: MMODE })}${f("dir", "", { opts: l.mode === "r" ? MDIR : DIR })}${f("weight", "وزن (گرم)", { num: 1 })}${f("purity", "عیار (از ۱۰۰۰)", { num: 1 })}
     ${l.mode === "r" ? f("unit", "قیمت بر اساس", { opts: MUNIT }) + f("price", l.unit === "m" ? "قیمت هر مثقال (ریال)" : "قیمت هر گرم ۱۸ (خالی = قیمت فاکتور)", { money: 1 }) : ""}${f("labName", "آزمایشگاه / انگ")}${f("note", "توضیح", { wide: 1 })}`;
@@ -250,6 +264,7 @@ function readField(t) {
   const l = I[t.dataset.s][+t.dataset.i]; if (!l) return;
   if (n === "rno" || n === "rcard" || n === "rname" || n === "rnid") { l.rcpt = l.rcpt || {}; l.rcpt[n.slice(1) === "card" ? "card" : n === "rno" ? "no" : n === "rname" ? "name" : "nid"] = n === "rname" ? t.value.trim() : digits(t.value); return; }
   if (n === "prod") return;
+  if (t.dataset.m != null) { const m = l.models[+t.dataset.m]; if (m) m[n.slice(2)] = n === "m_size" ? latin(t.value.trim()) : t.value.trim() === "" ? "" : num(t.value); return; }
   l[n] = NUMF.has(n) ? (t.value.trim() === "" ? "" : num(t.value)) : n === "code" ? latin(t.value.trim()) : t.value;
   if (n === "method" && !RECEIPT.has(l.method) && !TRACK.has(l.method)) delete l.rcpt;
 }
@@ -261,11 +276,13 @@ function pickProduct(sec, i, v) {
   const va = (p.variants || []).find(x => x.id === vid) || (p.variants || [])[0] || {};
   Object.assign(l, { variantId: va.id || "", desc: (p.code ? p.code + " " : "") + p.name, cat: p.cat || "", size: va.size || "", qty: 1, weight: +va.weight || "", karat: p.karat || 18, wage: p.wage ?? l.wage, costWage: p.costWage || "" });
 }
-function calcForm() { const I = S.inv; return invCalc({ ...I, items: I.sale.map(l => ({ ...l, dir: "out" })).concat(I.recv.map(l => ({ ...l, dir: "in" }))) }); }
+function calcForm() { const I = S.inv; return invCalc({ ...I, items: I.sale.map(l => ({ ...l, dir: "out" })).concat(I.recv.flatMap(recvLines).map(l => ({ ...l, dir: "in" }))) }); }
 function paintTotals() {
   const I = S.inv, C = calcForm(), P = DB.get("parties", I.partyId);
   for (const sec of Object.keys(SEC)) I[sec].forEach((l, i) => { const el = $(`#ls-${sec}-${i}`); if (!el) return; let t = "";
-    if (sec === "sale" || sec === "recv") { if (+l.weight > 0) { const c = itemCalc({ ...l, dir: sec === "sale" ? "out" : "in" }, I.price, I.tax); t = c.mode === "g" ? `${gr(c.w750)} گرم ۷۵۰ + اجرت = <b>${gr(c.totalG)} گرم</b>` : `طلا ${fa(c.gold)} + اجرت ${fa(c.wageR)}${c.profitR ? " + سود " + fa(c.profitR) : ""}${c.tax ? " + مالیات " + fa(c.tax) : ""} = <b>${fa(c.amount)} ریال</b>`; } }
+    if (sec === "recv") { const L = recvLines(l).map(x => itemCalc({ ...x, dir: "in" }, I.price, I.tax)); if (L.length) { const q = L.reduce((a, c) => a + c.qty, 0), w = g3(L.reduce((a, c) => a + c.weight, 0));
+      t = `${fa(L.length)} مدل · ${fa(q)} عدد · ${gr(w)} گرم · ` + (l.mode === "g" ? `<b>${gr(g3(L.reduce((a, c) => a + c.totalG, 0)))} گرم</b>` : `<b>${fa(L.reduce((a, c) => a + c.amount, 0))} ریال</b>`); } }
+    else if (sec === "sale") { if (+l.weight > 0) { const c = itemCalc({ ...l, dir: sec === "sale" ? "out" : "in" }, I.price, I.tax); t = c.mode === "g" ? `${gr(c.w750)} گرم ۷۵۰ + اجرت = <b>${gr(c.totalG)} گرم</b>` : `طلا ${fa(c.gold)} + اجرت ${fa(c.wageR)}${c.profitR ? " + سود " + fa(c.profitR) : ""}${c.tax ? " + مالیات " + fa(c.tax) : ""} = <b>${fa(c.amount)} ریال</b>`; } }
     else if (sec === "buys") { if (+l.weight > 0) { const c = buyCalc(l, I.price); t = c.mode === "g" ? `<b>${gr(c.w750)} گرم</b> به حساب او` : `${gr(c.w750)} گرم × ${fa(c.price)} = <b>${fa(c.amount)} ریال</b>`; } }
     else if (sec === "melt" && l.mode === "r") { if (+l.weight > 0) { const c = meltCalc(l, I.price); t = `${gr(c.w750)} گرم ۷۵۰ × ${fa(c.gram)} = <b>${fa(c.amount)} ریال</b> ${l.dir === "in" ? "به او" : "از او"}`; } }
     else if (sec === "melt" || sec === "misc") { if (+l.weight > 0) t = `<b>${gr(meltCalc(sec === "misc" ? { ...l, purity: lab(l.karat) } : l).w750)} گرم ۷۵۰</b>`; }
@@ -312,18 +329,20 @@ function saveInvoice(old) {
   if (C.items.some(l => !pctOk(l.wage) || !pctOk(l.profit) || !pctOk(l.costWage))) return toast("درصد اجرت و سود باید کمتر از ۱۰۰ باشد", 1);
   if (!(I.price > 0) && (C.items.some(l => l.mode === "r") || C.buys.some(l => l.mode === "r" && !(+l.price > 0)) || C.melt.some(l => l.mode === "r" && !(+l.price > 0)))) return toast("قیمت هر گرم را بنویسید", 1);
   for (const p of C.pays) if (p.rcpt) { if (p.rcpt.card && !cardOk(p.rcpt.card)) return toast("شماره کارت درست نیست (۱۶ رقم)", 1); if (p.rcpt.nid && !nidOk(p.rcpt.nid)) return toast("کد ملی صاحب کارت درست نیست", 1); }
-  for (const l of I.recv) if (+l.weight > 0 && !l.productId && l.code && DB.all("products").some(p => p.code === l.code)) return toast(`کد ${faDigits(l.code)} قبلاً هست؛ یا خالی بگذارید یا از «به کدام کالا اضافه شود» انتخابش کنید`, 1);
+  for (const l of I.recv) if (recvLines(l).length && !l.productId && l.code && DB.all("products").some(p => p.code === l.code)) return toast(`کد ${faDigits(l.code)} قبلاً هست؛ یا خالی بگذارید یا از «به کدام کالا اضافه شود» انتخابش کنید`, 1);
   // goods received become stock: a new product with its own code, or a new model of an existing one; the wage paid is kept
   let code = DB.all("products").reduce((m, p) => Math.max(m, +p.code || 0), 100);
-  for (const l of I.recv) { if (!(+l.weight > 0)) continue; const q = Math.max(1, r0(l.qty) || 1), each = g3(+l.weight / q);
+  const recvItems = [];
+  for (const l of I.recv) { const L = recvLines(l); if (!L.length) continue; l.grp = l.grp || DB.newId();
     let p = l.productId && DB.get("products", l.productId);
-    if (!p) p = DB.save("products", { code: l.code || String(++code), name: l.desc || catName(l.cat) || "کالا", cat: l.cat || "", karat: +l.karat || 18, wage: shop().wage || "", costWage: +l.wage || "", supplierId: I.partyId, minQty: 0, variants: [{ id: DB.newId(), size: l.size || "", weight: each, open: 0 }] });
-    let va = (p.variants || []).find(v => (v.size || "") === (l.size || "") && Math.abs((+v.weight || 0) - each) < 0.0005);
-    if (!va) { va = { id: DB.newId(), size: l.size || "", weight: each, open: 0 }; p = DB.save("products", { ...p, variants: [...(p.variants || []), va] }); }
-    if (+l.wage) p = DB.save("products", { ...p, costWage: +l.wage });
-    l.productId = p.id; l.variantId = va.id; delete l.code; }
+    if (!p) p = DB.save("products", { code: l.code || String(++code), name: l.desc || catName(l.cat) || "کالا", cat: l.cat || "", karat: +l.karat || 18, wage: shop().wage || "", costWage: +l.wage || "", supplierId: I.partyId, minQty: 0, variants: [] });
+    for (const x of L) { const each = g3(x.weight / x.qty);
+      let va = (p.variants || []).find(v => (v.size || "") === x.size && Math.abs((+v.weight || 0) - each) < 0.0005);
+      if (!va) { va = { id: DB.newId(), size: x.size, weight: each, open: 0 }; p = DB.save("products", { ...p, variants: [...(p.variants || []), va] }); }
+      recvItems.push({ ...x, productId: p.id, variantId: va.id, grp: l.grp, code: undefined, dir: "in" }); }
+    if (+l.wage) p = DB.save("products", { ...p, costWage: +l.wage }); }
   const no = old ? old.no : String(DB.all("invoices").reduce((m, i) => Math.max(m, +i.no || 0), 1000) + 1);
-  const items = I.sale.map(l => ({ ...l, dir: "out" })).concat(I.recv.map(l => ({ ...l, dir: "in" }))).filter(l => +l.weight > 0);
+  const items = I.sale.map(l => ({ ...l, dir: "out" })).filter(l => +l.weight > 0).concat(recvItems);
   const clean = a => a.filter(l => +l.weight > 0 || +l.n > 0 || +l.amount > 0);
   const rec = DB.save("invoices", { ...(old || {}), id: old && old.id, no, c: (old && old.c) || Date.now(), partyId: I.partyId, day: I.day, price: I.price, tax: I.tax, seller: I.seller, discount: I.discount, note: I.note,
     items, buys: clean(I.buys), melt: clean(I.melt), misc: clean(I.misc), fx: clean(I.fx), pays: clean(I.pays), by: me().id, lines: undefined, type: undefined });
@@ -644,18 +663,29 @@ function expenseForm(id) {
 }
 
 // ---------- report: the period's profit, and each person (seller or manager) on their own ----------
+// profit and loss: rials and gold apart, each also in the other unit, and the whole in both (owner 2026-12-06)
+function plHTML(R) {
+  const L = R.pl, sg = (v, u) => `<span class="${v < 0 ? "dr" : ""}"><bdi dir="ltr">${v < 0 ? "−" : ""}${u === "g" ? gr(Math.abs(v)) : fa(Math.abs(v))}</bdi> ${u === "g" ? "گرم" : "ریال"}</span>`;
+  const row = (t, v, u, sub) => `<div class="kv"><span>${t}${sub ? `<small class="sub">${sub}</small>` : ""}</span><b>${sg(v, u)}</b></div>`, word = v => v < 0 ? "زیان" : "سود";
+  const rRows = [row("سود فروش ریالی", R.marginR, "r"), R.buyR && row("خرید از مشتری (پرداخت ریالی)", -R.buyR, "r"), R.meltBuyR && row("خرید آبشده", -R.meltBuyR, "r"), R.meltSellR && row("فروش آبشده", R.meltSellR, "r"), R.expR && row("هزینه‌های مغازه", -R.expR, "r")].filter(Boolean).join("");
+  const gRows = [row("سود فروش گرمی", R.marginG, "g"), R.buyG && row("طلای خریداری‌شده از مشتری", R.buyG, "g", "به عیار ۷۵۰"), R.buyGg && row("خرید به حساب گرمی مشتری (بدهی گرمی)", -R.buyGg, "g"), R.meltBuyG && row("آبشده‌ی خریداری‌شده", R.meltBuyG, "g"), R.meltSellG && row("آبشده‌ی فروخته‌شده", -R.meltSellG, "g")].filter(Boolean).join("");
+  return `<section class="card hero"><small>${word(L.totalR)} کل این بازه (ریالی + طلایی)</small><b class="${L.totalR < 0 ? "dr" : ""}">${L.totalR < 0 ? `<bdi dir="ltr">−${fa(-L.totalR)}</bdi> <small>ریال</small>` : moneyC(L.totalR)}</b><span>برابر <bdi dir="ltr">${L.totalG < 0 ? "−" : ""}${gr(Math.abs(L.totalG))}</bdi> گرم طلای ۱۸ عیار</span></section>
+    <section class="card"><h2>سود و زیان ریالی</h2>${rRows}<div class="kv big"><span>${word(L.r)} ریالی</span><b>${sg(L.r, "r")}<small class="sub">برابر ${sg(L.rInG, "g")}</small></b></div></section>
+    <section class="card"><h2>سود و زیان طلایی</h2>${gRows}<div class="kv big"><span>${word(L.g)} طلایی</span><b>${sg(L.g, "g")}<small class="sub">برابر ${sg(L.gInR, "r")}</small></b></div>
+      <p class="note">طلای خریداری‌شده سود طلایی است و پولی که برایش داده شده از سود ریالی کم شده. تبدیل ریال و گرم با میانگین قیمت ${R.price ? fa(r0(R.price)) + " ریال" : "این بازه"}.</p></section>`;
+}
 function reportView() {
   const k = S.rk || "d", off = S.ro || 0, P = period(k, off), R = report(st(), P.s, P.e), users = Object.fromEntries(DB.all("users").map(u => [u.name, u.role]));
   const ppl = Object.entries(R.people).sort((a, b) => b[1].totalG - a[1].totalG);
   const fxl = (o) => Object.entries(o).filter(([, v]) => v).map(([c, v]) => `${fxFmt(c, v)} ${fxName(c)}`).join("، ") || "—";
   shell("سود و گزارش", `<div class="seg wide">${[["d", "روزانه"], ["w", "هفتگی"], ["m", "ماهانه"]].map(([x, t]) => `<button data-act="rk" data-k="${x}" class="${k === x ? "on" : ""}">${t}</button>`).join("")}</div>
     <div class="pnav"><button class="btn sm" data-act="ro" data-n="-1">قبلی</button><b>${P.label}</b><button class="btn sm" data-act="ro" data-n="1"${off >= 0 ? " disabled" : ""}>بعدی</button></div>
-    <section class="card hero"><small>سود خالص (سود فروش منهای هزینه‌ها)</small><b class="${R.netR < 0 ? "cr" : ""}">${moneyC(R.netR)}</b><span>${cnt(R.netG, "g")} گرم طلای ۱۸ عیار</span></section>
+    ${plHTML(R)}
     <section class="card"><h2>به تفکیک فروشنده و مدیر</h2>${ppl.length ? `<div class="tscroll"><table class="items app"><thead><tr><th>نام</th><th>فاکتور</th><th>فروش ریالی</th><th>فروش گرمی</th><th>سود ریالی</th><th>سود گرمی</th><th>جمع سود (گرم)</th></tr></thead>
       <tbody>${ppl.map(([n, x]) => `<tr><td>${esc(n)}${users[n] === "owner" ? " <small>(مدیر)</small>" : ""}</td><td>${fa(x.n)}</td><td>${fa(x.saleR)}</td><td>${gr(x.saleG)}</td><td>${fa(x.marginR)}</td><td>${gr(x.marginG)}</td><td><b>${gr(x.totalG)}</b></td></tr>`).join("")}</tbody></table></div>` : `<p class="empty">در این بازه فاکتوری نیست.</p>`}</section>
-    <section class="card"><h2>فروش و سود</h2><div class="kv"><span>تعداد فاکتور</span><b>${fa(R.n)}</b></div><div class="kv"><span>فروش ریالی</span><b>${money(R.saleR)}</b></div><div class="kv"><span>فروش گرمی (عمده)</span><b>${gr(R.saleG)} گرم</b></div>
+    <section class="card"><h2>فروش و سود فروش</h2><div class="kv"><span>تعداد فاکتور</span><b>${fa(R.n)}</b></div><div class="kv"><span>فروش ریالی</span><b>${money(R.saleR)}</b></div><div class="kv"><span>فروش گرمی (عمده)</span><b>${gr(R.saleG)} گرم</b></div>
       <div class="kv"><span>سود فروش ریالی</span><b>${money(R.marginR)}</b></div><div class="kv"><span>سود فروش گرمی</span><b>${gr(R.marginG)} گرم</b></div>
-      <div class="kv big"><span>جمع سود</span><b>${money(R.profitR)}<small class="sub">${gr(R.profitG)} گرم</small></b></div>
+      <div class="kv big"><span>جمع سود فروش</span><b>${money(R.profitR)}<small class="sub">${gr(R.profitG)} گرم</small></b></div>
       ${R.noCost ? `<p class="note">${fa(R.noCost)} قلم «اجرت خرید» نداشت؛ کل اجرتش سود حساب شد.</p>` : ""}</section>
     <section class="card"><h2>طلا، ارز و پول</h2><div class="kv"><span>خرید از مشتری</span><b>${gr(R.buyG)} گرم · ${money(R.buyR)}</b></div><div class="kv"><span>کالای دریافتی از تأمین‌کننده</span><b>${gr(R.recvG)} گرم</b></div>
       <div class="kv"><span>آبشده</span><b>دریافت ${gr(R.meltIn)} · پرداخت ${gr(R.meltOut)} گرم</b></div>${R.meltBuyR || R.meltSellR ? `<div class="kv"><span>خرید آبشده</span><b>${gr(R.meltBuyG)} گرم · ${money(R.meltBuyR)}</b></div><div class="kv"><span>فروش آبشده</span><b>${gr(R.meltSellG)} گرم · ${money(R.meltSellR)}</b></div>` : ""}<div class="kv"><span>متفرقه</span><b>دریافت ${gr(R.miscIn)} · پرداخت ${gr(R.miscOut)} گرم</b></div>
@@ -851,6 +881,8 @@ document.addEventListener("click", async e => {
     case "pclear": onPick && onPick(""); $("#pp").outerHTML = partyPicker(""); bindPartyPicker(onPick); break;
     case "pnew": S.pickReturn = location.hash; go("#/party/new/edit?name=" + encodeURIComponent(($("#pq") || {}).value || "")); break;
     case "addrow": { const sec = b.dataset.s, row = blankRow(sec), dd = b.dataset.d; if (dd) Object.assign(row, dd === "g" ? { mode: "g", dir: "in" } : { mode: "r", dir: dd }); S.inv[sec].push(row); paintSec(sec); const L = $$(`#sec-${sec} .line`); if (L.length) { L[L.length - 1].scrollIntoView({ block: "center", behavior: "smooth" }); const x = $("input,select", L[L.length - 1]); if (x && sec !== "sale") x.focus({ preventScroll: true }); } break; }
+    case "addmodel": { const l = S.inv.recv[+b.dataset.i]; l.models.push({ size: "", qty: 1, weight: "" }); paintSec("recv"); const L = $$(`#sec-recv .line[data-i="${b.dataset.i}"] [name=m_size]`); if (L.length) L[L.length - 1].focus(); break; }
+    case "delmodel": S.inv.recv[+b.dataset.i].models.splice(+b.dataset.m, 1); paintSec("recv"); break;
     case "delrow": S.inv[b.dataset.s].splice(+b.dataset.i, 1); paintSec(b.dataset.s); break;
     case "addvar": S.vars.push({ id: DB.newId(), size: "", weight: "", open: "" }); $("#vars").innerHTML = varsHTML(); break;
     case "delvar": S.vars.splice(+b.dataset.i, 1); $("#vars").innerHTML = varsHTML(); break;
