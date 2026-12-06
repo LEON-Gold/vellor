@@ -606,3 +606,8 @@ body { font-size: 15px; letter-spacing: 0; -webkit-font-smoothing: antialiased; 
   .paper.pg .paper-in { height: calc(var(--ph) - 1mm); }
   .paper.pg { break-after: page; page-break-after: always; } .paper.pg:last-child { break-after: auto; page-break-after: auto; }
 }
+
+/* VIP customers and the debts list in the report */
+.tag.vip { background: color-mix(in srgb, var(--gold) 22%, transparent); color: var(--accent); font-weight: 800; letter-spacing: .04em; margin-inline-start: 6px; }
+.debts .debt { border-bottom: 1px solid var(--line); } .debts .debt .row { border: 0; padding-bottom: 0; }
+.debts .from { margin: 0 0 8px; padding: 0 16px; font-size: 12px; color: var(--muted); } .debts .from a { color: var(--accent); }

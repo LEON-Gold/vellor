@@ -312,7 +312,9 @@ function partyPicker(pid) {
 // every party in one menu, by kind (owner 2026-12-06: «طرف حساب رو … منو بذار براش»)
 function partyMenu() {
   const P = DB.all("parties").sort((a, b) => a.name.localeCompare(b.name, "fa"));
+  const V = P.filter(p => p.vip);
   return `<label class="f wide pmenu" style="margin-bottom:10px"><span>انتخاب از فهرست طرف‌حساب‌ها</span><select id="psel"><option value="">— انتخاب کنید (${fa(P.length)} طرف‌حساب) —</option>
+    ${V.length ? `<optgroup label="VIP">${V.map(p => `<option value="${p.id}">★ ${esc(p.name)}${p.phone ? " · " + esc(faDigits(p.phone)) : ""}</option>`).join("")}</optgroup>` : ""}
     ${Object.entries(KIND).map(([k, t]) => { const L = P.filter(p => kindOf(p) === k); return L.length ? `<optgroup label="${t}">${L.map(p => `<option value="${p.id}">${esc(p.name)}${p.phone ? " · " + esc(faDigits(p.phone)) : ""}</option>`).join("")}</optgroup>` : ""; }).join("")}
     <option value="+">+ طرف‌حساب جدید</option></select></label>`;
 }
@@ -466,18 +468,20 @@ function paginate(tailHTML) {
 
 
 // ---------- parties ----------
+// what a party has bought in all (rial sales on their invoices)
+const bought = id => DB.all("invoices").filter(i => i.partyId === id).reduce((a, i) => a + invCalc(i).saleR, 0);
 function partiesView() {
   const inv = DB.all("invoices"), pay = DB.all("payments"), q = (S.pq || "").trim(), f = S.pf || "all", k = S.pk || "all";
   const L = DB.all("parties").map(p => ({ p, b: balance(p.id, inv, pay, p) }))
-    .filter(({ p, b }) => (!q || (p.name + " " + (p.phone || "") + " " + (p.nid || "")).includes(latin(q)) || p.name.includes(q)) && (k === "all" || kindOf(p) === k)
+    .filter(({ p, b }) => (!q || (p.name + " " + (p.phone || "") + " " + (p.nid || "")).includes(latin(q)) || p.name.includes(q)) && (k === "all" || (k === "vip" ? !!p.vip : kindOf(p) === k))
       && (f === "all" || (f === "dr" ? b.r > 0 || b.g > 0.0005 : f === "cr" ? b.r < 0 || b.g < -0.0005 : !b.r && Math.abs(b.g) < 0.0005)))
     .sort((a, b) => S.ps === "new" ? b.p.u - a.p.u : S.ps === "big" ? Math.abs(b.b.r) - Math.abs(a.b.r) : a.p.name.localeCompare(b.p.name, "fa"));
   shell("طرف‌حساب‌ها", `<div class="filters"><input id="pq" type="search" placeholder="نام، تلفن یا کد ملی" value="${esc(q)}">
-    <div class="seg">${[["all", "همه"], ["retail", "مشتری تک"], ["colleague", "همکار"], ["supplier", "تأمین‌کننده"]].map(([x, t]) => `<button data-act="pkind" data-k="${x}" class="${k === x ? "on" : ""}">${t}</button>`).join("")}</div>
+    <div class="seg">${[["all", "همه"], ["vip", "VIP"], ["retail", "مشتری تک"], ["colleague", "همکار"], ["supplier", "تأمین‌کننده"]].map(([x, t]) => `<button data-act="pkind" data-k="${x}" class="${k === x ? "on" : ""}">${t}</button>`).join("")}</div>
     <div class="seg">${[["all", "همه"], ["dr", "بدهکار"], ["cr", "بستانکار"], ["zero", "تسویه"]].map(([x, t]) => `<button data-act="pfilt" data-k="${x}" class="${f === x ? "on" : ""}">${t}</button>`).join("")}</div>
     <select id="ps" aria-label="ترتیب"><option value="az">ترتیب الفبا</option><option value="new"${S.ps === "new" ? " selected" : ""}>تازه‌ترین</option><option value="big"${S.ps === "big" ? " selected" : ""}>بیشترین مانده</option></select></div>
     <div class="quick"><a class="btn" href="#/party/new/edit">+ طرف‌حساب جدید</a><a class="btn ghost" href="#/fill">ثبت پیام مشتری</a></div>
-    ${L.length ? `<div class="list">${L.map(({ p, b }) => `<a class="row" href="#/party/${p.id}"><span class="t">${esc(p.name)}<em class="tag">${KIND[kindOf(p)]}</em></span><span class="s">${esc(faDigits(p.phone || ""))}</span><span class="v">${balParts(b)}</span></a>`).join("")}</div>` : `<p class="empty">طرف‌حسابی پیدا نشد.</p>`}`);
+    ${L.length ? `<div class="list">${L.map(({ p, b }) => `<a class="row" href="#/party/${p.id}"><span class="t">${esc(p.name)}${p.vip ? `<em class="tag vip">VIP</em>` : ""}<em class="tag">${KIND[kindOf(p)]}</em></span><span class="s">${esc(faDigits(p.phone || ""))}${k === "vip" ? " · خرید کل " + fa(bought(p.id)) + " ریال" : ""}</span><span class="v">${balParts(b)}</span></a>`).join("")}</div>` : `<p class="empty">طرف‌حسابی پیدا نشد.</p>`}`);
   const pq = $("#pq"); pq.oninput = () => { S.pq = pq.value; const c = pq.selectionStart; partiesView(); const n = $("#pq"); n.focus(); n.setSelectionRange(c, c); };
   $("#ps").onchange = e => { S.ps = e.target.value; partiesView(); };
 }
@@ -491,7 +495,7 @@ function statement(id) {
 function partyView(id) {
   const p = DB.get("parties", id); if (!p) return go("#/parties");
   const b = balance(id, DB.all("invoices"), DB.all("payments"), p), rows = statement(id).reverse();
-  shell(p.name, `<section class="card"><div class="balrow">${balParts(b)}</div><div class="kv"><span>نوع</span><b>${KIND[kindOf(p)]}</b></div>
+  shell(p.name, `<section class="card"><div class="balrow">${balParts(b)}</div><div class="kv"><span>نوع</span><b>${KIND[kindOf(p)]}${p.vip ? ` <em class="tag vip">VIP</em>` : ""}</b></div>
     ${p.phone ? `<div class="kv"><span>تلفن</span><a href="tel:${esc(digits(p.phone))}">${esc(faDigits(p.phone))}</a></div>` : ""}${p.nid ? `<div class="kv"><span>کد ملی</span><b>${faDigits(p.nid)}</b></div>` : ""}${p.address ? `<div class="kv"><span>نشانی</span><b>${esc(p.address)}</b></div>` : ""}${p.note ? `<div class="kv"><span>یادداشت</span><b>${esc(p.note)}</b></div>` : ""}
     ${p.idPhoto ? `<figure class="ph idcard"><img data-photo="${esc(p.idPhoto)}" alt="تصویر کارت ملی"><figcaption>کارت ملی</figcaption></figure>` : `<p class="note">تصویر کارت ملی ندارد.</p>`}</section>
     ${portalCard(p)}
@@ -568,7 +572,7 @@ function partyForm(id, params) {
   if (S.pfFor !== id) { S.pfFor = id; S.idPhoto = p.idPhoto || ""; }
   const fxOpen = (old && old.openFx) || {};
   shell(old ? "ویرایش طرف‌حساب" : "طرف‌حساب جدید", `<form id="pfm" class="stack" autocomplete="off"><section class="card"><div class="grid">
-    ${field("نام و نام خانوادگی", "name", p.name, { wide: 1, req: 1 })}${select("نوع", "kind", KIND, kindOf(p))}${field("موبایل", "phone", faDigits(p.phone || ""), { tel: 1 })}${field("کد ملی", "nid", faDigits(p.nid || ""), { tel: 1 })}
+    ${field("نام و نام خانوادگی", "name", p.name, { wide: 1, req: 1 })}${select("نوع", "kind", KIND, kindOf(p))}<label class="chk wide"><input type="checkbox" name="vip"${p.vip ? " checked" : ""}> مشتری VIP</label>${field("موبایل", "phone", faDigits(p.phone || ""), { tel: 1 })}${field("کد ملی", "nid", faDigits(p.nid || ""), { tel: 1 })}
     ${field("نشانی", "address", p.address, { wide: 1 })}${field("یادداشت", "note", p.note, { wide: 1 })}</div><p class="note">نوع (مشتری تک یا همکار) فقط برای خود شماست و روی فاکتور نمی‌آید؛ ردیف‌های فاکتور همکار پیش‌فرض گرمی است.</p></section>
     <section class="card"><h2>تصویر کارت ملی</h2><div id="idb">${idBox()}</div>
       <div class="quick"><button type="button" class="btn" data-act="cam">عکس با دوربین</button><input type="file" accept="image/*" capture="environment" id="idf" hidden><label class="btn ghost"><input type="file" accept="image/*" id="idg" hidden>از گالری</label>${S.idPhoto ? `<button type="button" class="btn ghost" data-act="rmid">حذف عکس</button>` : ""}</div></section>
@@ -586,7 +590,7 @@ function partyForm(id, params) {
     const dup = nid && DB.all("parties").find(x => x.nid === nid && x.id !== (old && old.id)); if (dup) return toast(`این کد ملی برای «${dup.name}» ثبت شده`, 1);
     const sg = (v, t) => (t === "cr" ? -1 : 1) * num(v);
     const open = f.openR ? { openR: r0(sg(f.openR.value, f.openRt.value)), openG: g3(sg(f.openG.value, f.openGt.value)), openFx: f.openFxK.value && num(f.openFxN.value) ? { [f.openFxK.value]: sg(f.openFxN.value, f.openFxT.value) } : {} } : {};
-    const rec = DB.save("parties", { ...(old || {}), name, kind: f.kind.value, phone, nid, address: f.address.value.trim(), note: f.note.value.trim(), idPhoto: S.idPhoto || "", ...open });
+    const rec = DB.save("parties", { ...(old || {}), name, kind: f.kind.value, vip: f.vip.checked, phone, nid, address: f.address.value.trim(), note: f.note.value.trim(), idPhoto: S.idPhoto || "", ...open });
     S.pfFor = null; toast("ذخیره شد");
     if (S.inv && S.pickReturn) { S.inv.partyId = rec.id; const h = S.pickReturn; S.pickReturn = null; go(h); } else go("#/party/" + rec.id); };
   hydratePhotos(f);
@@ -736,6 +740,27 @@ function moneyHTML(R) {
     ${by ? `<h3>به تفکیک روش</h3>${by}` : ""}
     <div class="kv big"><span>موجودی ریالی (همه‌ی ورود منهای همه‌ی خروج از اول)</span><b class="${till < 0 ? "dr" : ""}">${till < 0 ? `<bdi dir="ltr">−${fa(-till)}</bdi> <small>ریال</small>` : money(till)}</b></div></section>`;
 }
+// debts as of now (owner 2026-12-06: «چقدر بدهی داریم و از کدام فاکتورهاست»): who owes the shop and whom the shop owes, and
+// the invoices since that party's account was last settled (those make up what is open)
+function openDocs(p) {
+  const rows = statement(p.id); let r = r0(p.openR), g = g3(p.openG), from = 0;
+  rows.forEach((x, n) => { r += x.r; g = g3(g + x.g); if (Math.abs(r) < 1 && Math.abs(g) < 0.0005) from = n + 1; });
+  return { opening: from === 0 && (Math.abs(r0(p.openR)) >= 1 || Math.abs(g3(p.openG)) >= 0.0005), docs: rows.slice(from).filter(x => Math.abs(x.r) >= 1 || Math.abs(x.g) >= 0.0005) };
+}
+function debtsHTML() {
+  const inv = DB.all("invoices"), pay = DB.all("payments");
+  const L = DB.all("parties").map(p => ({ p, b: balance(p.id, inv, pay, p) })).filter(({ b }) => Math.abs(b.r) >= 1 || Math.abs(b.g) >= 0.0005);
+  const sum = f => L.reduce((a, { b }) => a + f(b), 0), oweR = sum(b => b.r > 0 ? b.r : 0), oweG = g3(sum(b => b.g > 0 ? b.g : 0)), weR = sum(b => b.r < 0 ? -b.r : 0), weG = g3(sum(b => b.g < 0 ? -b.g : 0));
+  const list = arr => arr.map(({ p, b }) => { const o = openDocs(p);
+    return `<div class="debt"><a class="row" href="#/party/${p.id}"><span class="t">${esc(p.name)}${p.vip ? `<em class="tag vip">VIP</em>` : ""}</span><span class="v">${balParts(b)}</span></a>
+      <p class="from">از ${o.opening ? "مانده‌ی قبلی، " : ""}${o.docs.map(x => x.href.startsWith("#/inv/") ? `<a href="${x.href}">${esc(faDigits(x.t))}</a>` : esc(faDigits(x.t))).join("، ") || "—"}</p></div>`; }).join("");
+  const dr = L.filter(({ b }) => b.r > 0 || b.g > 0.0005).sort((a, b) => b.b.r - a.b.r), cr = L.filter(({ b }) => b.r < 0 || b.g < -0.0005).sort((a, b) => a.b.r - b.b.r);
+  const tot = (r, g) => `${r ? fa(r) + " ریال" : ""}${r && g ? "<br>" : ""}${g ? gr(g) + " گرم" : ""}` || "—";
+  return `<section class="card debts"><h2>بدهی‌ها <small>تا امروز</small></h2>
+    <div class="kv big"><span>طلب ما از دیگران (بدهکاران)</span><b class="dr">${tot(oweR, oweG)}</b></div>${list(dr)}
+    <div class="kv big"><span>بدهی ما به دیگران (بستانکاران)</span><b class="cr">${tot(weR, weG)}</b></div>${list(cr)}
+    ${L.length ? "" : `<p class="empty">همه‌ی حساب‌ها تسویه است.</p>`}</section>`;
+}
 // how much gold went out in sales and came in from customers (owner 2026-12-06), by day inside a week or a month
 function goldHTML(R, k, P) {
   const days = Object.entries(R.byDay).filter(([, d]) => d.soldW || d.buyW).sort((a, b) => b[0] - a[0]);
@@ -750,7 +775,7 @@ function reportView() {
   const fxl = (o) => Object.entries(o).filter(([, v]) => v).map(([c, v]) => `${fxFmt(c, v)} ${fxName(c)}`).join("، ") || "—";
   shell("سود و گزارش", `<div class="seg wide">${[["d", "روزانه"], ["w", "هفتگی"], ["m", "ماهانه"]].map(([x, t]) => `<button data-act="rk" data-k="${x}" class="${k === x ? "on" : ""}">${t}</button>`).join("")}</div>
     <div class="pnav"><button class="btn sm" data-act="ro" data-n="-1">قبلی</button><b>${P.label}</b><button class="btn sm" data-act="ro" data-n="1"${off >= 0 ? " disabled" : ""}>بعدی</button></div>
-    ${plHTML(R)}${moneyHTML(R)}${goldHTML(R, k, P)}
+    ${plHTML(R)}${moneyHTML(R)}${debtsHTML()}${goldHTML(R, k, P)}
     <section class="card"><h2>به تفکیک فروشنده و مدیر</h2>${ppl.length ? `<div class="tscroll"><table class="items app"><thead><tr><th>نام</th><th>فاکتور</th><th>فروش ریالی</th><th>فروش گرمی</th><th>سود ریالی</th><th>سود گرمی</th><th>جمع سود (گرم)</th></tr></thead>
       <tbody>${ppl.map(([n, x]) => `<tr><td>${esc(n)}${users[n] === "owner" ? " <small>(مدیر)</small>" : ""}</td><td>${fa(x.n)}</td><td>${fa(x.saleR)}</td><td>${gr(x.saleG)}</td><td>${fa(x.marginR)}</td><td>${gr(x.marginG)}</td><td><b>${gr(x.totalG)}</b></td></tr>`).join("")}</tbody></table></div>` : `<p class="empty">در این بازه فاکتوری نیست.</p>`}</section>
     <section class="card"><h2>فروش و سود فروش</h2><div class="kv"><span>تعداد فاکتور</span><b>${fa(R.n)}</b></div><div class="kv"><span>فروش ریالی</span><b>${money(R.saleR)}</b></div><div class="kv"><span>فروش گرمی (عمده)</span><b>${gr(R.saleG)} گرم</b></div>

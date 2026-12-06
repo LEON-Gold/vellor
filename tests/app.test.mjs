@@ -347,6 +347,12 @@ try {
   check("report: Danial and the manager each on their own row", /دانیال/.test(rep) && /مدیر \(مدیر\)/.test(rep), rep.slice(0, 600));
   // retail: wage 120M − cost 96M (bought at 8%) + profit 92.4M = 116.4M; wholesale: sold at 5% what was bought at 8% → 12 g × −3% = −0.36 g
   check("money report: rial sales and purchases, money in and out, by method, the till", /گزارش مالی/.test(rep) && /فروش ریالی\s*۱٬۴۳۳٬۶۹۱٬۷۵۶/.test(rep) && /خرید ریالی از مشتری\s*۹۵۰٬۰۰۰٬۰۰۰/.test(rep) && /پول وارد شده/.test(rep) && /کارت به کارت\s*ورود ۴۰۰٬۰۰۰٬۰۰۰/.test(rep) && /موجودی ریالی/.test(rep), (rep.match(/گزارش مالی[\s\S]{0,600}/) || [""])[0]);
+  check("debts: what others owe and what the shop owes, each with the invoices it comes from", /بدهی‌ها/.test(rep) && /طلب ما از دیگران/.test(rep) && /بدهی ما به دیگران/.test(rep) && /مریم احمدی[\s\S]{0,120}از[^\n]*فاکتور ۱۰۰۲/.test(rep), (rep.match(/بدهی‌ها[\s\S]{0,500}/) || [""])[0]);
+  // VIP customers: marked on the party, a «VIP» tab on the parties page with what each has bought
+  await A(nav("#/party/" + M.id + "/edit") + T(200) + "document.querySelector('#pfm [name=vip]').checked=true;document.getElementById('pfm').requestSubmit();" + T(500));
+  const vp = await A(nav("#/parties") + click("[data-act=pkind][data-k=vip]") + T(300) + text);
+  check("VIP: marked, listed under the VIP tab with what she bought", (await A(recs("parties"))).find(p => p.id === M.id).vip === true && /مریم احمدی\s*VIP/.test(vp) && /خرید کل/.test(vp) && !/کارگاه/.test(vp), vp.slice(0, 400));
+  await A(click("[data-act=pkind][data-k=all]") + T(200) + nav("#/report") + T(500));
   check("gold amounts: 24 g sold, 10 g bought from customers", /مقدار طلا/.test(rep) && /فروش\s*۲۴ گرم/.test(rep) && /خرید از مشتری\s*۱۰ گرم/.test(rep), (rep.match(/مقدار طلا[\s\S]{0,200}/) || [""])[0]);
   check("weekly: a row for each day", /روز\s*فروش \(گرم\)/.test(await A(click("[data-act=rk][data-k=w]") + T(800) + text)));
   await A(click("[data-act=rk][data-k=d]") + T(800));
