@@ -116,7 +116,7 @@ export function period(kind, off, day = J.today()) { const P = period0(kind, off
 
 /** profit and the rest for days s..e, in total and for each person who made the invoices (seller or manager) */
 export function report(st, s, e) {
-  const R = { n: 0, saleR: 0, saleG: 0, marginR: 0, marginG: 0, buyR: 0, buyG: 0, buyGg: 0, soldW: 0, soldG: 0, soldQty: 0, buyW: 0, byDay: {}, meltIn: 0, meltOut: 0, meltBuyR: 0, meltSellR: 0, meltBuyG: 0, meltSellG: 0, miscIn: 0, miscOut: 0, fxIn: {}, fxOut: {}, expR: 0, expG: 0, inR: 0, outR: 0, noCost: 0, people: {}, recvG: 0 };
+  const R = { n: 0, saleR: 0, saleG: 0, marginR: 0, marginG: 0, buyR: 0, buyG: 0, buyGg: 0, soldW: 0, soldG: 0, soldQty: 0, buyW: 0, byDay: {}, byMethod: {}, meltIn: 0, meltOut: 0, meltBuyR: 0, meltSellR: 0, meltBuyG: 0, meltSellG: 0, miscIn: 0, miscOut: 0, fxIn: {}, fxOut: {}, expR: 0, expG: 0, inR: 0, outR: 0, noCost: 0, people: {}, recvG: 0 };
   let priceSum = 0, priceN = 0;
   for (const raw of st.invoices) {
     if (raw.day < s || raw.day > e) continue;
@@ -132,6 +132,7 @@ export function report(st, s, e) {
     for (const l of i.misc) R[l.dir === "in" ? "miscIn" : "miscOut"] += l.w750;
     for (const l of i.fx) { const o = l.dir === "in" ? R.fxIn : R.fxOut; o[l.cur] = (o[l.cur] || 0) + (+l.n || 0); }
     R.inR += i.paidIn; R.outR += i.paidOut;
+    for (const p of i.pays) { const k = p.method || "cash", M = R.byMethod[k] || (R.byMethod[k] = { in: 0, out: 0 }); M[p.dir === "out" ? "out" : "in"] += r0(p.amount); }
     const k = i.seller || "—", P = R.people[k] || (R.people[k] = { n: 0, saleR: 0, saleG: 0, marginR: 0, marginG: 0, totalG: 0 });
     P.n++; P.saleR += i.saleR; P.saleG += i.saleG; P.marginR += i.marginR; P.marginG += i.marginG; P.totalG += i.marginG + (pr ? i.marginR / pr : 0);
   }

@@ -694,6 +694,19 @@ function plHTML(R) {
     <section class="card"><h2>سود و زیان طلایی</h2>${gRows}<div class="kv big"><span>${word(L.g)} طلایی</span><b>${sg(L.g, "g")}<small class="sub">برابر ${sg(L.gInR, "r")}</small></b></div>
       <p class="note">طلای خریداری‌شده سود طلایی است و پولی که برایش داده شده از سود ریالی کم شده. تبدیل ریال و گرم با میانگین قیمت ${R.price ? fa(r0(R.price)) + " ریال" : "این بازه"}.</p></section>`;
 }
+// the money (owner 2026-12-06: «گزارش مالی»): rial sales and rial purchases, money in and out of the shop by way of paying,
+// what is left of it in the period, and the till since the first document
+function moneyHTML(R) {
+  const all = report(st(), 0, day()), till = all.inR - all.outR - all.expR, net = R.inR - R.outR - R.expR;
+  const kv = (t, v, c) => `<div class="kv"><span>${t}</span><b${c ? ` class="${c}"` : ""}>${money(v)}</b></div>`;
+  const by = Object.entries(R.byMethod).filter(([, x]) => x.in || x.out).map(([m, x]) => `<div class="kv"><span>${PAY[m] || m}</span><b>${x.in ? "ورود " + fa(x.in) : ""}${x.in && x.out ? " · " : ""}${x.out ? "خروج " + fa(x.out) : ""}</b></div>`).join("");
+  return `<section class="card"><h2>گزارش مالی</h2>
+    ${kv("فروش ریالی", R.saleR)}${R.meltSellR ? kv("فروش آبشده", R.meltSellR) : ""}${kv("خرید ریالی از مشتری", R.buyR)}${R.meltBuyR ? kv("خرید آبشده", R.meltBuyR) : ""}
+    <h3>پول</h3>${kv("پول وارد شده", R.inR, "cr")}${kv("پول خارج شده", R.outR, R.outR ? "dr" : "")}${R.expR ? kv("هزینه‌های مغازه (خروج)", R.expR, "dr") : ""}
+    <div class="kv big"><span>مانده‌ی پول این بازه</span><b class="${net < 0 ? "dr" : ""}">${net < 0 ? `<bdi dir="ltr">−${fa(-net)}</bdi> <small>ریال</small>` : money(net)}</b></div>
+    ${by ? `<h3>به تفکیک روش</h3>${by}` : ""}
+    <div class="kv big"><span>موجودی ریالی (همه‌ی ورود منهای همه‌ی خروج از اول)</span><b class="${till < 0 ? "dr" : ""}">${till < 0 ? `<bdi dir="ltr">−${fa(-till)}</bdi> <small>ریال</small>` : money(till)}</b></div></section>`;
+}
 // how much gold went out in sales and came in from customers (owner 2026-12-06), by day inside a week or a month
 function goldHTML(R, k, P) {
   const days = Object.entries(R.byDay).filter(([, d]) => d.soldW || d.buyW).sort((a, b) => b[0] - a[0]);
@@ -708,7 +721,7 @@ function reportView() {
   const fxl = (o) => Object.entries(o).filter(([, v]) => v).map(([c, v]) => `${fxFmt(c, v)} ${fxName(c)}`).join("، ") || "—";
   shell("سود و گزارش", `<div class="seg wide">${[["d", "روزانه"], ["w", "هفتگی"], ["m", "ماهانه"]].map(([x, t]) => `<button data-act="rk" data-k="${x}" class="${k === x ? "on" : ""}">${t}</button>`).join("")}</div>
     <div class="pnav"><button class="btn sm" data-act="ro" data-n="-1">قبلی</button><b>${P.label}</b><button class="btn sm" data-act="ro" data-n="1"${off >= 0 ? " disabled" : ""}>بعدی</button></div>
-    ${plHTML(R)}${goldHTML(R, k, P)}
+    ${plHTML(R)}${moneyHTML(R)}${goldHTML(R, k, P)}
     <section class="card"><h2>به تفکیک فروشنده و مدیر</h2>${ppl.length ? `<div class="tscroll"><table class="items app"><thead><tr><th>نام</th><th>فاکتور</th><th>فروش ریالی</th><th>فروش گرمی</th><th>سود ریالی</th><th>سود گرمی</th><th>جمع سود (گرم)</th></tr></thead>
       <tbody>${ppl.map(([n, x]) => `<tr><td>${esc(n)}${users[n] === "owner" ? " <small>(مدیر)</small>" : ""}</td><td>${fa(x.n)}</td><td>${fa(x.saleR)}</td><td>${gr(x.saleG)}</td><td>${fa(x.marginR)}</td><td>${gr(x.marginG)}</td><td><b>${gr(x.totalG)}</b></td></tr>`).join("")}</tbody></table></div>` : `<p class="empty">در این بازه فاکتوری نیست.</p>`}</section>
     <section class="card"><h2>فروش و سود فروش</h2><div class="kv"><span>تعداد فاکتور</span><b>${fa(R.n)}</b></div><div class="kv"><span>فروش ریالی</span><b>${money(R.saleR)}</b></div><div class="kv"><span>فروش گرمی (عمده)</span><b>${gr(R.saleG)} گرم</b></div>

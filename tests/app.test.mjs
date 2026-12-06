@@ -342,6 +342,7 @@ try {
   const rep = await A(nav("#/report") + text);
   check("report: Danial and the manager each on their own row", /دانیال/.test(rep) && /مدیر \(مدیر\)/.test(rep), rep.slice(0, 600));
   // retail: wage 120M − cost 96M (bought at 8%) + profit 92.4M = 116.4M; wholesale: sold at 5% what was bought at 8% → 12 g × −3% = −0.36 g
+  check("money report: rial sales and purchases, money in and out, by method, the till", /گزارش مالی/.test(rep) && /فروش ریالی\s*۱٬۴۳۳٬۶۹۱٬۷۵۶/.test(rep) && /خرید ریالی از مشتری\s*۹۵۰٬۰۰۰٬۰۰۰/.test(rep) && /پول وارد شده/.test(rep) && /کارت به کارت\s*ورود ۴۰۰٬۰۰۰٬۰۰۰/.test(rep) && /موجودی ریالی/.test(rep), (rep.match(/گزارش مالی[\s\S]{0,600}/) || [""])[0]);
   check("gold amounts: 24 g sold, 10 g bought from customers", /مقدار طلا/.test(rep) && /فروش\s*۲۴ گرم/.test(rep) && /خرید از مشتری\s*۱۰ گرم/.test(rep), (rep.match(/مقدار طلا[\s\S]{0,200}/) || [""])[0]);
   check("weekly: a row for each day", /روز\s*فروش \(گرم\)/.test(await A(click("[data-act=rk][data-k=w]") + T(800) + text)));
   await A(click("[data-act=rk][data-k=d]") + T(800));
