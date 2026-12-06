@@ -2,7 +2,7 @@
 import * as DB from "./store.js";
 import * as J from "./jalali.js";
 import { newSecret, unpackFill } from "./portal-crypto.js";
-import { num, digits, fa, gr, r0, g3, faDigits, lab, MITHQAL, FX, fxName, fxFmt, itemCalc, buyCalc, meltCalc, invCalc, normalize, addBal, balance, priceOn, period, report, stock, holdings, nidOk, cardOk, latin } from "./calc.js";
+import { num, digits, fa, gr, r0, g3, faDigits, lab, MITHQAL, pctOk, FX, fxName, fxFmt, itemCalc, buyCalc, meltCalc, invCalc, normalize, addBal, balance, priceOn, period, report, stock, holdings, nidOk, cardOk, latin } from "./calc.js";
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -230,7 +230,7 @@ function invFormView(id, params) {
       ${field("تاریخ", "date", dstr(I.day), { tel: 1 })}${field("قیمت هر گرم ۱۸ عیار (ریال)", "price", moneyIn(I.price), { num: 1 }).replace('class="num"', 'class="num money"')}
       ${field("مالیات بر ارزش افزوده (٪ اجرت و سود)", "tax", I.tax ? fa(I.tax, 2) : "", { num: 1 })}</div></section>
     <div id="secs">${Object.keys(SEC).map(secHTML).join("")}</div>
-    <section class="card addbar"><h2>افزودن ردیف</h2><div class="adds">${Object.entries(SEC).map(([k, v]) => `<button type="button" class="btn" data-act="addrow" data-s="${k}">${v.add}</button>`).join("")}</div></section>
+    <section class="card addbar"><h2>افزودن ردیف</h2><div class="adds">${Object.entries(SEC).map(([k, v]) => k === "melt" ? `<button type="button" class="btn" data-act="addrow" data-s="melt" data-d="in">+ خرید آبشده</button><button type="button" class="btn" data-act="addrow" data-s="melt" data-d="out">+ فروش آبشده</button><button type="button" class="btn" data-act="addrow" data-s="melt" data-d="g">+ آبشده به حساب گرمی</button>` : `<button type="button" class="btn" data-act="addrow" data-s="${k}">${v.add}</button>`).join("")}</div></section>
     <section class="card"><div class="grid">${field("تخفیف (ریال)", "discount", moneyIn(I.discount), { num: 1 }).replace('class="num"', 'class="num money"')}${field("توضیحات", "note", I.note, { wide: 1 })}</div></section>
     <section class="card who"><h2>ثبت‌کننده</h2><p class="note">چه کسی این فاکتور را زد؛ روی فاکتور و چاپ نمی‌آید، فقط در گزارش.</p>${select("", "seller", Object.fromEntries([["", "— انتخاب —"]].concat(people.map(u => [u.name, u.name + (u.role === "owner" ? " (مدیر)" : "")]))), I.seller)}</section></div>
     <aside class="inv-side"><section class="card totals" id="tot"></section>
@@ -299,6 +299,7 @@ function saveInvoice(old) {
   if (!I.seller) return toast("ثبت‌کننده را انتخاب کنید (پایین فاکتور)", 1);
   const rows = C.items.length + C.buys.length + C.melt.length + C.misc.length + C.fx.length + C.pays.length;
   if (!rows) return toast("دست‌کم یک ردیف بنویسید", 1);
+  if (C.items.some(l => !pctOk(l.wage) || !pctOk(l.profit) || !pctOk(l.costWage))) return toast("درصد اجرت و سود باید کمتر از ۱۰۰ باشد", 1);
   if (!(I.price > 0) && (C.items.some(l => l.mode === "r") || C.buys.some(l => l.mode === "r" && !(+l.price > 0)) || C.melt.some(l => l.mode === "r" && !(+l.price > 0)))) return toast("قیمت هر گرم را بنویسید", 1);
   for (const p of C.pays) if (p.rcpt) { if (p.rcpt.card && !cardOk(p.rcpt.card)) return toast("شماره کارت درست نیست (۱۶ رقم)", 1); if (p.rcpt.nid && !nidOk(p.rcpt.nid)) return toast("کد ملی صاحب کارت درست نیست", 1); }
   for (const l of I.recv) if (+l.weight > 0 && !l.productId && l.code && DB.all("products").some(p => p.code === l.code)) return toast(`کد ${faDigits(l.code)} قبلاً هست؛ یا خالی بگذارید یا از «به کدام کالا اضافه شود» انتخابش کنید`, 1);
@@ -839,7 +840,7 @@ document.addEventListener("click", async e => {
     case "pick": onPick && onPick(id); $("#pp").outerHTML = partyPicker(id); if (S.inv && $("#inv")) { const m = defMode(); for (const l of S.inv.sale) if (!(+l.weight > 0)) l.mode = m; paintSec("sale"); } break;
     case "pclear": onPick && onPick(""); $("#pp").outerHTML = partyPicker(""); bindPartyPicker(onPick); break;
     case "pnew": S.pickReturn = location.hash; go("#/party/new/edit?name=" + encodeURIComponent(($("#pq") || {}).value || "")); break;
-    case "addrow": { const sec = b.dataset.s; S.inv[sec].push(blankRow(sec)); paintSec(sec); const L = $$(`#sec-${sec} .line`); if (L.length) { L[L.length - 1].scrollIntoView({ block: "center", behavior: "smooth" }); const x = $("input,select", L[L.length - 1]); if (x && sec !== "sale") x.focus({ preventScroll: true }); } break; }
+    case "addrow": { const sec = b.dataset.s, row = blankRow(sec), dd = b.dataset.d; if (dd) Object.assign(row, dd === "g" ? { mode: "g", dir: "in" } : { mode: "r", dir: dd }); S.inv[sec].push(row); paintSec(sec); const L = $$(`#sec-${sec} .line`); if (L.length) { L[L.length - 1].scrollIntoView({ block: "center", behavior: "smooth" }); const x = $("input,select", L[L.length - 1]); if (x && sec !== "sale") x.focus({ preventScroll: true }); } break; }
     case "delrow": S.inv[b.dataset.s].splice(+b.dataset.i, 1); paintSec(b.dataset.s); break;
     case "addvar": S.vars.push({ id: DB.newId(), size: "", weight: "", open: "" }); $("#vars").innerHTML = varsHTML(); break;
     case "delvar": S.vars.splice(+b.dataset.i, 1); $("#vars").innerHTML = varsHTML(); break;

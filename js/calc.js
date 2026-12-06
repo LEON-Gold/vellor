@@ -24,18 +24,24 @@ export const fxName = k => (FX[k] || { n: k }).n;
 export const fxFmt = (k, n) => fa(n, (FX[k] || { d: 2 }).d);
 
 // ---------- one invoice line by line ----------
-/** goods: out = sold to the party, in = received from them (a supplier's work, into stock). Rial mode prices it at the gram
- *  price (gold, then wage on gold, profit on gold + wage, tax on wage + profit); gram mode is weight + wage in 750 grams. */
+/** a percentage added the way the shop's Casio DS-3B adds it (owner 2026-12-06): amount ÷ (1 − p/100), not × (1 + p/100).
+ *  Several percentages go one after another, each on the result before it; nothing is rounded until the end. */
+export const addPct = (a, p) => { p = +p || 0; return p > 0 && p < 100 ? a / (1 - p / 100) : a; };
+export const pctOk = p => !(+p >= 100) && !(+p < 0);
+/** goods: out = sold to the party, in = received from them (a supplier's work, into stock). Rial mode: gold = weight × gram
+ *  price, then the wage % and then the profit % each added on the result before it (Casio-style); tax on wage + profit.
+ *  Gram mode: weight in 750 grams with the wage % added the same way. Only the final figures are rounded. */
 export function itemCalc(l, price, taxPct) {
   const q = Math.max(1, r0(l.qty) || 1), w = to750(l.weight, l.karat);
   if (l.mode === "g") {
-    const total = g3(w * (1 + (+l.wage || 0) / 100)), margin = l.dir === "out" ? g3(w * ((+l.wage || 0) - (+l.costWage || 0)) / 100) : 0;
-    return { ...l, qty: q, w750: w, totalG: total, amount: 0, marginG: margin, marginR: 0 };
+    const total = addPct(w, l.wage), margin = l.dir === "out" ? total - addPct(w, l.costWage) : 0;
+    return { ...l, qty: q, w750: w, totalG: g3(total), amount: 0, marginG: g3(margin), marginR: 0 };
   }
-  const gold = r0(w * price), wage = r0(gold * (+l.wage || 0) / 100);
-  if (l.dir === "in") return { ...l, qty: q, w750: w, gold, wageR: wage, profitR: 0, tax: 0, amount: gold + wage, marginR: 0, marginG: 0 };
-  const profit = r0((gold + wage) * (+l.profit || 0) / 100), tax = r0((wage + profit) * (+taxPct || 0) / 100), cost = r0(gold * (+l.costWage || 0) / 100);
-  return { ...l, qty: q, w750: w, gold, wageR: wage, profitR: profit, tax, amount: gold + wage + profit + tax, marginR: profit + wage - cost, marginG: 0 };
+  const G = w * price, A1 = addPct(G, l.wage), gold = r0(G);
+  if (l.dir === "in") { const amount = r0(A1); return { ...l, qty: q, w750: w, gold, wageR: amount - gold, profitR: 0, tax: 0, amount, marginR: 0, marginG: 0 }; }
+  const A2 = addPct(A1, l.profit), T = (A2 - G) * (+taxPct || 0) / 100, amount = r0(A2 + T), wage = r0(A1) - gold, profit = r0(A2) - r0(A1);
+  const cost = addPct(G, l.costWage) - G;
+  return { ...l, qty: q, w750: w, gold, wageR: wage, profitR: profit, tax: amount - r0(A2), amount, marginR: r0(A2 - G - cost), marginG: 0 };
 }
 /** old gold bought from a customer: by weight, paid in rials at a gram price, or credited in grams */
 export function buyCalc(l, price) {

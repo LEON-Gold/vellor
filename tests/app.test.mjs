@@ -121,7 +121,9 @@ try {
   await A(nav("#/inv/new?party=" + SUP.id) + click("[data-act=addrow][data-s=recv]") + T(300));
   await A(set("#sec-recv [name=desc]", "النگو فیوژن") + set("#sec-recv [name=cat]", "bangle") + set("#sec-recv [name=size]", "60") + set("#sec-recv [name=qty]", "3") + set("#sec-recv [name=weight]", "36") + set("#sec-recv [name=wage]", "8") + T(200));
   check("receiving from a supplier is in grams by default", await A("return document.querySelector('#sec-recv [name=mode]').value==='g'"));
-  check("the shop owes the supplier 38.88 g", /۳۸٫۸۸ گرم بستانکار/.test(await A("return document.getElementById('tot').innerText")), await A("return document.getElementById('tot').innerText"));
+  { const C = await import("../js/calc.js"), x = C.itemCalc({ dir: "out", mode: "r", weight: 10, karat: 18, wage: 12, profit: 7 }, 260000000, 0);
+    check("Casio DS-3B: 2,600,000,000 ÷ 0.88 ÷ 0.93 = 3,176,930,596 (rounded only at the end)", x.amount === 3176930596 && x.gold + x.wageR + x.profitR === x.amount, JSON.stringify(x)); }
+  check("the shop owes the supplier 36 ÷ 0.92 = 39.13 g (Casio %)", /۳۹٫۱۳ گرم بستانکار/.test(await A("return document.getElementById('tot').innerText")), await A("return document.getElementById('tot').innerText"));
   check("the one signed in is the default «ثبت‌کننده»", await A("return document.querySelector('#inv [name=seller]').value==='مدیر'"));
   await A(set("#inv [name=seller]", "") + "document.getElementById('inv').requestSubmit();" + T(600));
   const R1 = (await A(recs("invoices")))[0];
@@ -146,7 +148,7 @@ try {
   await A(set("#inv [name=seller]", "دانیال") + T(200));
   // 1,200,000,000 gold + 120,000,000 wage + 92,400,000 profit − 950,000,000 old gold − 400,000,000 paid = 62,400,000
   const tot = await A("return document.getElementById('tot').innerText");
-  check("one invoice: sale − old gold − card payment = 62,400,000 owed", /۶۲٬۴۰۰٬۰۰۰ ریال بدهکار/.test(tot), tot);
+  check("one invoice: 1,200,000,000 ÷ 0.9 ÷ 0.93 − old gold − card = 83,691,756 owed", /۸۳٬۶۹۱٬۷۵۶ ریال بدهکار/.test(tot), tot);
   await A.shot("04-invoice.png");
   await A("document.getElementById('inv').requestSubmit();" + T(600));
   const I2 = (await A(recs("invoices"))).find(i => i.partyId === M.id);
@@ -157,10 +159,10 @@ try {
   await A(nav("#/inv/new?party=" + COL.id) + click("[data-act=addrow][data-s=sale]") + T(200));
   check("a colleague's rows default to grams", await A("return document.querySelector('#sec-sale [name=mode]').value==='g'"));
   await A(`{const s=document.querySelector('#sec-sale [name=prod]');s.value='${PR.id}|${vid}';s.dispatchEvent(new Event('change',{bubbles:true}))}` + T(300) + set("#sec-sale [name=wage]", "5"));
-  await A(click("[data-act=addrow][data-s=melt]") + T(200) + set("#sec-melt [name=weight]", "5") + set("#sec-melt [name=labName]", "آزمایشگاه نمونه"));
+  await A(click("[data-act=addrow][data-s=melt][data-d=g]") + T(200) + set("#sec-melt [name=weight]", "5") + set("#sec-melt [name=labName]", "آزمایشگاه نمونه"));
   await A(click("[data-act=addrow][data-s=fx]") + T(200) + set("#sec-fx [name=cur]", "usd") + set("#sec-fx [name=n]", "100") + set("#inv [name=seller]", "مدیر") + T(200));
   const tot2 = await A("return document.getElementById('tot').innerText");
-  check("wholesale: 12.6 g − 5 g melt = 7.6 g owed, 100 dollars to his credit", /۷٫۶ گرم بدهکار/.test(tot2) && /۱۰۰ دلار بستانکار/.test(tot2), tot2);
+  check("wholesale: 12 ÷ 0.95 − 5 g melt = 7.632 g owed, 100 dollars to his credit", /۷٫۶۳۲ گرم بدهکار/.test(tot2) && /۱۰۰ دلار بستانکار/.test(tot2), tot2);
   await A("document.getElementById('inv').requestSubmit();" + T(600));
   const st2 = await A(nav("#/products") + text);
   check("stock 2 pieces → «سفارش بدهید» warning; melt 5 g, old gold 10 g, 100 dollars", /موجودی کم/.test(st2) && /۵ گرم/.test(st2) && /۱۰ گرم/.test(st2) && /۱۰۰ دلار/.test(st2), st2.slice(0, 500));
@@ -324,7 +326,7 @@ try {
   const rep = await A(nav("#/report") + text);
   check("report: Danial and the manager each on their own row", /دانیال/.test(rep) && /مدیر \(مدیر\)/.test(rep), rep.slice(0, 600));
   // retail: wage 120M − cost 96M (bought at 8%) + profit 92.4M = 116.4M; wholesale: sold at 5% what was bought at 8% → 12 g × −3% = −0.36 g
-  check("profit: 116,400,000 rials, and the wholesale sale below its cost wage shows −0.36 g", /۱۱۶٬۴۰۰٬۰۰۰/.test(rep) && /−۰٫۳۶/.test(rep));
+  check("profit: 129,343,930 rials, and the wholesale sale below its cost wage shows −0.412 g", /۱۲۹٬۳۴۳٬۹۳۰/.test(rep) && /−۰٫۴۱۲/.test(rep), rep.slice(0, 900));
   check("melt and dollars in the report", /دریافت ۵ · پرداخت ۲ گرم/.test(rep) && /فروش آبشده ۲ گرم · ۲۰۰٬۰۰۰٬۰۰۰/.test(rep.replace(/\n/g, " ")) && /۱۰۰ دلار/.test(rep), rep.slice(0, 800));
   await A.shot("07-report.png");
   if (SHOTS) { await A(`location.hash="#/";${T(900)}`); await A.shot("01-home.png"); }
