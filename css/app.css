@@ -679,3 +679,9 @@ body { font-size: 15px; letter-spacing: 0; -webkit-font-smoothing: antialiased; 
 .inv-form .addbar .btn::before { content: "+"; font-size: 19px; font-weight: 800; line-height: 1; color: var(--accent); margin-inline-end: 2px; }
 .inv-form .addbar .btn.on::before { content: "✓"; font-size: 15px; }
 .inv-form .addbar .btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+/* the add bar in colour so it stands out (owner 2026-12-07: «رنگش رو عوض کن که بیشتر دیده بشه»): gold buttons; added ones turn quiet with ✓ */
+.inv-form .addbar { background: color-mix(in srgb, var(--accent) 12%, var(--bg)); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 16px; padding: 10px 12px 12px; margin: 0; }
+.inv-form .addbar .btn { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); box-shadow: 0 2px 6px color-mix(in srgb, var(--accent) 35%, transparent); }
+.inv-form .addbar .btn::before { color: var(--accent-ink); }
+.inv-form .addbar .btn.on { background: var(--surface); border-color: var(--accent); color: var(--accent); box-shadow: none; }
+.inv-form .addbar .btn.on::before { color: var(--accent); }
