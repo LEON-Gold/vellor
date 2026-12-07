@@ -468,7 +468,14 @@ try {
     check("the right password: signed in as Danial, the shop's invoices are here, in sync", /فاکتور/.test(et) && (await E(recs("invoices"))).length > 3 && (await E("return __vellor.DB.info().connected")) && (await E("return localStorage.getItem('vellor.user')")) === dan.id, et.slice(0, 200));
     await E("localStorage.setItem('vellor.user','null'); localStorage.removeItem('vellor.user'); __vellor.render();" + T(300) + set("#lg [name=p]", "1234") + "await __vellor.DB.sync(); await __vellor.DB.sync();" + T(800));
     check("the sign-in page is not repainted by a sync while a password is typed (owner 2026-12-07)", (await E("return document.querySelector('#lg [name=p]') && document.querySelector('#lg [name=p]').value")) === "1234");
-    check("it remembers the last user who signed in", (await E("return document.querySelector('#lg [name=u]').value")) === dan.id); }
+    check("it remembers the last user who signed in", (await E("return document.querySelector('#lg [name=u]').value")) === dan.id);
+    await E("document.querySelector('#lg [name=p]').value='';" + "for (const k of ['9','9','9','9']) document.querySelector('#lg .pad [data-k=\"'+k+'\"]').click();" + T(900));
+    check("the number pad: a wrong PIN does not sign in", !(await E("return localStorage.getItem('vellor.user')")));
+    await E("document.querySelector('#lg .go').click();" + T(2500));
+    check("pressing «ورود» with a wrong PIN says so and clears the dots", /رمز درست نیست/.test(await E("return document.querySelector('#lg .err').innerText")) && (await E("return document.querySelectorAll('#lg .dots i.on').length")) === 0);
+    if (process.env.SHOT_DIR) { await E("document.documentElement.dataset.theme='dark'"); await E.shot("login-dark.png"); await E("document.documentElement.dataset.theme='light';" + T(400)); await E.shot("login-light.png"); }
+    await E("for (const k of ['1','2','3','4']) document.querySelector('#lg .pad [data-k=\"'+k+'\"]').click();" + T(1500));
+    check("the number pad: the right PIN signs in by itself", (await E("return localStorage.getItem('vellor.user')")) === dan.id); }
   check("no page errors", errors.length === 0, errors.join(" | "));
 } finally { ws.close(); chrome.kill(); site.close(); gh.close(); }
 process.exit(fails ? 1 : 0);

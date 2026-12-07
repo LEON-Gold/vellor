@@ -652,3 +652,28 @@ body { font-size: 15px; letter-spacing: 0; -webkit-font-smoothing: antialiased; 
 .retck b { display: block; font-size: 13.5px; } .retck small { display: block; color: var(--muted); font-size: 12px; line-height: 1.6; }
 .line.isret { background: color-mix(in srgb, var(--dr) 7%, transparent); border-radius: 12px; }
 .tag.ret { background: color-mix(in srgb, var(--dr) 16%, transparent); color: var(--dr); margin-inline-start: 6px; }
+
+/* sign-in: people tiles + number pad (owner 2026-12-07) */
+.gate.login { gap: 14px; }
+.gate.login .brand b { color: var(--accent); font-size: 22px; }
+.gate.login .card { padding: 18px 16px 16px; gap: 14px; }
+.gate.login .card h2 { text-align: center; color: var(--muted); font-weight: 600; font-size: 13px; margin: 0; }
+.pwho { display: flex; gap: 8px; overflow-x: auto; justify-content: center; flex-wrap: wrap; }
+.pu { display: grid; justify-items: center; gap: 2px; min-width: 76px; padding: 10px 8px 8px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface2); color: var(--ink); font: inherit; cursor: pointer; transition: border-color .15s, background .15s; }
+.pu i { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 17px; background: var(--accent-soft); color: var(--accent); }
+.pu b { font-size: 13px; font-weight: 700; } .pu small { font-size: 11px; }
+.pu.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent) inset; }
+.pu.on i { background: var(--accent); color: var(--accent-ink); }
+.pin { display: grid; justify-items: center; gap: 4px; min-height: 52px; }
+.dots { display: flex; gap: 14px; direction: ltr; padding-top: 6px; }
+.dots i { width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid var(--accent); transition: background .12s, transform .12s; }
+.dots i.on { background: var(--accent); transform: scale(1.08); }
+.pin .err { margin: 0; min-height: 20px; font-size: 13px; color: var(--dr); }
+#lg.bad .dots { animation: shake .35s; }
+@keyframes shake { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
+.pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.pad button { height: 58px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface2); color: var(--ink); font: 600 22px/1 Vazirmatn, Tahoma, sans-serif; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.pad button:active { transform: scale(.96); background: var(--accent-soft); }
+.pad button[data-k="back"] { font-size: 20px; color: var(--muted); }
+.pad .go { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-size: 16px; }
+@media (prefers-reduced-motion: reduce) { #lg.bad .dots { animation: none; } .pad button:active { transform: none; } }

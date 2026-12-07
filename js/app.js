@@ -154,14 +154,38 @@ function ownerSetup() {
 }
 // the sign-in page is repainted only when the list of users changes and nothing is typed (owner 2026-12-07: «صفحه ورودش همش رفرش میشه»)
 const usersSig = () => DB.all("users").filter(u => !u.off).map(u => u.id + ":" + u.name).sort().join("|");
+/* sign-in (owner 2026-12-07: «خیلی زشته» and «رمز را عوض می‌کنم، هی اشتباه می‌زند»): people as tiles, the PIN on the shop's
+   own number pad (no keyboard, so the phone never fills in an old saved password), and a wrong PIN first fetches the latest
+   users from the other devices and tries again: a PIN changed elsewhere a moment ago is not refused. */
 function loginView() {
-  const us = DB.all("users").filter(u => !u.off), last = lsGet("vellor.lastUser"), pick = us.some(u => u.id === last) ? last : us[0] && us[0].id;
-  main().innerHTML = `<div class="gate"><div class="brand">${emblem("big")}<span>حسابداری ولور</span></div>
-    <form id="lg" class="card" data-us="${esc(usersSig())}"><h2>ورود</h2>${select("کاربر", "u", Object.fromEntries(us.map(u => [u.id, u.name + (u.role === "owner" ? " (مدیر)" : "")])), pick, { wide: 1 })}
-    ${field("رمز", "p", "", { wide: 1, tel: 1, type: "password" })}<p class="err"></p><button class="btn pri wide">ورود</button></form></div>`;
-  $("#lg").onsubmit = async e => { e.preventDefault(); const f = e.target, u = DB.get("users", f.u.value);
-    if (!u || (await hashPin(digits(f.p.value), u.salt)) !== u.pin) { $(".err", f).textContent = "رمز درست نیست."; return; }
-    lsSet("vellor.lastUser", u.id); lsSet("vellor.user", u.id); go("#/"); };
+  const us = DB.all("users").filter(u => !u.off).sort((a, b) => (a.role === "owner" ? 0 : 1) - (b.role === "owner" ? 0 : 1) || a.name.localeCompare(b.name, "fa"));
+  const last = lsGet("vellor.lastUser"), pick = us.some(u => u.id === last) ? last : us[0] && us[0].id;
+  const ini = n => esc([...String(n).trim()][0] || "؟");
+  main().innerHTML = `<div class="gate login"><div class="brand">${emblem("big")}<b>VELLOR</b><span>حسابداری گالری ولور</span></div>
+    <form id="lg" class="card" data-us="${esc(usersSig())}" autocomplete="off"><input type="hidden" name="u" value="${esc(pick || "")}"><input type="hidden" name="p" value="">
+      <h2>چه کسی وارد می‌شود؟</h2>
+      <div class="pwho">${us.map(u => `<button type="button" class="pu${u.id === pick ? " on" : ""}" data-u="${u.id}"><i>${ini(u.name)}</i><b>${esc(u.name)}</b><small>${u.role === "owner" ? "مدیر" : "فروشنده"}</small></button>`).join("")}</div>
+      <div class="pin" aria-live="polite"><div class="dots"></div><p class="err"></p></div>
+      <div class="pad" dir="ltr">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-k="${n}">${fa(n)}</button>`).join("")}<button type="button" data-k="back" aria-label="پاک کردن">⌫</button><button type="button" data-k="0">${fa(0)}</button><button type="submit" class="go">ورود</button></div>
+    </form></div>`;
+  const f = $("#lg"), err = $(".err", f), dots = $(".dots", f);
+  const paint = () => { const n = f.p.value.length, slots = Math.max(4, Math.min(8, n + (n >= 4 && n < 8 ? 1 : 0)));
+    dots.innerHTML = Array.from({ length: slots }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join(""); };
+  const check = async () => { const u = DB.get("users", f.u.value), p = digits(f.p.value); return !!u && p.length >= 4 && (await hashPin(p, u.salt)) === u.pin; };
+  const enter = () => { document.onkeydown = null; lsSet("vellor.lastUser", f.u.value); lsSet("vellor.user", f.u.value); go("#/"); };
+  let tries = 0;
+  const key = k => { err.textContent = ""; f.classList.remove("bad");
+    if (k === "back") f.p.value = f.p.value.slice(0, -1); else if (f.p.value.length < 8) f.p.value += k;
+    paint(); const t = ++tries; if (f.p.value.length >= 4) check().then(ok => { if (ok && t === tries && $("#lg") === f) enter(); }); }; // the right PIN goes in without pressing «ورود»
+  f.onclick = e => { const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.u) { f.u.value = b.dataset.u; for (const x of f.querySelectorAll(".pu")) x.classList.toggle("on", x === b); f.p.value = ""; paint(); err.textContent = ""; return; }
+    if (b.dataset.k) key(b.dataset.k); };
+  document.onkeydown = e => { if ($("#lg") !== f) { document.onkeydown = null; return; } const k = digits(e.key);
+    if (k.length === 1 && e.key.length === 1) { e.preventDefault(); key(k); } else if (e.key === "Backspace") { e.preventDefault(); key("back"); } else if (e.key === "Enter") { e.preventDefault(); f.requestSubmit(); } };
+  f.onsubmit = async e => { e.preventDefault(); if (await check()) return enter();
+    if (DB.info().connected) { err.textContent = "در حال گرفتن آخرین رمزها…"; try { await DB.sync(); } catch {} if (await check()) return enter(); }
+    err.textContent = digits(f.p.value).length < 4 ? "رمز دست‌کم ۴ رقم است." : "رمز درست نیست."; f.classList.remove("bad"); void f.offsetWidth; f.classList.add("bad"); f.p.value = ""; paint(); };
+  paint();
 }
 
 // ---------- categories (owner, 2026-11-29: the shop makes its own; the defaults are the usual jewellery kinds) ----------
