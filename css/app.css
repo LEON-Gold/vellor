@@ -671,3 +671,11 @@ body { font-size: 15px; letter-spacing: 0; -webkit-font-smoothing: antialiased; 
 @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 .gfoot { margin: 0; text-align: center; font-size: 12px; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { #lg.bad .lgf { animation: none; } }
+
+/* «افزودن به فاکتور» bigger and easier to see (owner 2026-12-07: «افزودن بزرگ‌تر کن تا بیشتر دیده بشه») */
+.inv-form .addbar { gap: 10px; padding: 10px 2px 12px; }
+.inv-form .addbar b { font-size: 15px; font-weight: 800; color: var(--accent); }
+.inv-form .addbar .btn { min-height: 48px; padding: 8px 18px; font-size: 15.5px; font-weight: 700; border: 1.5px solid color-mix(in srgb, var(--accent) 55%, var(--line)); border-radius: 14px; background: var(--surface); box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 18%, transparent); }
+.inv-form .addbar .btn::before { content: "+"; font-size: 19px; font-weight: 800; line-height: 1; color: var(--accent); margin-inline-end: 2px; }
+.inv-form .addbar .btn.on::before { content: "✓"; font-size: 15px; }
+.inv-form .addbar .btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
