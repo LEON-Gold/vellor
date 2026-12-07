@@ -685,3 +685,7 @@ body { font-size: 15px; letter-spacing: 0; -webkit-font-smoothing: antialiased; 
 .inv-form .addbar .btn::before { color: var(--accent-ink); }
 .inv-form .addbar .btn.on { background: var(--surface); border-color: var(--accent); color: var(--accent); box-shadow: none; }
 .inv-form .addbar .btn.on::before { color: var(--accent); }
+
+/* overpaid on an invoice → accumulated P&L (2026-12-07) */
+.accbtn { margin-top: 10px; background: color-mix(in srgb, var(--accent) 14%, var(--bg)); color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); }
+.acct h2 small { font-weight: 400; color: var(--muted); font-size: 12px; margin-inline-start: 6px; }

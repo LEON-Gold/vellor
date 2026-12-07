@@ -409,7 +409,7 @@ try {
   await D(nav("#/inv/new?party=" + M.id) + click("[data-act=addrow][data-s=sale]") + T(200) + set("#sec-sale [name=desc]", "گوشواره") + set("#sec-sale [name=weight]", "1") + T(100));
   check("Danial's own name is the default «ثبت‌کننده»", await D("return document.querySelector('#inv [name=seller]').value==='دانیال'"));
   await D(click("[data-act=secadd][data-s=pays]") + T(200) + click("[data-act=addrow][data-s=pays]") + T(200) + set("#sec-pays [name=method]", "snapp") + T(300));
-  check("اسنپ‌پی is a payment method and asks only for its order number", await D("return [...document.querySelectorAll('#sec-pays [name=method] option')].map(o=>o.textContent).join()==='نقد,کارتخوان,کارت به کارت,چک,اسنپ‌پی,دیجی‌پی,تارا,ازکی‌پی,ترب‌پی,تخفیف ریالی'&&!!document.querySelector('#sec-pays [name=rno]')&&!document.querySelector('#sec-pays [name=rcard]')"));
+  check("اسنپ‌پی is a payment method and asks only for its order number", await D("return [...document.querySelectorAll('#sec-pays [name=method] option')].map(o=>o.textContent).join()==='نقد,کارتخوان,کارت به کارت,چک,اسنپ‌پی,دیجی‌پی,تارا,ازکی‌پی,ترب‌پی,تخفیف ریالی,سود و زیان انباشته'&&!!document.querySelector('#sec-pays [name=rno]')&&!document.querySelector('#sec-pays [name=rcard]')"));
   await D(set("#sec-pays [name=amount]", "120000000") + set("#sec-pays [name=rno]", "998877") + "document.getElementById('inv').requestSubmit();" + T(600));
   check("saved with its order number", (await D(recs("invoices"))).some(i => (i.pays || []).some(p => p.method === "snapp" && p.rcpt && p.rcpt.no === "998877")));
   await D("await __vellor.DB.sync();"); await A("await __vellor.DB.sync();" + T(400));
@@ -451,6 +451,38 @@ try {
   await A.shot("11-theme.png");
   await A(click(".top [data-act=theme]") + T(200));
   check("and back", (await bg()) === bg0);
+  // owner 2026-12-07: rial wage, accumulated P&L, the till, newest parties first
+  { const C = await import("../js/calc.js?r5"), P = 100000000;
+    const sr = C.itemCalc({ dir: "out", mode: "r", qty: 1, weight: 0.1, karat: 18, wt: "r", wageRial: 6000000, costRial: 4000000 }, P, 0);
+    const sg = C.itemCalc({ dir: "out", mode: "g", qty: 2, weight: 0.2, karat: 18, wt: "r", wageRial: 6000000 }, P, 0);
+    check("rial wage: 0.1 g + 6,000,000 rial = gold + 6,000,000, margin = sale wage − buy wage", sr.amount === 10000000 + 6000000 && sr.marginR === 2000000 && sr.profitR === 0, JSON.stringify({ a: sr.amount, m: sr.marginR }));
+    check("rial wage on a gram account: the grams plus the wage in rials (each piece)", sg.totalG === 0.2 && sg.amount === 12000000, JSON.stringify({ g: sg.totalG, a: sg.amount }));
+    const ci = C.invCalc({ day: 1, price: P, items: [{ dir: "out", mode: "r", qty: 1, weight: 0.2, karat: 18 }], pays: [{ dir: "in", method: "cash", amount: 20500000 }, { dir: "in", method: "pl", amount: 500000 }] });
+    check("20,500,000 paid on a 20,000,000 invoice: 500,000 to accumulated P&L, the invoice is settled", ci.r === 0 && ci.accR === 500000 && ci.paidIn === 20500000, JSON.stringify({ r: ci.r, acc: ci.accR }));
+    const acc = [{ id: "cash", k: "cash", name: "صندوق", open: 1000000 }, { id: "pos", k: "pos", name: "کارتخوان" }, { id: "b1", k: "bank", name: "ملت" }, { id: "b2", k: "bank", name: "ملی", open: 5000000 }];
+    const tl = C.tillCalc([{ day: 9, pays: [{ dir: "in", method: "pos", amount: 3000000, dep: "b2" }, { dir: "in", method: "cash", amount: 2000000 }, { dir: "in", method: "card", amount: 700000 }, { dir: "in", method: "pl", amount: 500000 }] }], [{ day: 9, amount: 300000 }], acc, 9);
+    const b = id => tl.list.find(a => a.id === id).bal;
+    check("till: cash = opening + cash in − expense; card reader goes to the chosen bank at once; a card transfer to the first bank", b("cash") === 2700000 && b("b2") === 8000000 && b("b1") === 700000 && b("pos") === 0 && tl.pos.pos[9].sum === 3000000 && tl.pos.pos[9].to.b2 === 3000000, JSON.stringify(tl.list.map(a => a.bal))); }
+  { await A("__vellor.DB.save('parties',{name:'مشتری تازه‌ساز',kind:'customer'});" + nav("#/inv/new") + T(300));
+    const first = await A("const o=[...document.querySelectorAll('#psel option')].filter(o=>o.value);return o.length?o[0].textContent:''");
+    check("a newly made party is first in the invoice's party list", /مشتری تازه‌ساز/.test(first), first);
+    await A("__vellor.DB.save('settings',{id:'accounts',list:[{id:'cash',k:'cash',name:'صندوق نقدی مغازه',open:0},{id:'pos',k:'pos',name:'کارتخوان',open:0},{id:'bk1',k:'bank',name:'بانک ملت',open:0}]});" + T(100));
+    await A(nav("#/inv/new?party=" + M.id) + T(200) + set("#sec-sale [name=weight]", "0.1") + T(100)
+      + "{const s=document.querySelector('#sec-sale [name=wt]');s.value='r';s.dispatchEvent(new Event('change',{bubbles:true}))}" + T(200) + set("#sec-sale [name=wageRial]", "6000000") + T(200)
+      + click("[data-act=secadd][data-s=pays]") + T(150) + click("[data-act=addrow][data-s=pays]") + T(200)
+      + "{const s=document.querySelector('#sec-pays [name=method]');s.value='pos';s.dispatchEvent(new Event('change',{bubbles:true}))}" + T(200));
+    const hasDep = await A("return !!document.querySelector('#sec-pays [name=dep]')");
+    const due = await A("return __vellor.S.inv && (await import('./js/calc.js?v=24')).invCalc({...__vellor.S.inv,items:__vellor.S.inv.sale}).r");
+    await A(set("#sec-pays [name=amount]", String(due + 300000)) + T(300));
+    const btn = await A("return document.querySelector('[data-act=toacc]')?.innerText||''");
+    await A(click("[data-act=toacc]") + T(300));
+    const tt = await A("return document.getElementById('tot').innerText");
+    check("invoice: rial wage field, card reader asks which bank, the extra 300,000 goes to accumulated P&L in one tap", hasDep && /۳۰۰٬۰۰۰|۳۰۰,۰۰۰/.test(btn) && /سود و زیان انباشته/.test(tt), JSON.stringify({ hasDep, due, btn, tt: tt.slice(0, 200) }));
+    await A.shot("12-acc-pl.png");
+    await A("document.getElementById('inv').requestSubmit();" + T(600));
+    const till = await A(nav("#/till") + T(300) + text);
+    check("the till page: cash box, card reader with today's total, the bank with the card money", /صندوق نقدی مغازه/.test(till) && /امروز روی کارتخوان/.test(till) && /بانک ملت/.test(till) && /واریز به بانک ملت/.test(till), till.slice(0, 400));
+    await A.shot("13-till.png"); }
   // a new device signs in with a name and a long password: the GitHub key comes locked in p/k.json, opens, and syncs
   { const dan = (await A(recs("users"))).find(u => u.name === "دانیال");
     await A(nav("#/users") + T(300) + "window.prompt=(()=>{const q=['danial-pass-2026','danial-pass-2026'];return()=>q.shift()})();" + `document.querySelector('[data-act=ukey][data-id="${dan.id}"]').click();` + T(4000) + "await __vellor.DB.sync();" + T(300));
