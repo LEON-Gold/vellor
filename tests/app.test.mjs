@@ -465,7 +465,10 @@ try {
     check("a wrong password is refused", /رمز درست نیست/.test(await E("return document.getElementById('rle').innerText")));
     await E(set("#rl [name=p]", "danial-pass-2026") + "document.getElementById('rl').requestSubmit();" + T(7000));
     const et = await E(nav("#/invoices") + text);
-    check("the right password: signed in as Danial, the shop's invoices are here, in sync", /فاکتور/.test(et) && (await E(recs("invoices"))).length > 3 && (await E("return __vellor.DB.info().connected")) && (await E("return localStorage.getItem('vellor.user')")) === dan.id, et.slice(0, 200)); }
+    check("the right password: signed in as Danial, the shop's invoices are here, in sync", /فاکتور/.test(et) && (await E(recs("invoices"))).length > 3 && (await E("return __vellor.DB.info().connected")) && (await E("return localStorage.getItem('vellor.user')")) === dan.id, et.slice(0, 200));
+    await E("localStorage.setItem('vellor.user','null'); localStorage.removeItem('vellor.user'); __vellor.render();" + T(300) + set("#lg [name=p]", "1234") + "await __vellor.DB.sync(); await __vellor.DB.sync();" + T(800));
+    check("the sign-in page is not repainted by a sync while a password is typed (owner 2026-12-07)", (await E("return document.querySelector('#lg [name=p]') && document.querySelector('#lg [name=p]').value")) === "1234");
+    check("it remembers the last user who signed in", (await E("return document.querySelector('#lg [name=u]').value")) === dan.id); }
   check("no page errors", errors.length === 0, errors.join(" | "));
 } finally { ws.close(); chrome.kill(); site.close(); gh.close(); }
 process.exit(fails ? 1 : 0);

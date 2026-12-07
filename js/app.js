@@ -112,7 +112,7 @@ function connectView(msg = "") {
     const en = (L || []).find(x => x.n === n); if (!en) return fail("برای این نام ورود از دستگاه تازه فعال نیست؛ از مدیر بخواهید.");
     let k; try { k = await openKey(en, pass); } catch { return fail("رمز درست نیست."); }
     try { await DB.connect(k); } catch (x) { return fail(x.status === 401 || x.status === 403 ? "کلید مغازه عوض شده؛ از مدیر بخواهید رمزتان را دوباره بگذارد." : "به گیت‌هاب وصل نشد؛ اینترنت را بررسی کنید."); }
-    lsSet("vellor.user", en.u); go("#/"); render(); };
+    lsSet("vellor.lastUser", en.u); lsSet("vellor.user", en.u); go("#/"); render(); };
   $("#cn").onsubmit = async e => { e.preventDefault(); const b = $("button", e.target); b.disabled = true; b.textContent = "در حال اتصال…";
     try { await DB.connect(e.target.k.value); render(); } catch (x) { connectView(x.status === 401 || x.status === 403 ? "این کلید اجازه‌ی خواندن و نوشتن مخزن vellor-data را ندارد." : x.status === 0 ? "کلید را بنویسید." : "به گیت‌هاب وصل نشد؛ اینترنت را بررسی کنید."); } };
 }
@@ -152,14 +152,16 @@ function ownerSetup() {
     if (!DB.get("settings", "shop")) DB.save("settings", { id: "shop", name: "گالری ولور", tax: 0, wage: 0, profit: 0, terms: "" });
     go("#/"); };
 }
+// the sign-in page is repainted only when the list of users changes and nothing is typed (owner 2026-12-07: «صفحه ورودش همش رفرش میشه»)
+const usersSig = () => DB.all("users").filter(u => !u.off).map(u => u.id + ":" + u.name).sort().join("|");
 function loginView() {
-  const us = DB.all("users").filter(u => !u.off);
+  const us = DB.all("users").filter(u => !u.off), last = lsGet("vellor.lastUser"), pick = us.some(u => u.id === last) ? last : us[0] && us[0].id;
   main().innerHTML = `<div class="gate"><div class="brand">${emblem("big")}<span>حسابداری ولور</span></div>
-    <form id="lg" class="card"><h2>ورود</h2>${select("کاربر", "u", Object.fromEntries(us.map(u => [u.id, u.name + (u.role === "owner" ? " (مدیر)" : "")])), us[0] && us[0].id, { wide: 1 })}
+    <form id="lg" class="card" data-us="${esc(usersSig())}"><h2>ورود</h2>${select("کاربر", "u", Object.fromEntries(us.map(u => [u.id, u.name + (u.role === "owner" ? " (مدیر)" : "")])), pick, { wide: 1 })}
     ${field("رمز", "p", "", { wide: 1, tel: 1, type: "password" })}<p class="err"></p><button class="btn pri wide">ورود</button></form></div>`;
   $("#lg").onsubmit = async e => { e.preventDefault(); const f = e.target, u = DB.get("users", f.u.value);
     if (!u || (await hashPin(digits(f.p.value), u.salt)) !== u.pin) { $(".err", f).textContent = "رمز درست نیست."; return; }
-    lsSet("vellor.user", u.id); go("#/"); };
+    lsSet("vellor.lastUser", u.id); lsSet("vellor.user", u.id); go("#/"); };
 }
 
 // ---------- categories (owner, 2026-11-29: the shop makes its own; the defaults are the usual jewellery kinds) ----------
@@ -1185,7 +1187,7 @@ document.addEventListener("click", async e => {
     case "oadd": { if (!S.ord) break; DB.save("orders", S.ord); S.ord = null; toast("سفارش ثبت شد"); go("#/vitrin"); break; }
     case "hfill": { const f = S.fill, p = f && DB.get("parties", f.id); if (!p) break; DB.save("parties", { ...p, ...f.F }); S.fill = null; toast("در پرونده ثبت شد"); go("#/party/" + p.id); break; }
     case "pmode": { const bw = b.dataset.m === "bw"; lsSet("vellor.print", bw ? "bw" : "c"); $$(".paper").forEach(x => x.classList.toggle("bw", bw)); $$(".pmode button").forEach(x => { const on = (x.dataset.m === "bw") === bw; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); }); break; }
-    case "logout": lsSet("vellor.user", null); render(); break;
+    case "logout": if (lsGet("vellor.user")) lsSet("vellor.lastUser", lsGet("vellor.user")); lsSet("vellor.user", null); render(); break;
     case "theme": { const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = t; lsSet("vellor.theme", t); break; }
     case "syncnow": await DB.sync(); syncView(); break;
     case "joinlink": { const L = DB.joinLink(); let ok = false; try { await navigator.clipboard.writeText(L); ok = true; } catch {} if (!ok && navigator.share) { try { await navigator.share({ url: L }); ok = true; } catch {} }
@@ -1254,8 +1256,9 @@ export function render() {
 addEventListener("hashchange", () => { animate = true; if (location.hash !== "#/settings") S.lgFor = null; if (!/^#\/inv\/(new|[^/]+\/edit)/.test(location.hash)) S.inv = null; if (!/^#\/(party\/[^/]+\/edit|party\/new)/.test(location.hash)) S.pfFor = null; if (!/^#\/pay\//.test(location.hash)) S.payFor = null; if (!/^#\/product\/[^/]+\/edit/.test(location.hash)) S.prFor = null; S.devOpen = false; render(); scrollTo(0, 0); });
 let rt = 0;
 DB.subscribe(w => { // another device's change, or the sync light: repaint unless someone is typing in a form
-  if (w === "status") { const s = $(".sync"); if (s) { const i = DB.info(); s.className = "sync " + { ok: "ok", sync: "busy", offline: "warn", error: "bad", auth: "bad", local: "off" }[i.status]; } if (!$("form") || !me()) { clearTimeout(rt); rt = setTimeout(render, 100); } return; }
+  if (w === "status") { const s = $(".sync"); if (s) { const i = DB.info(); s.className = "sync " + { ok: "ok", sync: "busy", offline: "warn", error: "bad", auth: "bad", local: "off" }[i.status]; } if (!$("form")) { clearTimeout(rt); rt = setTimeout(render, 100); } else if (!me() && $("#lg") && !$("#lg").p.value && $("#lg").dataset.us !== usersSig()) { clearTimeout(rt); rt = setTimeout(render, 100); } return; }
   if (!$("form") && !document.body.classList.contains("printing")) { clearTimeout(rt); rt = setTimeout(render, 150); }
+  else if (!me() && $("#lg") && !$("#lg").p.value && $("#lg").dataset.us !== usersSig()) { clearTimeout(rt); rt = setTimeout(render, 150); } // a new user arrived: refresh the list, never while a password is typed
 });
 (async () => {
   const t = lsGet("vellor.theme"); if (t) document.documentElement.dataset.theme = t;
