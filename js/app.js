@@ -196,8 +196,15 @@ function loginView() {
     btn.disabled = true; btn.textContent = "در حال ورود…";
     let u = await check();
     if (!u && DB.info().connected) { try { await DB.sync(); } catch {} u = await check(); }
+    // still not: this copy may be stale (a Mac Dock app keeps its own copy; its key may be old or it never joined): the password
+    // also unlocks the shop's key in p/k.json when it is a long one, then this copy reconnects and takes the new password
+    if (!u) { const n = normName(f.u.value).toLowerCase(), raw = f.p.value;
+      try { const L = await (await fetch("p/k.json?t=" + Date.now(), { cache: "no-store" })).json(), en = (L || []).find(x => normName(x.n).toLowerCase() === n);
+        let k = null; if (en) for (const x of [...new Set([pw(raw), raw])]) { try { k = await openKey(en, x); break; } catch {} }
+        if (k) { await DB.connect(k); try { await DB.sync(); } catch {} u = DB.get("users", en.u) || await check(); } } catch {} }
     if (u) return enter(u);
-    btn.disabled = false; btn.textContent = "ورود"; err.textContent = "نام کاربری یا رمز درست نیست.";
+    btn.disabled = false; btn.textContent = "ورود"; err.textContent = DB.info().status === "auth" ? "این دستگاه از اطلاعات مغازه جدا شده (کلید قدیمی). رمز بلندِ خودتان را بزنید، یا از «همگام‌سازی» دوباره وصلش کنید."
+      : "نام کاربری یا رمز درست نیست. اگر دستگاه رمز قبلی را خودش پر کرده، پاکش کنید و رمز تازه را بنویسید.";
     f.classList.remove("bad"); void f.offsetWidth; f.classList.add("bad"); f.p.select(); };
 }
 
