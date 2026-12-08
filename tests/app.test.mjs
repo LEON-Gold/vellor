@@ -490,9 +490,9 @@ try {
     await A.shot("13-till.png"); }
   // a new device signs in with a name and a long password: the GitHub key comes locked in p/k.json, opens, and syncs
   { const dan = (await A(recs("users"))).find(u => u.name === "دانیال");
-    await A(nav("#/users") + T(300) + "window.prompt=(()=>{const q=['danial-pass-2026','danial-pass-2026'];return()=>q.shift()})();" + `document.querySelector('[data-act=ukey][data-id="${dan.id}"]').click();` + T(4000) + "await __vellor.DB.sync();" + T(300));
+    await A(nav("#/users") + T(300) + "window.prompt=(()=>{const q=['danial-pass-2026','danial-pass-2026'];return()=>q.shift()})();" + `document.querySelector('[data-act=upin][data-id="${dan.id}"]').click();` + T(4000) + "await __vellor.DB.sync();" + T(300));
     const keysRec = (await A(recs("settings"))).find(x => x.id === "keys");
-    check("the owner gives Danial a new-device password; the key is stored locked, never plain", keysRec && keysRec.list.length === 1 && !JSON.stringify(keysRec).includes("good-key"));
+    check("one password (owner 2026-12-08): Danial gets an 8+ letter-and-digit password, the key is locked with it, never plain", keysRec && keysRec.list.length === 1 && !JSON.stringify(keysRec).includes("good-key"));
     fs.writeFileSync(path.join(PDATA, "db.json"), Buffer.from(files.get("db.json").b64, "base64")); build();
     const kj = JSON.parse(fs.readFileSync(path.join(POUT, "k.json"), "utf8"));
     check("the site publishes it as p/k.json, still locked", kj.length === 1 && kj[0].n === "دانیال" && !fs.readFileSync(path.join(POUT, "k.json"), "utf8").includes("good-key"));
@@ -509,7 +509,7 @@ try {
     await E(set("#lg [name=u]", "  دانیال ") + set("#lg [name=p]", "9999") + "document.getElementById('lg').requestSubmit();" + T(2500));
     check("a wrong password is refused, nothing signed in", !(await E("return localStorage.getItem('vellor.user')")) && /درست نیست/.test(await E("return document.querySelector('#lg .err').innerText")));
     if (process.env.SHOT_DIR) { await E("document.querySelector('#lg [name=u]').value='';document.querySelector('#lg [name=p]').value='';document.activeElement.blur();document.querySelector('#lg .err').textContent='';document.documentElement.dataset.theme='dark';" + T(400)); await E.shot("login-dark.png"); await E("document.documentElement.dataset.theme='light';" + T(400)); await E.shot("login-light.png"); }
-    await E(set("#lg [name=u]", "دانیال") + set("#lg [name=p]", "1234") + "document.getElementById('lg').requestSubmit();" + T(2500));
+    await E(set("#lg [name=u]", "دانیال") + set("#lg [name=p]", "danial-pass-2026") + "document.getElementById('lg').requestSubmit();" + T(2500));
     check("the user name and the right password sign in", (await E("return localStorage.getItem('vellor.user')")) === dan.id); }
   check("no page errors", errors.length === 0, errors.join(" | "));
 } finally { ws.close(); chrome.kill(); site.close(); gh.close(); }

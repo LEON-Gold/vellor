@@ -111,22 +111,22 @@ function countUp(root) {
 // ---------- first run: connection, owner, sign-in ----------
 function connectView(msg = "") {
   main().innerHTML = `<div class="gate"><div class="brand">${emblem("big")}<span>حسابداری ولور</span></div>
-    <form id="rl" class="card" autocomplete="on"><h2>ورود</h2><p class="note">نام و «رمز ورود از دستگاه تازه» را که مدیر برایتان گذاشته بنویسید؛ اطلاعات مغازه روی این دستگاه می‌آید و همگام می‌ماند.</p>
-    <label class="f wide"><span>نام کاربری</span><input name="n" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></label><label class="f wide"><span>رمز ورود از دستگاه تازه</span><input name="p" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off"></label>
+    <form id="rl" class="card" autocomplete="on"><h2>ورود</h2><p class="note">نام کاربری و رمز خودتان را بنویسید؛ اطلاعات مغازه روی این دستگاه می‌آید و همگام می‌ماند.</p>
+    <label class="f wide"><span>نام کاربری</span><input name="n" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></label><label class="f wide"><span>رمز</span><input name="p" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off"></label>
     <p class="err" id="rle"></p><button class="btn pri wide">ورود</button></form>
     <details class="card adv"><summary>مدیر: اتصال با کلید گیت‌هاب</summary><form id="cn"><p class="note">اطلاعات همه‌ی دستگاه‌های مغازه در یک مخزن خصوصی گیت‌هاب نگه داشته می‌شود. کلید گیت‌هاب را بچسبانید، یا لینکی را که از دستگاه دیگر گرفته‌اید باز کنید.</p>
     <label class="f wide"><span>کلید گیت‌هاب</span><input name="k" type="password" dir="ltr" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
     <p class="err">${esc(msg)}</p><button class="btn pri wide">اتصال</button>
     <button type="button" class="btn ghost wide" data-act="localonly">فعلاً فقط روی همین دستگاه</button></form></details></div>`;
   if (msg) $(".adv").open = true;
-  $("#rl").onsubmit = async e => { e.preventDefault(); const f = e.target, b = $("button", f), er = $("#rle"), n = normName(f.n.value), pass = f.p.value; er.textContent = "";
+  $("#rl").onsubmit = async e => { e.preventDefault(); const f = e.target, b = $("button", f), er = $("#rle"), n = normName(f.n.value), pass = pw(f.p.value); er.textContent = "";
     if (!n || !pass) { er.textContent = "نام و رمز را بنویسید."; return; }
     b.disabled = true; b.textContent = "در حال ورود…";
     const fail = t => { er.textContent = t; b.disabled = false; b.textContent = "ورود"; };
     let L; try { L = await (await fetch("p/k.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch { return fail("به سایت وصل نشد؛ اینترنت را بررسی کنید."); }
-    const en = (L || []).find(x => normName(x.n).toLowerCase() === n.toLowerCase()); if (!en) return fail("برای این نام، ورود از دستگاه تازه هنوز باز نشده. مدیر باید در «پنل مدیر» برای این کاربر «رمز ورود از دستگاه تازه» بگذارد.");
-    let k = null; for (const x of [...new Set([pass, pass.trim()])]) { try { k = await openKey(en, x); break; } catch {} }
-    if (!k) return fail("رمز درست نیست. این رمز همان رمز ۴ رقمی نیست؛ رمز بلندی است (دست‌کم ۱۰ حرف) که مدیر برای «دستگاه تازه» گذاشته.");
+    const en = (L || []).find(x => normName(x.n).toLowerCase() === n.toLowerCase()); if (!en) return fail("این کاربر فعلاً فقط روی دستگاه‌های مغازه وارد می‌شود (رمزش کوتاه است). مدیر در «پنل مدیر» ← «رمز تازه» برایش رمزی دست‌کم ۸ حرفی با حرف و عدد بگذارد.");
+    let k = null; for (const x of [...new Set([pass, f.p.value])]) { try { k = await openKey(en, x); break; } catch {} }
+    if (!k) return fail("رمز درست نیست.");
     try { await DB.connect(k); } catch (x) { return fail(x.status === 401 || x.status === 403 ? "کلید مغازه عوض شده؛ از مدیر بخواهید رمزتان را دوباره بگذارد." : "به گیت‌هاب وصل نشد؛ اینترنت را بررسی کنید."); }
     lsSet("vellor.lastUser", en.u); lsSet("vellor.user", en.u); go("#/"); render(); };
   $("#cn").onsubmit = async e => { e.preventDefault(); const b = $("button", e.target); b.disabled = true; b.textContent = "در حال اتصال…";
@@ -138,7 +138,11 @@ function connectView(msg = "") {
    4–8 digit PIN never locks anything public: it is too short for that. */
 const b64 = u8 => btoa(String.fromCharCode(...u8)), unb64 = x => Uint8Array.from(atob(x), c => c.charCodeAt(0));
 const normName = n => String(n || "").trim().replace(/\s+/g, " ").replace(/ي/g, "ی").replace(/ك/g, "ک");
-const passOk = x => x.length >= 10 && /\p{L}/u.test(x) && /\d/.test(latin(x));
+const passOk = x => x.length >= 8 && /\p{L}/u.test(x) && /\d/.test(latin(x));
+const pw = x => latin(x).trim(), pinOk = p => /^\d{4,8}$/.test(p) || passOk(p);
+const PWHELP = "۴ تا ۸ رقم؛ یا دست‌کم ۸ حرف با حرف و عدد (مثل vellor1405) تا از هر دستگاهی هم وارد شود";
+async function savePass(u, p) { const v = DB.save("users", await setPin(u, p));
+  if (passOk(p) && DB.info().connected) setKeys(keyList().filter(e => e.u !== v.id).concat(await sealKey(v, p))); else dropKey(v.id); return v; }
 async function keyFrom(pass, name, salt, it) {
   const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(normName(name) + "\n" + pass), "PBKDF2", false, ["deriveKey"]);
   return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: unb64(salt), iterations: it }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
@@ -161,10 +165,10 @@ async function setPin(u, pin) { const salt = DB.newId() + DB.newId(); return { .
 function ownerSetup() {
   main().innerHTML = `<div class="gate"><div class="brand">${emblem("big")}<span>حسابداری ولور</span></div>
     <form id="ow" class="card"><h2>مدیر مغازه</h2><p class="note">اولین کاربر، مدیر است: همه‌ی بخش‌ها را می‌بیند و فروشنده‌ها را اضافه می‌کند.</p>
-    ${field("نام", "n", "", { wide: 1, req: 1 })}${field("رمز (۴ تا ۸ رقم)", "p", "", { wide: 1, tel: 1, type: "password" })}<p class="err"></p><button class="btn pri wide">شروع</button></form></div>`;
-  $("#ow").onsubmit = async e => { e.preventDefault(); const f = e.target, n = f.n.value.trim(), p = digits(f.p.value);
-    if (!n || !/^\d{4,8}$/.test(p)) { $(".err", f).textContent = "نام و یک رمز ۴ تا ۸ رقمی بنویسید."; return; }
-    const u = DB.save("users", await setPin({ name: n, role: "owner" }, p)); lsSet("vellor.user", u.id);
+    ${field("نام", "n", "", { wide: 1, req: 1 })}${field("رمز", "p", "", { wide: 1, type: "password", ph: "۴ تا ۸ رقم، یا ۸ حرف با حرف و عدد" })}<p class="err"></p><button class="btn pri wide">شروع</button></form></div>`;
+  $("#ow").onsubmit = async e => { e.preventDefault(); const f = e.target, n = f.n.value.trim(), p = pw(f.p.value);
+    if (!n || !pinOk(p)) { $(".err", f).textContent = "نام و رمز بنویسید: " + PWHELP + "."; return; }
+    const u = await savePass({ name: n, role: "owner" }, p); lsSet("vellor.user", u.id);
     if (!DB.get("settings", "shop")) DB.save("settings", { id: "shop", name: "گالری ولور", tax: 0, wage: 0, profit: 0, terms: "" });
     go("#/"); };
 }
@@ -178,13 +182,13 @@ function loginView() {
   main().innerHTML = `<div class="gate login"><div class="brand">${emblem("big")}<b>VELLOR</b><span>حسابداری گالری ولور</span></div>
     <form id="lg" class="card" data-us="${esc(usersSig())}" autocomplete="on"><h2>ورود به حساب</h2>
       <label class="f wide lgf"><span>نام کاربری</span><input name="u" autocomplete="username" autocapitalize="off" spellcheck="false" enterkeyhint="next"></label>
-      <label class="f wide lgf"><span>رمز</span><span class="pw"><input name="p" type="password" inputmode="numeric" autocomplete="current-password" enterkeyhint="go"><button type="button" class="eye" aria-label="نمایش رمز"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
+      <label class="f wide lgf"><span>رمز</span><span class="pw"><input name="p" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" enterkeyhint="go"><button type="button" class="eye" aria-label="نمایش رمز"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
       <p class="err" aria-live="polite"></p><button class="btn pri wide">ورود</button></form>
     <p class="gfoot">رمز را فراموش کرده‌اید؟ از مدیر مغازه بخواهید رمز تازه بگذارد.</p></div>`;
   const f = $("#lg"), err = $(".err", f), btn = $(".btn.pri", f);
   $(".eye", f).onclick = () => { const on = f.p.type === "password"; f.p.type = on ? "text" : "password"; $(".eye", f).classList.toggle("on", on); f.p.focus(); };
   const who = () => { const n = normName(f.u.value).toLowerCase(); return DB.all("users").find(u => !u.off && (normName(u.name).toLowerCase() === n || u.id === f.u.value)); };
-  const check = async () => { const u = who(), p = digits(f.p.value); return u && p.length >= 4 && (await hashPin(p, u.salt)) === u.pin ? u : null; };
+  const check = async () => { const u = who(), p = pw(f.p.value); return u && p.length >= 4 && (await hashPin(p, u.salt)) === u.pin ? u : null; };
   const enter = u => { lsSet("vellor.lastUser", u.id); lsSet("vellor.user", u.id); go("#/"); };
   for (const x of [f.u, f.p]) x.oninput = () => { err.textContent = ""; f.classList.remove("bad"); };
   f.onsubmit = async e => { e.preventDefault(); err.textContent = "";
@@ -1161,17 +1165,17 @@ function usersView() {
   const L = DB.all("users").sort((a, b) => (a.role === "owner" ? 0 : 1) - (b.role === "owner" ? 0 : 1) || a.name.localeCompare(b.name, "fa")), add = S.uAdd || "";
   shell("پنل مدیر", `<section class="card"><h2>کاربران</h2><p class="note">مدیر همه‌ی بخش‌ها را می‌بیند. فروشنده فقط فاکتور فروش و خرید از مشتری می‌زند و طرف‌حساب ثبت می‌کند؛ اسمش خودکار روی فاکتورش می‌نشیند.</p>
     <div class="list">${L.map(u => `<div class="row"><span class="t">${esc(u.name)}<em class="tag">${u.role === "owner" ? "مدیر" : "فروشنده"}</em>${u.off ? `<em class="tag off">غیرفعال</em>` : ""}${u.id === me().id ? `<em class="tag">شما</em>` : ""}</span>
-      <span class="btns"><button class="btn sm" data-act="upin" data-id="${u.id}">رمز تازه</button>${DB.info().connected && !u.off ? `<button class="btn sm" data-act="ukey" data-id="${u.id}">${keyList().some(e => e.u === u.id) ? "رمز دستگاه تازه ✓" : "ورود از دستگاه تازه"}</button>` : ""}${u.id !== me().id ? `<button class="btn sm ghost" data-act="uoff" data-id="${u.id}">${u.off ? "فعال کن" : "غیرفعال"}</button><button class="btn sm danger" data-act="udel" data-id="${u.id}">حذف</button>` : ""}</span></div>`).join("")}</div></section>
+      <span class="btns"><button class="btn sm" data-act="upin" data-id="${u.id}">رمز تازه</button>${keyList().some(e => e.u === u.id) ? `<small class="sub">✓ از هر دستگاهی</small>` : ""}${u.id !== me().id ? `<button class="btn sm ghost" data-act="uoff" data-id="${u.id}">${u.off ? "فعال کن" : "غیرفعال"}</button><button class="btn sm danger" data-act="udel" data-id="${u.id}">حذف</button>` : ""}</span></div>`).join("")}</div></section>
     <div class="quick"><button class="btn${add === "owner" ? " pri" : ""}" data-act="uadd" data-r="owner">+ افزودن مدیر</button><button class="btn${add === "seller" ? " pri" : ""}" data-act="uadd" data-r="seller">+ افزودن فروشنده</button></div>
-    ${add ? `<form id="uf" class="card"><h2>${add === "owner" ? "مدیر جدید" : "فروشنده‌ی جدید"}</h2><div class="grid">${field("نام", "n", "", { req: 1 })}${field("رمز (۴ تا ۸ رقم)", "p", "", { tel: 1, type: "password" })}</div><button class="btn pri wide">افزودن</button></form>` : ""}
+    ${add ? `<form id="uf" class="card"><h2>${add === "owner" ? "مدیر جدید" : "فروشنده‌ی جدید"}</h2><div class="grid">${field("نام", "n", "", { req: 1 })}${field("رمز", "p", "", { type: "password", ph: "۴ تا ۸ رقم، یا ۸ حرف با حرف و عدد" })}</div><p class="note">با رمز ۸ حرفی (حرف و عدد) از هر دستگاهی وارد می‌شود؛ رمز ۴ تا ۸ رقمی فقط روی دستگاه‌های مغازه.</p><button class="btn pri wide">افزودن</button></form>` : ""}
     <section class="card"><h2>دستگاه‌ها</h2>${DB.info().connected ? `<p class="note">برای وصل کردن گوشی یا کامپیوتر تازه، «افزودن دستگاه» را بزنید و کد را با دوربین آن دستگاه اسکن کنید (یا لینک را برایش بفرستید). بعد با اسم و رمز خودش وارد می‌شود.</p>
       <button class="btn pri wide" data-act="adddev">+ افزودن دستگاه</button><div id="dev"></div>` : `<p class="note">این دستگاه به گیت‌هاب وصل نیست؛ اول از «همگام‌سازی و پشتیبان» وصلش کنید.</p>`}</section>`, { back: 1 });
   if (S.devOpen && $("#dev")) showDevice(); // stays open when another device's change repaints the page
   const f = $("#uf"); if (!f) return; f.n.focus();
-  f.onsubmit = async e => { e.preventDefault(); const n = f.n.value.trim(), p = digits(f.p.value);
-    if (!n || !/^\d{4,8}$/.test(p)) return toast("نام و رمز ۴ تا ۸ رقمی بنویسید", 1);
+  f.onsubmit = async e => { e.preventDefault(); const n = f.n.value.trim(), p = pw(f.p.value);
+    if (!n || !pinOk(p)) return toast("رمز: " + PWHELP, 1);
     if (DB.all("users").some(u => u.name === n)) return toast("این نام هست", 1);
-    DB.save("users", await setPin({ name: n, role: add }, p)); S.uAdd = ""; toast(add === "owner" ? "مدیر اضافه شد" : "فروشنده اضافه شد"); usersView(); };
+    await savePass({ name: n, role: add }, p); S.uAdd = ""; toast(add === "owner" ? "مدیر اضافه شد" : "فروشنده اضافه شد"); usersView(); };
 }
 let qrLib = null;
 const loadQr = () => qrLib || (qrLib = new Promise((ok, bad) => { if (window.qrcode) return ok(window.qrcode); const s = document.createElement("script"); s.src = "js/vendor/qrcode.min.js"; s.onload = () => ok(window.qrcode); s.onerror = bad; document.head.append(s); }));
@@ -1282,7 +1286,9 @@ document.addEventListener("click", async e => {
       if (prompt("همان رمز را دوباره بنویسید") !== p1) return toast("دو رمز یکی نبود", 1);
       const en = await sealKey(u, p1); setKeys(keyList().filter(e => e.u !== u.id).concat(en));
       toast("ثبت شد؛ تا چند دقیقه‌ی دیگر روی سایت فعال می‌شود"); usersView(); break; }
-    case "upin": { const p = digits(prompt("رمز تازه (۴ تا ۸ رقم)") || ""); if (!/^\d{4,8}$/.test(p)) return toast("رمز ۴ تا ۸ رقم است", 1); DB.save("users", await setPin(DB.get("users", id), p)); toast("رمز عوض شد"); break; }
+    case "upin": { const u = DB.get("users", id), p0 = prompt(`رمز تازه برای «${u.name}»\n${PWHELP}`); if (p0 === null) return; const p = pw(p0);
+      if (!pinOk(p)) return toast("رمز: " + PWHELP, 1); if (passOk(p) && pw(prompt("همان رمز را دوباره بنویسید") || "") !== p) return toast("دو رمز یکی نبود", 1);
+      await savePass(u, p); toast(passOk(p) ? "رمز عوض شد؛ از هر دستگاهی هم وارد می‌شود (تا چند دقیقه‌ی دیگر)" : "رمز عوض شد؛ فقط روی دستگاه‌های مغازه"); usersView(); break; }
     case "uoff": { const u = DB.get("users", id); if (!u.off && u.role === "owner" && DB.all("users").filter(x => x.role === "owner" && !x.off).length < 2) return toast("دست‌کم یک مدیر فعال باید بماند", 1); DB.save("users", { ...u, off: !u.off }); if (!u.off) dropKey(u.id); usersView(); break; }
     case "udel": { const u = DB.get("users", id); if (!u || u.id === me().id || !isOwner()) return;
       if (u.role === "owner" && DB.all("users").filter(x => x.role === "owner" && !x.off && x.id !== id).length < 1) return toast("دست‌کم یک مدیر فعال باید بماند", 1);
