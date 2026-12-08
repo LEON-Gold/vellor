@@ -490,7 +490,13 @@ try {
     await A.shot("13-till.png"); }
   // a new device signs in with a name and a long password: the GitHub key comes locked in p/k.json, opens, and syncs
   { const dan = (await A(recs("users"))).find(u => u.name === "دانیال");
-    await A(nav("#/users") + T(300) + "window.prompt=(()=>{const q=['danial-pass-2026','danial-pass-2026'];return()=>q.shift()})();" + `document.querySelector('[data-act=upin][data-id="${dan.id}"]').click();` + T(4000) + "await __vellor.DB.sync();" + T(300));
+    await A(nav("#/users") + T(300) + `document.querySelector('[data-act=upin][data-id="${dan.id}"]').click();` + T(300) + "{const f=document.querySelector('dialog.udlg form');f.p.value='danial';f.p.dispatchEvent(new Event('input',{bubbles:true}))}" + T(200));
+    const ideas = await A("return [...document.querySelectorAll('dialog.udlg [data-idea]')].map(b=>b.dataset.idea)");
+    check("«نام و رمز» box: typing suggests simple passwords from what is typed (owner 2026-12-08)", ideas.length >= 2 && ideas.every(x => x.length >= 8 && /\d/.test(x) && /[a-z]/.test(x)) && ideas.some(x => x.startsWith("danial")), JSON.stringify(ideas));
+    await A.shot("16-user-box.png");
+    await A("{const f=document.querySelector('dialog.udlg form');f.p.value=f.p2.value='danial-pass-2026';f.a0.value='Tehran';f.a1.value='Reza';f.a2.value='kabab';f.requestSubmit()}" + T(4000) + "await __vellor.DB.sync();" + T(300));
+    const danR = (await A(recs("users"))).find(u => u.name === "دانیال");
+    check("forgot-password questions (owner 2026-12-08): three questions saved, answers only as hashes", danR.rq && danR.rq.length === 3 && danR.ra.length === 3 && !JSON.stringify(danR).toLowerCase().includes("tehran"));
     const keysRec = (await A(recs("settings"))).find(x => x.id === "keys");
     check("one password (owner 2026-12-08): Danial gets an 8+ letter-and-digit password, the key is locked with it, never plain", keysRec && keysRec.list.length === 1 && !JSON.stringify(keysRec).includes("good-key"));
     await A(nav("#/users") + T(300)); await A.shot("14-users.png");
