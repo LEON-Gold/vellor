@@ -252,7 +252,8 @@ try {
   check("backup: a folder on the flash drive, today's file written there", /^vellor-\d+-\d+-\d+\.json$/.test(bkn) && JSON.parse(bk[bkn]).app === "vellor" && /FLASH/.test(await A(text)), bkn);
   await A.shot("17-backup.png");
   // closing with changes after the last backup: the app's own box asks to back up first (owner 2026-12-08)
-  await A("await new Promise(r=>setTimeout(r,20));__vellor.DB.save('settings',{...__vellor.DB.get('settings','shop')});window.dispatchEvent(new Event('beforeunload',{cancelable:true}));" + T(300));
+  await A("await new Promise(r=>setTimeout(r,20));__vellor.DB.save('settings',{...__vellor.DB.get('settings','shop')});window.dispatchEvent(new Event('beforeunload',{cancelable:true}));await new Promise(r=>setTimeout(r,200));window.__noBox=!document.querySelector('dialog.exitdlg');window.vellorDesktop={};window.dispatchEvent(new Event('beforeunload',{cancelable:true}));" + T(300));
+  check("not in a browser tab: the box only in the Windows app (owner 2026-12-08)", await A("return window.__noBox"));
   check("closing after a change: «پشتیبان بگیر و خارج شو» / «بدون پشتیبان خارج شو»", await A("const d=document.querySelector('dialog.exitdlg');return !!d&&!!d.querySelector('[data-x=bk]')&&!!d.querySelector('[data-x=out]')"));
   await A.shot("18-exit.png");
   await A(click("dialog.exitdlg [data-x=bk]") + T(600));

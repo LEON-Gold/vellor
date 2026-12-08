@@ -1263,12 +1263,14 @@ async function quickBackup() { // to the backup folder when there is one, else a
   try { if ((await dir.requestPermission({ mode: "readwrite" })) === "granted") { await bkWrite(dir); toast("پشتیبان ذخیره شد"); return true; } } catch { lsSet("vellor.bkErr", "1"); }
   toast("فلش یا هارد پیدا نشد؛ وصلش کنید و دوباره بزنید", 1); return false;
 }
-/* closing the app (owner 2026-12-08): when something changed since the last backup, ask first: back up, or leave without.
+/* closing the Windows app (owner 2026-12-08): when something changed since the last backup, ask first: back up, or leave without.
    A browser shows only its own fixed «Leave site?» box; the app's box opens right behind it (in the exe it is the only box). */
 DB.subscribe(w => { if (w === "data") lsSet("vellor.chg", String(Date.now())); });
 const needBk = () => (+lsGet("vellor.chg") || 0) > (+lsGet("vellor.bkAt") || 0);
 let leaving = false;
-addEventListener("beforeunload", e => { if (leaving || !me() || !needBk()) return; e.preventDefault(); e.returnValue = ""; setTimeout(exitDlg, 0); });
+// only in the Windows app (owner 2026-12-08): the future exe, or the app installed from Chrome/Edge on Windows; never in a browser tab, iPhone or Mac
+const winApp = () => !!window.vellorDesktop || /VellorDesktop/.test(navigator.userAgent) || (/Windows/.test(navigator.userAgent) && matchMedia("(display-mode: standalone), (display-mode: window-controls-overlay)").matches);
+addEventListener("beforeunload", e => { if (leaving || !winApp() || !me() || !needBk()) return; e.preventDefault(); e.returnValue = ""; setTimeout(exitDlg, 0); });
 function exitDlg() {
   if ($("dialog.exitdlg")) return; const d = document.createElement("dialog"); d.className = "sheet-dlg exitdlg";
   d.innerHTML = `<div class="stack"><div class="udh"><span class="uav">!</span><div><h2>قبل از بستن، پشتیبان بگیرید</h2><small class="sub">آخرین پشتیبان: ${bkWhen()}</small></div></div>
