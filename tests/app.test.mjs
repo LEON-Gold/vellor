@@ -493,11 +493,13 @@ try {
     await A(nav("#/users") + T(300) + "window.prompt=(()=>{const q=['danial-pass-2026','danial-pass-2026'];return()=>q.shift()})();" + `document.querySelector('[data-act=upin][data-id="${dan.id}"]').click();` + T(4000) + "await __vellor.DB.sync();" + T(300));
     const keysRec = (await A(recs("settings"))).find(x => x.id === "keys");
     check("one password (owner 2026-12-08): Danial gets an 8+ letter-and-digit password, the key is locked with it, never plain", keysRec && keysRec.list.length === 1 && !JSON.stringify(keysRec).includes("good-key"));
+    await A(nav("#/users") + T(300)); await A.shot("14-users.png");
     fs.writeFileSync(path.join(PDATA, "db.json"), Buffer.from(files.get("db.json").b64, "base64")); build();
     const kj = JSON.parse(fs.readFileSync(path.join(POUT, "k.json"), "utf8"));
     check("the site publishes it as p/k.json, still locked", kj.length === 1 && kj[0].n === "دانیال" && !fs.readFileSync(path.join(POUT, "k.json"), "utf8").includes("good-key"));
     const E = await device("http://127.0.0.1:8773", "", true); await E(T(500));
     check("a fresh device opens on «ورود» with name and password", await E("return !!document.getElementById('rl')"), await E(text));
+    await E.shot("15-new-device.png");
     await E(set("#rl [name=n]", "دانیال") + set("#rl [name=p]", "wrong-pass-1") + "document.getElementById('rl').requestSubmit();" + T(5000));
     check("a wrong password is refused", /رمز درست نیست/.test(await E("return document.getElementById('rle').innerText")));
     await E(set("#rl [name=p]", "danial-pass-2026") + "document.getElementById('rl').requestSubmit();" + T(7000));
