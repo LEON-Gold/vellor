@@ -472,7 +472,7 @@ try {
       + click("[data-act=secadd][data-s=pays]") + T(150) + click("[data-act=addrow][data-s=pays]") + T(200)
       + "{const s=document.querySelector('#sec-pays [name=method]');s.value='pos';s.dispatchEvent(new Event('change',{bubbles:true}))}" + T(200));
     const hasDep = await A("return !!document.querySelector('#sec-pays [name=dep]')");
-    const due = await A("return __vellor.S.inv && (await import('./js/calc.js?v=24')).invCalc({...__vellor.S.inv,items:__vellor.S.inv.sale}).r");
+    const due = await A("return __vellor.S.inv && (await import('./js/calc.js?v=25')).invCalc({...__vellor.S.inv,items:__vellor.S.inv.sale}).r");
     await A(set("#sec-pays [name=amount]", String(due + 300000)) + T(300));
     const btn = await A("return document.querySelector('[data-act=toacc]')?.innerText||''");
     await A(click("[data-act=toacc]") + T(300));
@@ -482,6 +482,11 @@ try {
     await A("document.getElementById('inv').requestSubmit();" + T(600));
     const till = await A(nav("#/till") + T(300) + text);
     check("the till page: cash box, card reader with today's total, the bank with the card money", /صندوق نقدی مغازه/.test(till) && /امروز روی کارتخوان/.test(till) && /بانک ملت/.test(till) && /واریز به بانک ملت/.test(till), till.slice(0, 400));
+    const cash0 = await A("return (await import('./js/calc.js?v=25')).tillCalc(__vellor.DB.all('invoices'),__vellor.DB.all('expenses'),__vellor.DB.get('settings','accounts').list,0,(__vellor.DB.get('settings','xfers')||{}).list||[]).list.find(a=>a.id==='cash').bal");
+    await A("{const f=document.getElementById('tf');f.from.value='bk1';f.to.value='cash'}" + set("#tf [name=amount]", "1000000") + "document.getElementById('tf').requestSubmit();" + T(400));
+    const cash1 = await A("return (await import('./js/calc.js?v=25')).tillCalc(__vellor.DB.all('invoices'),__vellor.DB.all('expenses'),__vellor.DB.get('settings','accounts').list,0,(__vellor.DB.get('settings','xfers')||{}).list||[]).list.find(a=>a.id==='cash').bal");
+    const tx = await A(text);
+    check("a transfer on the till page: 1,000,000 from the bank to the cash box, listed under recent transfers (owner 2026-12-08)", cash1 - cash0 === 1000000 && /جابه‌جایی‌های اخیر/.test(tx) && /بانک ملت ← صندوق نقدی مغازه/.test(tx), JSON.stringify({ cash0, cash1 }));
     await A.shot("13-till.png"); }
   // a new device signs in with a name and a long password: the GitHub key comes locked in p/k.json, opens, and syncs
   { const dan = (await A(recs("users"))).find(u => u.name === "دانیال");

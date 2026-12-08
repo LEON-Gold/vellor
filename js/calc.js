@@ -56,7 +56,7 @@ export function itemCalc(l, price, taxPct) {
 /** the shop's money accounts (owner 2026-12-07: «صندوق»): each balance = opening + the invoices' rial pays on it − expenses
  * paid from it. Cash goes to the cash box, a card-reader pay to the bank chosen on the invoice at once (dep), other methods to
  * the bank chosen (acct). Without a choice: the first open account of that kind. Discounts and accumulated P&L move no money. */
-export function tillCalc(invoices, expenses, accounts, today) {
+export function tillCalc(invoices, expenses, accounts, today, transfers = []) {
   const A = {}, pos = {}, t = today || 0;
   for (const a of accounts) A[a.id] = { ...a, bal: r0(+a.open || 0), today: { in: 0, out: 0 } };
   const def = k => (accounts.find(a => a.k === k && !a.off) || {}).id;
@@ -71,6 +71,8 @@ export function tillCalc(invoices, expenses, accounts, today) {
     add(A[p.acct] ? p.acct : def("bank"), v, i.day);
   }
   for (const x of expenses) add(A[x.acct] ? x.acct : def("cash"), -r0(x.amount), x.day);
+  // moving money between the shop's own accounts (owner 2026-12-08): out of one, into the other, the total stays the same
+  for (const x of transfers) { add(x.from, -r0(x.amount), x.day); add(x.to, r0(x.amount), x.day); }
   return { list: accounts.map(a => A[a.id]), pos };
 }
 /** old gold bought from a customer: by weight, paid in rials at a gram price, or credited in grams */

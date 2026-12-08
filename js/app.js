@@ -2,7 +2,7 @@
 import * as DB from "./store.js";
 import * as J from "./jalali.js";
 import { newSecret, unpackFill } from "./portal-crypto.js";
-import { num, digits, fa, gr, r0, g3, faDigits, lab, MITHQAL, pctOk, FX, fxName, fxFmt, itemCalc, buyCalc, meltCalc, tradeCalc, invCalc, normalize, addBal, balance, priceOn, period, report, stock, holdings, nidOk, cardOk, latin, tillCalc } from "./calc.js?v=24";
+import { num, digits, fa, gr, r0, g3, faDigits, lab, MITHQAL, pctOk, FX, fxName, fxFmt, itemCalc, buyCalc, meltCalc, tradeCalc, invCalc, normalize, addBal, balance, priceOn, period, report, stock, holdings, nidOk, cardOk, latin, tillCalc } from "./calc.js?v=25";
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -30,6 +30,7 @@ const ACCT0 = [{ id: "cash", k: "cash", name: "صندوق نقدی مغازه", 
 const accts = () => (DB.get("settings", "accounts") || {}).list || ACCT0;
 const actOf = k => accts().filter(a => a.k === k && !a.off);
 const saveAccts = list => DB.save("settings", { id: "accounts", list });
+const xfers = () => (DB.get("settings", "xfers") || {}).list || [];
 function acctFields(l, f) {
   if (l.method === "disc" || l.method === "pl") return "";
   const O = L => Object.fromEntries(L.map(a => [a.id, a.name])), b = actOf("bank");
@@ -931,7 +932,7 @@ function expenseForm(id) {
 // each account's balance: opening + every invoice's money in and out on it − expenses paid from it. A card-reader payment is
 // counted in the bank chosen on the invoice at once (no document the next day); the card reader shows its total for each day.
 function tillView() {
-  const T = tillCalc(DB.all("invoices"), DB.all("expenses"), accts(), day()), d = day(), sg = v => v < 0 ? `<bdi dir="ltr">−${fa(-v)}</bdi> <small>ریال</small>` : money(v);
+  const T = tillCalc(DB.all("invoices"), DB.all("expenses"), accts(), day(), xfers()), d = day(), sg = v => v < 0 ? `<bdi dir="ltr">−${fa(-v)}</bdi> <small>ریال</small>` : money(v);
   const K = { cash: "نقدی", bank: "بانکی", pos: "کارتخوان" }, ed = a => `<div class="actions"><button class="btn sm ghost" data-act="acctedit" data-id="${a.id}">ویرایش</button><button class="btn sm ghost" data-act="acctdel" data-id="${a.id}">حذف</button></div>`;
   const card = a => {
     if (a.k === "pos") { const P = T.pos[a.id] || {}, days = Object.keys(P).sort().reverse().slice(0, 14);
@@ -945,7 +946,15 @@ function tillView() {
   shell("صندوق و حساب‌ها", `<section class="card hero"><small>موجودی همه‌ی حساب‌ها</small><b>${sg(cashBank.reduce((x, a) => x + a.bal, 0) + L.filter(a => a.k === "pos").reduce((x, a) => x + a.bal, 0))}</b><span>صندوق نقدی + حساب‌های بانکی</span></section>
     ${L.filter(a => a.k === "cash").map(card).join("")}${L.filter(a => a.k === "pos").map(card).join("")}${L.filter(a => a.k === "bank").map(card).join("") || `<section class="card"><p class="note">هنوز حساب بانکی تعریف نشده. با دکمه‌ی پایین حساب‌های بانکی مغازه را اضافه کنید تا پرداخت‌های کارتی و کارتخوان در موجودی‌شان دیده شود.</p></section>`}
     <div class="actions"><button class="btn pri" data-act="acctadd" data-k="bank">+ حساب بانکی جدید</button><button class="btn ghost" data-act="acctadd" data-k="cash">+ صندوق نقدی</button><button class="btn ghost" data-act="acctadd" data-k="pos">+ کارتخوان</button></div>
+    ${(() => { const O = Object.fromEntries(accts().filter(a => !a.off).map(a => [a.id, a.name])), nm = id => esc((accts().find(a => a.id === id) || { name: "—" }).name), X = xfers().slice().sort((a, b) => b.day - a.day || (b.t || 0) - (a.t || 0)).slice(0, 15);
+      return `<section class="card"><h2>جابه‌جایی بین حساب‌ها</h2><form id="tf" class="grid">${select("از حساب", "from", O, (actOf("pos")[0] || actOf("cash")[0] || {}).id)}${select("به حساب", "to", O, (actOf("bank")[0] || {}).id)}
+        ${field("مبلغ (ریال)", "amount", "", { num: 1 }).replace('class="num"', 'class="num money"')}${field("تاریخ", "date", dstr(d), { tel: 1 })}${field("توضیحات", "note", "", { wide: 1 })}
+        <div class="actions wide"><button class="btn pri">ثبت جابه‌جایی</button></div></form>
+        ${X.length ? `<h3>جابه‌جایی‌های اخیر</h3>` + X.map(x => `<div class="kv"><span>${dstr(x.day)} · ${nm(x.from)} ← ${nm(x.to)}${x.note ? `<small class="sub">${esc(x.note)}</small>` : ""}</span><b>${money(x.amount)} <button class="btn sm ghost" data-act="xferdel" data-id="${x.id}">حذف</button></b></div>`).join("") : ""}</section>`; })()}
     <p class="note">هر پرداخت در فاکتور به حساب خودش می‌رود: نقد به صندوق، کارت به کارت و چک به حساب بانکی انتخاب‌شده، و کارتخوان همان لحظه به حسابی که در فاکتور انتخاب شده. هزینه‌های مغازه از حسابی که در فرم هزینه انتخاب شده کم می‌شود.</p>`);
+  $("#tf").onsubmit = e => { e.preventDefault(); const f = e.target, a = r0(num(f.amount.value)), dd = J.parse(f.date.value);
+    if (f.from.value === f.to.value) return toast("دو حساب متفاوت انتخاب کنید", 1); if (!(a > 0)) return toast("مبلغ را بنویسید", 1); if (!dd) return toast("تاریخ را درست بنویسید، مثل ۱۴۰۵/۰۹/۱۷", 1);
+    DB.save("settings", { id: "xfers", list: xfers().concat({ id: DB.newId(), from: f.from.value, to: f.to.value, amount: a, day: dd, note: f.note.value.trim(), by: me().id, t: Date.now() }) }); toast("جابه‌جا شد"); render(); };
 }
 
 // ---------- report: the period's profit, and each person (seller or manager) on their own ----------
@@ -1236,12 +1245,13 @@ document.addEventListener("click", async e => {
     case "delinv": if (conf("این فاکتور حذف شود؟ کالاهایش به موجودی برمی‌گردد (یا از آن بیرون می‌رود).")) { DB.remove("invoices", id); S.inv = null; toast("حذف شد"); go("#/invoices"); } break;
     case "delparty": { const used = DB.all("invoices").some(i => i.partyId === id) || DB.all("payments").some(p => p.partyId === id); if (used) return toast("این طرف‌حساب سند دارد؛ اول سندهایش را حذف کنید", 1); if (conf("حذف شود؟")) { DB.remove("parties", id); go("#/parties"); } break; }
     case "delprod": if (DB.all("invoices").some(i => (normalize(i).items || []).some(l => l.productId === id))) return toast("این کالا در فاکتورها آمده و حذف نمی‌شود", 1); if (conf("این کالا حذف شود؟")) { DB.remove("products", id); go("#/products"); } break;
+    case "xferdel": if (conf("این جابه‌جایی حذف شود؟")) { DB.save("settings", { id: "xfers", list: xfers().filter(x => x.id !== id) }); render(); } break;
     case "acctadd": { const k = b.dataset.k, n = (prompt({ bank: "نام حساب بانکی (مثلاً ملت ۱۲۳۴)", cash: "نام صندوق", pos: "نام کارتخوان" }[k]) || "").trim(); if (!n) break;
       const o = k === "pos" ? 0 : r0(num(prompt("موجودی امروز این حساب (ریال)؛ اگر نمی‌دانید خالی بگذارید", "") || 0)); saveAccts(accts().concat({ id: DB.newId(), k, name: n, open: o })); toast("اضافه شد"); render(); break; }
     case "acctedit": { const L = accts(), a = L.find(x => x.id === id), n = (prompt("نام حساب", a.name) || "").trim(); if (!n) break;
       const o = a.k === "pos" ? 0 : r0(num(prompt("موجودی اول این حساب (ریال)", a.open ? fa(a.open) : "") || 0)); saveAccts(L.map(x => x.id === id ? { ...x, name: n, open: o } : x)); render(); break; }
     case "acctdel": { const L = accts(), a = L.find(x => x.id === id); if (!conf(`«${a.name}» حذف شود؟ پرداخت‌های قبلی‌اش در گزارش‌ها می‌ماند.`)) break;
-      const used = DB.all("invoices").some(i => (i.pays || []).some(p => p.acct === id || p.dep === id)) || DB.all("expenses").some(x => x.acct === id);
+      const used = DB.all("invoices").some(i => (i.pays || []).some(p => p.acct === id || p.dep === id)) || DB.all("expenses").some(x => x.acct === id) || xfers().some(x => x.from === id || x.to === id);
       saveAccts(used ? L.map(x => x.id === id ? { ...x, off: 1 } : x) : L.filter(x => x.id !== id)); render(); break; }
     case "toacc": { S.inv.pays.push({ dir: "in", method: "pl", amount: +b.dataset.v }); paintSec("pays"); paintTotals(); toast("اضافه به سود و زیان انباشته رفت"); break; }
     case "delexp": if (conf("این هزینه حذف شود؟")) { DB.remove("expenses", id); go("#/expenses"); } break;
