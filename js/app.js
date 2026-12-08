@@ -112,7 +112,7 @@ function countUp(root) {
 function connectView(msg = "") {
   main().innerHTML = `<div class="gate"><div class="brand">${emblem("big")}<span>حسابداری ولور</span></div>
     <form id="rl" class="card" autocomplete="on"><h2>ورود</h2><p class="note">نام و «رمز ورود از دستگاه تازه» را که مدیر برایتان گذاشته بنویسید؛ اطلاعات مغازه روی این دستگاه می‌آید و همگام می‌ماند.</p>
-    ${field("نام", "n", "", { wide: 1 })}<label class="f wide"><span>رمز ورود از دستگاه تازه</span><input name="p" type="password" autocomplete="current-password"></label>
+    <label class="f wide"><span>نام کاربری</span><input name="n" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></label><label class="f wide"><span>رمز ورود از دستگاه تازه</span><input name="p" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off"></label>
     <p class="err" id="rle"></p><button class="btn pri wide">ورود</button></form>
     <details class="card adv"><summary>مدیر: اتصال با کلید گیت‌هاب</summary><form id="cn"><p class="note">اطلاعات همه‌ی دستگاه‌های مغازه در یک مخزن خصوصی گیت‌هاب نگه داشته می‌شود. کلید گیت‌هاب را بچسبانید، یا لینکی را که از دستگاه دیگر گرفته‌اید باز کنید.</p>
     <label class="f wide"><span>کلید گیت‌هاب</span><input name="k" type="password" dir="ltr" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
@@ -124,8 +124,9 @@ function connectView(msg = "") {
     b.disabled = true; b.textContent = "در حال ورود…";
     const fail = t => { er.textContent = t; b.disabled = false; b.textContent = "ورود"; };
     let L; try { L = await (await fetch("p/k.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch { return fail("به سایت وصل نشد؛ اینترنت را بررسی کنید."); }
-    const en = (L || []).find(x => x.n === n); if (!en) return fail("برای این نام ورود از دستگاه تازه فعال نیست؛ از مدیر بخواهید.");
-    let k; try { k = await openKey(en, pass); } catch { return fail("رمز درست نیست."); }
+    const en = (L || []).find(x => normName(x.n).toLowerCase() === n.toLowerCase()); if (!en) return fail("برای این نام، ورود از دستگاه تازه هنوز باز نشده. مدیر باید در «پنل مدیر» برای این کاربر «رمز ورود از دستگاه تازه» بگذارد.");
+    let k = null; for (const x of [...new Set([pass, pass.trim()])]) { try { k = await openKey(en, x); break; } catch {} }
+    if (!k) return fail("رمز درست نیست. این رمز همان رمز ۴ رقمی نیست؛ رمز بلندی است (دست‌کم ۱۰ حرف) که مدیر برای «دستگاه تازه» گذاشته.");
     try { await DB.connect(k); } catch (x) { return fail(x.status === 401 || x.status === 403 ? "کلید مغازه عوض شده؛ از مدیر بخواهید رمزتان را دوباره بگذارد." : "به گیت‌هاب وصل نشد؛ اینترنت را بررسی کنید."); }
     lsSet("vellor.lastUser", en.u); lsSet("vellor.user", en.u); go("#/"); render(); };
   $("#cn").onsubmit = async e => { e.preventDefault(); const b = $("button", e.target); b.disabled = true; b.textContent = "در حال اتصال…";
