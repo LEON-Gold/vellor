@@ -1252,6 +1252,34 @@ async function backupCard() {
     <section class="card"><h2>بالا آوردن از پشتیبان</h2><p class="note">فایل پشتیبان را از فلش یا هارد انتخاب کنید. اطلاعات آن با اطلاعات این دستگاه یکی می‌شود و چیزی پاک نمی‌شود. اینترنت لازم نیست.</p>
       <label class="btn wide"><input type="file" accept=".json,application/json" id="imp" hidden>انتخاب فایل پشتیبان</label></section>`;
 }
+async function saveBackupFile() { // one file, saved where the person picks (Chrome/Edge), or downloaded
+  const bl = await DB.exportAll();
+  if (window.showSaveFilePicker) { try { const fh = await showSaveFilePicker({ suggestedName: bkName(), types: [{ description: "پشتیبان ولور", accept: { "application/json": [".json"] } }] }), w = await fh.createWritable(); await w.write(bl); await w.close(); } catch { return false; } }
+  else { const u = URL.createObjectURL(bl), x = document.createElement("a"); x.href = u; x.download = bkName(); x.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
+  lsSet("vellor.bkAt", String(Date.now())); toast("پشتیبان ذخیره شد"); return true;
+}
+async function quickBackup() { // to the backup folder when there is one, else a file saved by hand
+  const dir = window.showDirectoryPicker ? await fsGet("dir") : null; if (!dir) return saveBackupFile();
+  try { if ((await dir.requestPermission({ mode: "readwrite" })) === "granted") { await bkWrite(dir); toast("پشتیبان ذخیره شد"); return true; } } catch { lsSet("vellor.bkErr", "1"); }
+  toast("فلش یا هارد پیدا نشد؛ وصلش کنید و دوباره بزنید", 1); return false;
+}
+/* closing the app (owner 2026-12-08): when something changed since the last backup, ask first: back up, or leave without.
+   A browser shows only its own fixed «Leave site?» box; the app's box opens right behind it (in the exe it is the only box). */
+DB.subscribe(w => { if (w === "data") lsSet("vellor.chg", String(Date.now())); });
+const needBk = () => (+lsGet("vellor.chg") || 0) > (+lsGet("vellor.bkAt") || 0);
+let leaving = false;
+addEventListener("beforeunload", e => { if (leaving || !me() || !needBk()) return; e.preventDefault(); e.returnValue = ""; setTimeout(exitDlg, 0); });
+function exitDlg() {
+  if ($("dialog.exitdlg")) return; const d = document.createElement("dialog"); d.className = "sheet-dlg exitdlg";
+  d.innerHTML = `<div class="stack"><div class="udh"><span class="uav">!</span><div><h2>قبل از بستن، پشتیبان بگیرید</h2><small class="sub">آخرین پشتیبان: ${bkWhen()}</small></div></div>
+    <p class="note">از آخرین پشتیبان، اطلاعات تازه ثبت شده. اگر این کامپیوتر خراب یا عوض شود، اطلاعات بدون پشتیبان برنمی‌گردد.</p>
+    <button type="button" class="btn pri wide" data-x="bk">پشتیبان بگیر و خارج شو</button><button type="button" class="btn danger wide" data-x="out">بدون پشتیبان خارج شو</button><button type="button" class="btn ghost wide" data-x="stay">برگرد به برنامه</button><p class="note" id="exn"></p></div>`;
+  document.body.append(d); d.showModal(); d.onclose = () => d.remove();
+  d.onclick = async e => { const b = e.target.closest("[data-x]"); if (!b) return; const x = b.dataset.x;
+    if (x === "stay") return d.close();
+    if (x === "bk" && !(await quickBackup())) return;
+    leaving = true; window.close(); setTimeout(() => { const n = $("#exn", d); if (n) n.textContent = (x === "bk" ? "پشتیبان گرفته شد. " : "") + "حالا دوباره دکمه‌ی بستن برنامه را بزنید؛ دیگر چیزی نمی‌پرسد."; }, 300); };
+}
 function syncView() {
   const i = DB.info();
   shell("همگام‌سازی و پشتیبان", `<section class="card"><h2>همگام‌سازی دستگاه‌ها</h2>
@@ -1339,9 +1367,7 @@ document.addEventListener("click", async e => {
     case "syncnow": await DB.sync(); syncView(); break;
     case "joinlink": { const L = DB.joinLink(); let ok = false; try { await navigator.clipboard.writeText(L); ok = true; } catch {} if (!ok && navigator.share) { try { await navigator.share({ url: L }); ok = true; } catch {} }
       $("#jl").textContent = ok ? "لینک کپی شد. فقط برای دستگاه‌های خود مغازه بفرستید؛ هر کس این لینک را داشته باشد به حساب‌ها دسترسی دارد." : L; break; }
-    case "bksave": { const bl = await DB.exportAll();
-      if (window.showSaveFilePicker) { try { const fh = await showSaveFilePicker({ suggestedName: bkName(), types: [{ description: "پشتیبان ولور", accept: { "application/json": [".json"] } }] }), w = await fh.createWritable(); await w.write(bl); await w.close(); lsSet("vellor.bkAt", String(Date.now())); toast("پشتیبان ذخیره شد"); syncView(); } catch {} break; }
-      const u = URL.createObjectURL(bl), x = document.createElement("a"); x.href = u; x.download = bkName(); x.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); lsSet("vellor.bkAt", String(Date.now())); break; }
+    case "bksave": if (await saveBackupFile()) syncView(); break;
     case "bkpick": { let dir; try { dir = await showDirectoryPicker({ id: "vellor-backup", mode: "readwrite" }); } catch { break; }
       await fsPut("dir", dir); try { await bkWrite(dir); toast("پوشه انتخاب شد و اولین پشتیبان ذخیره شد"); } catch { toast("در این پوشه نمی‌شود نوشت؛ پوشه‌ی دیگری انتخاب کنید", 1); } syncView(); break; }
     case "bkgrant": case "bknow": { const dir = await fsGet("dir"); if (!dir) break;

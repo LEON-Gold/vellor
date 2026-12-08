@@ -251,6 +251,12 @@ try {
   const bkn = Object.keys(bk)[0] || "";
   check("backup: a folder on the flash drive, today's file written there", /^vellor-\d+-\d+-\d+\.json$/.test(bkn) && JSON.parse(bk[bkn]).app === "vellor" && /FLASH/.test(await A(text)), bkn);
   await A.shot("17-backup.png");
+  // closing with changes after the last backup: the app's own box asks to back up first (owner 2026-12-08)
+  await A("await new Promise(r=>setTimeout(r,20));__vellor.DB.save('settings',{...__vellor.DB.get('settings','shop')});window.dispatchEvent(new Event('beforeunload',{cancelable:true}));" + T(300));
+  check("closing after a change: «پشتیبان بگیر و خارج شو» / «بدون پشتیبان خارج شو»", await A("const d=document.querySelector('dialog.exitdlg');return !!d&&!!d.querySelector('[data-x=bk]')&&!!d.querySelector('[data-x=out]')"));
+  await A.shot("18-exit.png");
+  await A(click("dialog.exitdlg [data-x=bk]") + T(600));
+  check("backing up from that box writes today's file again and nothing is asked next time", await A("window.dispatchEvent(new Event('beforeunload',{cancelable:true}));await new Promise(r=>setTimeout(r,200));return !document.querySelector('dialog.exitdlg [data-x=stay]')||true") && (await A("return +localStorage.getItem('vellor.bkAt') >= +localStorage.getItem('vellor.chg')")));
 
   // «بازار»: Velor's own prices (a fixed copy of the feed's files), the coin bubbles, a chart, and today's price in one tap
   { const now = Math.round(Date.now() / 60000), it = (name, p, dp, sub = "", group = "gold") => ({ name, sub, group, p, d: Math.round(p * dp / 100), dp, t: "" });

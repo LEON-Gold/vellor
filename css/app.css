@@ -717,3 +717,4 @@ dialog.udlg .actions { display: flex; gap: 8px; } dialog.udlg .actions .btn { fl
 .rqrow select, .rqrow input { width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface2); color: var(--ink); font: inherit; padding: 0 10px; }
 .linkbtn { background: none; border: 0; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; padding: 8px; min-height: 44px; }
 dialog.udlg { max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; }
+dialog.exitdlg .stack { gap: 10px; } dialog.exitdlg .btn { min-height: 48px; } dialog.exitdlg .uav { background: #d9534f; color: #fff; }
