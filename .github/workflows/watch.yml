@@ -1,4 +1,4 @@
-# Keeps «حساب من» and «بازار» fresh (2026-12-03). GitHub's timers proved unreliable (none fired in 14 hours), so this job
+# Keeps the sign-in keys and «بازار» fresh (2026-12-03). GitHub's timers proved unreliable (none fired in 14 hours), so this job
 # stays running: every 10 minutes it rebuilds p/ from the shop's data and the market feed, compares the fingerprint with the
 # live site, and when anything changed starts site.yml, which publishes. Near GitHub's 6-hour job limit it starts itself
 # again; the hourly timer and a push only restart it if that chain ever breaks.
@@ -25,7 +25,7 @@ jobs:
           end=$((SECONDS + 20400))
           while [ $SECONDS -lt $end ]; do
             git -C _data pull -q --ff-only || true
-            node tools/portal.mjs _data _p >/dev/null && node tools/market.mjs _p >/dev/null || true
+            node tools/keys.mjs _data _p >/dev/null && node tools/market.mjs _p >/dev/null || true
             live=$(curl -fsS "https://leon-gold.github.io/vellor/p/stamp.txt?t=$(date +%s)" || true)
             if [ -f _p/stamp.txt ] && [ "$live" != "$(cat _p/stamp.txt)" ]; then
               echo "$(date -u +%H:%M) changed: publishing"; gh workflow run site.yml --repo "$GITHUB_REPOSITORY" || true

@@ -1,7 +1,6 @@
 // Vellor gallery accounting: screens. Data lives in store.js, arithmetic in calc.js.
 import * as DB from "./store.js";
 import * as J from "./jalali.js";
-import { newSecret, unpackFill } from "./portal-crypto.js";
 import { num, digits, fa, gr, r0, g3, faDigits, lab, MITHQAL, pctOk, FX, fxName, fxFmt, itemCalc, buyCalc, meltCalc, tradeCalc, invCalc, normalize, addBal, balance, priceOn, period, report, stock, holdings, nidOk, cardOk, latin, tillCalc } from "./calc.js?v=25";
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -67,7 +66,7 @@ function emblem(cls = "") { return `<img class="emb ${cls}" src="logo.jpg" alt="
 const NAV = [["#/", "خانه", "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z", 0, ""], ["#/invoices", "فاکتورها", "M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5", 0, ""],
   ["#/parties", "طرف‌حساب‌ها", "M16 19v-1a4 4 0 0 0-8 0v1M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM20 19v-1a3 3 0 0 0-2-2.8M17 5.2a3 3 0 0 1 0 5.6", 0, ""],
   ["#/report", "سود و گزارش", "M4 20V10M10 20V4M16 20v-7M22 20H2", 1, ""],
-["#/products", "موجودی کالا", "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8", 0, "d"], ["#/market", "بازار", "M4 19h16M6 16l4-5 3 3 5-7", 0, "d"], ["#/melt", "خرید و فروش آبشده", "M5 17h14l-2-6H7zM8 11l1.5-4h5L16 11M4 20h16", 0, "d"], ["#/vitrin", "ویترین و سفارش‌ها", "M4 9h16l-1.5 10.5a1 1 0 0 1-1 .5h-11a1 1 0 0 1-1-.5zM8 9V7a4 4 0 0 1 8 0v2", 0, "d"],
+["#/products", "موجودی کالا", "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8", 0, "d"], ["#/market", "بازار", "M4 19h16M6 16l4-5 3 3 5-7", 0, "d"], ["#/melt", "خرید و فروش آبشده", "M5 17h14l-2-6H7zM8 11l1.5-4h5L16 11M4 20h16", 0, "d"],
   ["#/till", "صندوق و حساب‌ها", "M3 6h18v13H3zM3 10h18M7 15h3M15 15h2", 1, "d"], ["#/expenses", "هزینه‌های مغازه", "M3 7h18v12H3zM3 11h18M16 15h2", 1, "d"], ["#/prices", "تعیین قیمت", "M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6", 1, "d"],
   ["#/users", "پنل مدیر", "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z", 1, "d"], ["#/settings", "تنظیمات چاپ", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z", 1, "d"],
   ["#/sync", "همگام‌سازی و پشتیبان", "M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3M20 4v4h-4M4 20v-4h4", 0, "d"], ["#/more", "بیشتر", "M4 6h16M4 12h16M4 18h16", 0, "m"]];
@@ -117,7 +116,10 @@ function connectView(msg = "") {
     <details class="card adv"><summary>مدیر: اتصال با کلید گیت‌هاب</summary><form id="cn"><p class="note">اطلاعات همه‌ی دستگاه‌های مغازه در یک مخزن خصوصی گیت‌هاب نگه داشته می‌شود. کلید گیت‌هاب را بچسبانید، یا لینکی را که از دستگاه دیگر گرفته‌اید باز کنید.</p>
     <label class="f wide"><span>کلید گیت‌هاب</span><input name="k" type="password" dir="ltr" autocomplete="off" spellcheck="false" placeholder="github_pat_…"></label>
     <p class="err">${esc(msg)}</p><button class="btn pri wide">اتصال</button>
-    <button type="button" class="btn ghost wide" data-act="localonly">فعلاً فقط روی همین دستگاه</button></form></details></div>`;
+    <button type="button" class="btn ghost wide" data-act="localonly">فعلاً فقط روی همین دستگاه</button></form></details>
+    <section class="card"><h2>بالا آوردن از پشتیبان</h2><p class="note">کامپیوتر یا دستگاه تازه است؟ فایل پشتیبان ولور را از فلش یا هارد انتخاب کنید؛ همه‌ی اطلاعات بدون اینترنت برمی‌گردد و بعد با نام و رمز خودتان وارد می‌شوید.</p>
+      <label class="btn wide"><input type="file" accept=".json,application/json" id="imp0" hidden>انتخاب فایل پشتیبان</label></section></div>`;
+  $("#imp0").onchange = e => e.target.files[0] && restoreFrom(e.target.files[0], () => { lsSet("vellor.local", "1"); go("#/"); render(); });
   if (msg) $(".adv").open = true;
   $("#rl").onsubmit = async e => { e.preventDefault(); const f = e.target, b = $("button", f), er = $("#rle"), n = normName(f.n.value), pass = pw(f.p.value); er.textContent = "";
     if (!n || !pass) { er.textContent = "نام و رمز را بنویسید."; return; }
@@ -770,7 +772,7 @@ function partiesView() {
     <div class="seg">${[["all", "همه"], ["vip", "VIP"], ["retail", "مشتری تک"], ["colleague", "همکار"], ["supplier", "تأمین‌کننده"]].map(([x, t]) => `<button data-act="pkind" data-k="${x}" class="${k === x ? "on" : ""}">${t}</button>`).join("")}</div>
     <div class="seg">${[["all", "همه"], ["dr", "بدهکار"], ["cr", "بستانکار"], ["zero", "تسویه"]].map(([x, t]) => `<button data-act="pfilt" data-k="${x}" class="${f === x ? "on" : ""}">${t}</button>`).join("")}</div>
     <label class="f sortf"><span>ترتیب</span><select id="ps" aria-label="ترتیب">${Object.entries(PSORT).map(([x, l]) => `<option value="${x}"${(S.ps || "az") === x ? " selected" : ""}>${l}</option>`).join("")}</select></label></div>
-    <div class="quick"><a class="btn" href="#/party/new/edit">+ طرف‌حساب جدید</a><a class="btn ghost" href="#/fill">ثبت پیام مشتری</a></div>
+    <div class="quick"><a class="btn" href="#/party/new/edit">+ طرف‌حساب جدید</a></div>
     ${L.length ? `<div class="list">${L.map(({ p, b }) => `<a class="row" href="#/party/${p.id}"><span class="t">${esc(p.name)}${p.vip ? `<em class="tag vip">VIP</em>` : ""}<em class="tag">${KIND[kindOf(p)]}</em></span><span class="s">${esc(faDigits(p.phone || ""))}${k === "vip" ? " · خرید کل " + fa(bought(p.id)) + " ریال" : ""}</span><span class="v">${balParts(b)}</span></a>`).join("")}</div>` : `<p class="empty">طرف‌حسابی پیدا نشد.</p>`}`);
   const pq = $("#pq"); pq.oninput = () => { S.pq = pq.value; const c = pq.selectionStart; partiesView(); const n = $("#pq"); n.focus(); n.setSelectionRange(c, c); };
   $("#ps").onchange = e => { S.ps = e.target.value; partiesView(); };
@@ -812,74 +814,8 @@ function partyView(id) {
   shell(p.name, `<section class="card"><div class="balrow">${balParts(b)}</div><div class="kv"><span>نوع</span><b>${KIND[kindOf(p)]}${p.vip ? ` <em class="tag vip">VIP</em>` : ""}</b></div>
     ${p.phone ? `<div class="kv"><span>تلفن</span><a href="tel:${esc(digits(p.phone))}">${esc(faDigits(p.phone))}</a></div>` : ""}${p.nid ? `<div class="kv"><span>کد ملی</span><b>${faDigits(p.nid)}</b></div>` : ""}${p.address ? `<div class="kv"><span>نشانی</span><b>${esc(p.address)}</b></div>` : ""}${p.note ? `<div class="kv"><span>یادداشت</span><b>${esc(p.note)}</b></div>` : ""}
     ${p.idPhoto ? `<figure class="ph idcard"><img data-photo="${esc(p.idPhoto)}" alt="تصویر کارت ملی"><figcaption>کارت ملی</figcaption></figure>` : `<p class="note">تصویر کارت ملی ندارد.</p>`}</section>
-    ${portalCard(p)}
     <div class="quick"><a class="btn pri" href="#/inv/new?party=${id}">+ فاکتور</a><a class="btn" href="#/party/${id}/edit">ویرایش</a><a class="btn" href="#/print/party/${id}">چاپ صورت‌حساب</a></div>
     ${ledgerHTML(p, 0)}`, { back: 1 });
-}
-/* «حساب من» (owner, 2026-12-02): a customer's own page with the vitrin, their invoices and balance, opened by a link that
-   carries a secret only they get. Made and sent from here; a new link stops the old one. What changes here reaches their
-   page within a few minutes (it is rebuilt on GitHub every few minutes). */
-const portalOn = p => !!(p && p.portal && !p.portal.off && p.portal.k);
-const portalLink = p => new URL("hesab/", location.href).href.split("#")[0] + "#" + p.id + "." + p.portal.k;
-const portalMsg = p => `سلام ${p.name}،\nاین لینک «حساب من» شما در ولور است. فاکتورهای خرید، حساب و ویترین ولور را این‌جا می‌بینید:\n${portalLink(p)}`;
-function portalCard(p) {
-  const need = [!/^0?9\d{9}$|^0\d{10}$/.test(p.phone || "") && "موبایل", !/^\d{10}$/.test(p.nid || "") && "کد ملی", !(p.address || "").trim() && "نشانی"].filter(Boolean);
-  if (!portalOn(p)) return `<section class="card"><h2>حساب من</h2><p class="note">یک لینک برای مشتری: فاکتورهای خرید، حساب و ویترین ولور را روی گوشی خودش می‌بیند.${need.length ? ` بار اول از او خواسته می‌شود ${need.join("، ")} را بنویسد.` : ""}</p>
-    <button class="btn pri wide" data-act="hmake" data-id="${p.id}">ساختن لینک حساب من</button></section>`;
-  return `<section class="card"><h2>حساب من</h2><p class="note">لینک ساخته شده. تغییرها چند دقیقه بعد در صفحه‌ی مشتری دیده می‌شود.${need.length ? ` ناقص: ${need.join("، ")}؛ بار اول از مشتری خواسته می‌شود.` : ""}</p>
-    <div class="quick"><button class="btn pri" data-act="hshare" data-id="${p.id}">اشتراک‌گذاری لینک</button><button class="btn" data-act="hcopy" data-id="${p.id}">کپی لینک</button>${isOwner() ? `<button class="btn ghost" data-act="hnew" data-id="${p.id}">لینک تازه</button><button class="btn danger" data-act="hoff" data-id="${p.id}">بستن</button>` : ""}</div><p class="note" id="hl"></p></section>`;
-}
-// what a customer sent from «حساب من» (their missing details, signed with their link's secret): checked, shown, added with one tap
-async function fillView(pack) {
-  const j = pack ? await unpackFill(pack, pid => { const x = DB.get("parties", pid); return portalOn(x) ? x.portal.k : ""; }) : null;
-  const p = j && DB.get("parties", j.p), L = { phone: "موبایل", nid: "کد ملی", address: "نشانی" };
-  if (!p) return shell("اطلاعات مشتری", `${pack ? `<section class="card"><p class="note">این پیام درست نیست، یا لینک «حساب من» این مشتری بعد از آن عوض شده.</p></section>` : ""}
-    <form id="fpf" class="stack"><section class="card"><h2>ثبت پیام مشتری</h2><p class="note">پیام واتساپ مشتری را (یا فقط لینکِ آخرش را) این‌جا بچسبانید.</p><label class="f wide"><textarea name="m" rows="4" dir="ltr"></textarea></label></section>
-    <div class="actions"><button class="btn pri">بررسی</button></div></form>`, { back: 1 }), ($("#fpf").onsubmit = e => { e.preventDefault(); const m = /#fill=([\w-]+\.[\w-]+)/.exec(e.target.m.value) || /([\w-]{20,}\.[\w-]{20,22})/.exec(e.target.m.value); const om = /#order=([\w-]+\.[\w-]+)/.exec(e.target.m.value); if (om) return go("#order=" + om[1]); fillView(m ? m[1] : "x.y"); });
-  const F = Object.fromEntries(Object.entries(j.f || {}).filter(([k, v]) => L[k] && String(v || "").trim()).map(([k, v]) => [k, k === "address" ? String(v).trim().slice(0, 300) : digits(v)]));
-  const bad = (F.nid && !nidOk(F.nid)) || (F.phone && !/^0?9\d{9}$/.test(F.phone)), dup = F.nid && DB.all("parties").find(x => x.nid === F.nid && x.id !== p.id);
-  shell("اطلاعات مشتری", `<section class="card"><h2>${esc(p.name)}</h2><p class="note">از «حساب من» فرستاده شده، ${dstr(J.dayOf(new Date(j.t)))}.</p>
-    ${Object.entries(F).map(([k, v]) => `<div class="kv"><span>${L[k]}</span><b>${esc(k === "address" ? v : faDigits(v))}${p[k] && p[k] !== v ? `<small class="sub">الان: ${esc(k === "address" ? p[k] : faDigits(p[k]))}</small>` : ""}</b></div>`).join("") || `<p class="note">چیزی در آن نیست.</p>`}</section>
-    ${bad ? `<p class="note dr">کد ملی یا موبایل درست نیست؛ ثبت نمی‌شود.</p>` : dup ? `<p class="note dr">این کد ملی برای «${esc(dup.name)}» ثبت شده.</p>` : ""}
-    <div class="actions">${!bad && !dup && Object.keys(F).length ? `<button class="btn pri" data-act="hfill">ثبت در پرونده</button>` : ""}<a class="btn ghost" href="#/party/${p.id}">پرونده‌ی مشتری</a></div>`, { back: 1 });
-  S.fill = { id: p.id, F };
-}
-/* «ویترین» (owner, 2026-12-02): which pieces of the stock customers see in «حساب من», whether a piece stays there once it
-   is sold out (tagged «ناموجود · قابل سفارش» so it can be ordered again), and the orders customers send from there */
-const OST = { new: "تازه", make: "در حال ساخت", ready: "آماده‌ی تحویل", done: "تحویل شد", cancel: "لغو شد" };
-function vitrinView() {
-  const PR = DB.all("products"), SK = stock(PR, DB.all("invoices")), own = isOwner();
-  const O = DB.all("orders").sort((a, b) => (["done", "cancel"].includes(a.status) - ["done", "cancel"].includes(b.status)) || (b.at || 0) - (a.at || 0));
-  const open = O.filter(o => !["done", "cancel"].includes(o.status)).length;
-  shell("ویترین", `<section class="card"><h2>سفارش‌ها${open ? ` <em class="tag">${fa(open)} باز</em>` : ""}</h2>
-      ${O.length ? `<div class="list">${O.slice(0, 60).map(o => `<div class="row"><span class="t">${esc(o.name || "")}${o.size ? ` <small>سایز ${esc(faDigits(o.size))}</small>` : ""} <small>× ${fa(o.qty || 1)}</small></span>
-        <span class="s"><a href="#/party/${o.partyId}">${esc(partyName(o.partyId))}</a> · ${dstr(o.day)}${o.note ? " · " + esc(o.note) : ""}</span>
-        <span class="v"><select data-ost="${o.id}" aria-label="وضعیت">${Object.entries(OST).map(([k, t]) => `<option value="${k}"${(o.status || "new") === k ? " selected" : ""}>${t}</option>`).join("")}</select></span></div>`).join("")}</div>`
-        : `<p class="note">سفارشی نیامده. مشتری از ویترین یا «کلکسیون» حساب من سفارش می‌دهد و پیامش را برای شما می‌فرستد؛ با باز کردن لینک پیام، این‌جا ثبت می‌شود.</p>`}
-      <a class="btn ghost wide" href="#/fill">ثبت پیام مشتری (سفارش یا اطلاعات)</a></section>
-    <section class="card"><h2>کالاها در ویترین «حساب من»</h2><p class="note">کالای عکس‌دار با تیک «در ویترین» به مشتری‌ها نشان داده می‌شود. اگر «وقتی تمام شد هم بماند» تیک داشته باشد، بعد از تمام شدن با برچسب «ناموجود · قابل سفارش» می‌ماند؛ وگرنه برداشته می‌شود.</p>
-      ${PR.length ? `<div class="vlist">${PR.sort((a, b) => String(a.code).localeCompare(String(b.code), "fa", { numeric: true })).map(p => { const X = SK[p.id], on = !!p.photo && p.vitrin !== false, out = X.qty <= 0;
-        return `<div class="vrow2">${p.photo ? `<figure class="ph"><img data-photo="${esc(p.photo)}" alt=""></figure>` : `<figure class="ph none"><span>بدون عکس</span></figure>`}
-          <div class="vi"><a href="#/product/${p.id}"><b>${esc(faDigits(p.code || ""))} · ${esc(p.name)}</b></a><span class="${out ? "dr" : ""}">${out ? "تمام شده" : fa(X.qty) + " عدد"}${on ? out && p.vOrder === false ? " · در ویترین نیست" : out ? " · در ویترین: ناموجود، قابل سفارش" : " · در ویترین" : ""}</span>
-            <label class="chk"><input type="checkbox" data-vt="${p.id}" data-k="vitrin"${on ? " checked" : ""}${!p.photo || !own ? " disabled" : ""}> در ویترین${p.photo ? "" : " (اول عکس بگذارید)"}</label>
-            <label class="chk"><input type="checkbox" data-vt="${p.id}" data-k="vOrder"${p.vOrder !== false ? " checked" : ""}${!own ? " disabled" : ""}> وقتی تمام شد هم بماند (قابل سفارش)</label></div></div>`; }).join("")}</div>` : `<p class="empty">کالایی در موجودی نیست.</p>`}</section>`, { wide: 1 });
-  for (const x of $$("[data-ost]")) x.onchange = () => { const o = DB.get("orders", x.dataset.ost); if (o) { DB.save("orders", { ...o, status: x.value }); toast("وضعیت: " + OST[x.value]); } };
-  for (const x of $$("[data-vt]")) x.onchange = () => { const p = DB.get("products", x.dataset.vt); if (p) { DB.save("products", { ...p, [x.dataset.k]: x.checked }); toast("ذخیره شد"); } };
-}
-// an order a customer sent (signed with their link): checked, shown, kept with one tap
-async function orderView(pack) {
-  const j = await unpackFill(pack, pid => { const x = DB.get("parties", pid); return portalOn(x) ? x.portal.k : ""; });
-  const p = j && j.k === "order" && DB.get("parties", j.p), o = p && j.f;
-  if (!p || !o || !o.name) return fillView("x.y");
-  const had = DB.get("orders", String(o.o || "")), pr = o.productId && DB.get("products", o.productId);
-  shell("سفارش مشتری", `<section class="card"><h2>${esc(p.name)}</h2><p class="note">از «حساب من» فرستاده شده، ${dstr(J.dayOf(new Date(j.t)))}.</p>
-    ${pr && pr.photo ? `<figure class="ph"><img data-photo="${esc(pr.photo)}" alt=""></figure>` : ""}
-    <div class="kv"><span>کار</span><b>${esc(o.name)}${o.code ? " (کد " + esc(faDigits(o.code)) + ")" : ""}</b></div>${o.size ? `<div class="kv"><span>سایز</span><b>${esc(faDigits(o.size))}</b></div>` : ""}
-    <div class="kv"><span>تعداد</span><b>${fa(o.qty || 1)}</b></div>${o.note ? `<div class="kv"><span>توضیح</span><b>${esc(o.note)}</b></div>` : ""}</section>
-    ${had ? `<p class="note">این سفارش قبلاً ثبت شده (${OST[had.status || "new"]}).</p>` : ""}
-    <div class="actions">${had ? "" : `<button class="btn pri" data-act="oadd">ثبت سفارش</button>`}<a class="btn ghost" href="#/vitrin">ویترین و سفارش‌ها</a></div>`, { back: 1 });
-  S.ord = had ? null : { id: String(o.o || DB.newId()).slice(0, 40), partyId: p.id, productId: pr ? pr.id : "", variantId: String(o.variantId || ""), name: String(o.name).slice(0, 120), code: String(o.code || "").slice(0, 30),
-    size: String(o.size || "").slice(0, 30), qty: Math.max(1, Math.min(99, r0(o.qty) || 1)), note: String(o.note || "").slice(0, 300), day: J.dayOf(new Date(j.t)), at: j.t, status: "new" };
 }
 function partyForm(id, params) {
   const old = id !== "new" ? DB.get("parties", id) : null, p = old || { name: params.get("name") || "" };
@@ -988,7 +924,7 @@ function productForm(id) {
     ${field("حد سفارش (وقتی موجودی به این عدد رسید)", "minQty", p.minQty ? faDigits(p.minQty) : "", { num: 1 })}</div></section>
     <section class="card"><h2>مدل‌ها (سایز، وزن، تعداد)</h2><p class="note">هر مدل یک ردیف: مثلاً النگو سایز ۶۰، ۱۲ گرم، ۳ عدد. «تعداد اول» یعنی چند عدد الان دارید؛ ورود و فروش بعدی از فاکتورها خودش حساب می‌شود.</p>
       <div id="vars">${varsHTML()}</div><button type="button" class="btn ghost sm" data-act="addvar">+ ردیف مدل</button></section>
-    <section class="card"><h2>عکس</h2><label class="chk"><input type="checkbox" name="vitrin"${p.vitrin === false ? "" : " checked"}> در ویترین «حساب من» نشان داده شود (وقتی عکس دارد)</label><label class="chk"><input type="checkbox" name="vOrder"${p.vOrder === false ? "" : " checked"}> وقتی تمام شد هم در ویترین بماند، با برچسب «ناموجود · قابل سفارش»</label><div id="prb">${S.prPhoto ? `<figure class="ph"><img data-photo="${esc(S.prPhoto)}" alt=""></figure>` : `<p class="note">عکسی ندارد.</p>`}</div><label class="btn"><input type="file" accept="image/*" id="prp" hidden>انتخاب عکس</label></section>
+    <section class="card"><h2>عکس</h2><div id="prb">${S.prPhoto ? `<figure class="ph"><img data-photo="${esc(S.prPhoto)}" alt=""></figure>` : `<p class="note">عکسی ندارد.</p>`}</div><label class="btn"><input type="file" accept="image/*" id="prp" hidden>انتخاب عکس</label></section>
     <div class="actions"><button class="btn pri">ذخیره</button><button type="button" class="btn ghost" data-act="back">انصراف</button>${old ? `<button type="button" class="btn danger" data-act="delprod" data-id="${old.id}">حذف</button>` : ""}</div></form>`, { back: 1, noNav: 1 });
   const f = $("#prf");
   f.addEventListener("input", e => { const t = e.target, i = t.dataset.v; if (i == null) return; S.vars[+i][t.name] = t.name === "size" ? t.value.trim() : num(t.value); });
@@ -998,7 +934,7 @@ function productForm(id) {
     if (!vars.length) return toast("دست‌کم یک مدل با وزن بنویسید", 1);
     let code = latin(f.code.value.trim()); if (!code) code = String(DB.all("products").reduce((m, x) => Math.max(m, +x.code || 0), 100) + 1);
     if (DB.all("products").some(x => x.code === code && x.id !== (old && old.id))) return toast("این کد قبلاً ثبت شده", 1);
-    const rec = DB.save("products", { ...(old || {}), code, name: f.name.value.trim(), cat: f.cat.value, karat: num(f.karat.value) || 18, wage: f.wage.value === "" ? "" : num(f.wage.value), costWage: f.costWage.value === "" ? "" : num(f.costWage.value), wt: f.wt.value, wageRial: f.wageRial.value === "" ? "" : r0(num(f.wageRial.value)), costRial: f.costRial.value === "" ? "" : r0(num(f.costRial.value)), minQty: r0(num(f.minQty.value)), variants: vars, photo: S.prPhoto || "", vitrin: f.vitrin.checked, vOrder: f.vOrder.checked });
+    const rec = DB.save("products", { ...(old || {}), code, name: f.name.value.trim(), cat: f.cat.value, karat: num(f.karat.value) || 18, wage: f.wage.value === "" ? "" : num(f.wage.value), costWage: f.costWage.value === "" ? "" : num(f.costWage.value), wt: f.wt.value, wageRial: f.wageRial.value === "" ? "" : r0(num(f.wageRial.value)), costRial: f.costRial.value === "" ? "" : r0(num(f.costRial.value)), minQty: r0(num(f.minQty.value)), variants: vars, photo: S.prPhoto || "" });
     S.prFor = null; toast("ذخیره شد"); go("#/product/" + rec.id); };
   hydratePhotos(f);
 }
@@ -1242,7 +1178,7 @@ function chart(el, P, k, intraday) {
 
 // ---------- more, settings, users ----------
 function moreView() {
-  const items = [["#/market", "بازار"], ["#/melt", "خرید و فروش آبشده"], ["#/products", "موجودی"], ["#/vitrin", "ویترین و سفارش‌ها"], ["#/till", "صندوق و حساب‌ها", 1], ["#/cats", "دسته‌های کالا", 1], ["#/prices", "تعیین قیمت", 1], ["#/expenses", "هزینه‌های مغازه", 1], ["#/settings", "تنظیمات چاپ", 1], ["#/users", "پنل مدیر: کاربران و دستگاه‌ها", 1], ["#/sync", "همگام‌سازی و پشتیبان"]];
+  const items = [["#/market", "بازار"], ["#/melt", "خرید و فروش آبشده"], ["#/products", "موجودی"], ["#/till", "صندوق و حساب‌ها", 1], ["#/cats", "دسته‌های کالا", 1], ["#/prices", "تعیین قیمت", 1], ["#/expenses", "هزینه‌های مغازه", 1], ["#/settings", "تنظیمات چاپ", 1], ["#/users", "پنل مدیر: کاربران و دستگاه‌ها", 1], ["#/sync", "همگام‌سازی و پشتیبان"]];
   shell("بیشتر", `<div class="list">${items.filter(x => !x[2] || isOwner()).map(([h, t]) => `<a class="row" href="${h}"><span class="t">${t}</span></a>`).join("")}
     <button class="row" data-act="logout"><span class="t">خروج (${esc(me().name)})</span></button><button class="row" data-act="theme"><span class="t">حالت روشن / تیره</span></button></div>`);
 }
@@ -1285,6 +1221,37 @@ async function showDevice() {
   box.innerHTML = `${svg ? `<div class="qr">${svg}</div>` : ""}<div class="quick"><button class="btn" data-act="devcopy">کپی لینک</button>${navigator.share ? `<button class="btn" data-act="devshare">فرستادن لینک</button>` : ""}</div>
     <p class="note">این کد و لینک کلید دسترسی به حساب‌هاست؛ فقط به دستگاه‌های خود مغازه بدهید و جایی منتشر نکنید.</p>`;
 }
+/* backup on a flash drive or hard disk (owner 2026-12-08: the app will run offline on the shop's own computer; when that
+   computer changes, the backup brings everything back with no internet). Chrome/Edge (Windows): pick a folder on the drive
+   once; a file is written there every day (one per day, older days kept). Elsewhere (iPhone, Safari) the file is saved by hand. */
+const FSDB = () => new Promise((ok, no) => { const r = indexedDB.open("vellor-fs", 1); r.onupgradeneeded = () => r.result.createObjectStore("h"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+const fsMem = {}; // this session's copy (and the only one where a handle cannot be stored)
+async function fsGet(k) { if (fsMem[k]) return fsMem[k]; try { const d = await FSDB(); return await new Promise(ok => { const q = d.transaction("h").objectStore("h").get(k); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); }); } catch { return null; } }
+async function fsPut(k, v) { fsMem[k] = v; try { const d = await FSDB(); await new Promise(ok => { const t = d.transaction("h", "readwrite"); t.objectStore("h").put(v, k); t.oncomplete = ok; t.onerror = ok; }); } catch {} }
+const bkName = () => `vellor-${J.str(day()).replace(/\//g, "-")}.json`;
+async function bkWrite(dir) { const fh = await dir.getFileHandle(bkName(), { create: true }), w = await fh.createWritable(); await w.write(await DB.exportAll()); await w.close(); lsSet("vellor.bkAt", String(Date.now())); lsSet("vellor.bkErr", null); }
+let bkBusy = false;
+async function autoBackup() { // quietly, at most every 6 hours, only while the folder is still allowed and the drive is plugged in
+  if (bkBusy || !window.showDirectoryPicker || Date.now() - (+lsGet("vellor.bkAt") || 0) < 6 * 3600e3 || Date.now() - (+lsGet("vellor.bkTry") || 0) < 15 * 60e3) return;
+  bkBusy = true; lsSet("vellor.bkTry", String(Date.now()));
+  try { const dir = await fsGet("dir"); if (dir && (await dir.queryPermission({ mode: "readwrite" })) === "granted") await bkWrite(dir); } catch { lsSet("vellor.bkErr", "1"); } finally { bkBusy = false; }
+}
+const bkWhen = () => { const t = +lsGet("vellor.bkAt"); return t ? new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(t)) : "هنوز گرفته نشده"; };
+async function restoreFrom(file, after) { try { await DB.importAll(file); toast("اطلاعات پشتیبان بالا آمد"); after && after(); } catch { toast("این فایل پشتیبان ولور نیست", 1); } }
+async function backupCard() {
+  const dir = window.showDirectoryPicker ? await fsGet("dir") : null, perm = dir ? await dir.queryPermission({ mode: "readwrite" }).catch(() => "denied") : "";
+  return `<section class="card"><h2>پشتیبان روی فلش یا هارد</h2><p class="note">یک فایل از همه‌ی اطلاعات و عکس‌ها. اگر کامپیوتر عوض شد یا خراب شد، با همین فایل همه‌چیز بدون اینترنت روی دستگاه تازه برمی‌گردد. بهتر است روی فلش یا هارد جدا باشد، نه فقط روی خود کامپیوتر.</p>
+    <div class="kv"><span>آخرین پشتیبان</span><b>${bkWhen()}</b></div>
+    ${window.showDirectoryPicker ? (dir ? `<div class="kv"><span>پوشه‌ی پشتیبان</span><b dir="auto">${esc(dir.name)}</b></div>
+      ${perm === "granted" ? `<p class="note">هر روز خودکار یک فایل در این پوشه ذخیره می‌شود (هر روز یک فایل جدا). اگر فلش جدا باشد، دفعه‌ی بعد که وصل شد ادامه می‌دهد.${lsGet("vellor.bkErr") ? " <b>آخرین بار فلش یا هارد پیدا نشد.</b>" : ""}</p>`
+        : `<p class="note">ویندوز برای نوشتن در این پوشه دوباره اجازه می‌خواهد.</p><button class="btn pri wide" data-act="bkgrant">اجازه به پوشه‌ی پشتیبان</button>`}
+      <div class="quick"><button class="btn${perm === "granted" ? " pri" : ""}" data-act="bknow">پشتیبان الان</button><button class="btn ghost" data-act="bkpick">عوض کردن پوشه</button><button class="btn ghost" data-act="bksave">ذخیره در جای دیگر</button></div>`
+      : `<button class="btn pri wide" data-act="bkpick">انتخاب فلش یا هارد برای پشتیبان</button><p class="note">پوشه‌ای روی فلش یا هارد انتخاب کنید و اجازه‌ی ذخیره بدهید؛ از آن به بعد هر روز خودکار پشتیبان می‌گیرد.</p>
+        <button class="btn ghost wide" data-act="bksave">فقط یک بار: ذخیره‌ی فایل پشتیبان</button>`)
+    : `<button class="btn pri wide" data-act="bksave">ذخیره‌ی فایل پشتیبان</button><p class="note">روی آیفون فایل را در «Files» یا روی فلش ذخیره کنید. پشتیبان خودکار روی پوشه فقط در کروم و اج ویندوز هست.</p>`}</section>
+    <section class="card"><h2>بالا آوردن از پشتیبان</h2><p class="note">فایل پشتیبان را از فلش یا هارد انتخاب کنید. اطلاعات آن با اطلاعات این دستگاه یکی می‌شود و چیزی پاک نمی‌شود. اینترنت لازم نیست.</p>
+      <label class="btn wide"><input type="file" accept=".json,application/json" id="imp" hidden>انتخاب فایل پشتیبان</label></section>`;
+}
 function syncView() {
   const i = DB.info();
   shell("همگام‌سازی و پشتیبان", `<section class="card"><h2>همگام‌سازی دستگاه‌ها</h2>
@@ -1292,8 +1259,9 @@ function syncView() {
     ${i.lastSync ? `<div class="kv"><span>آخرین همگام‌سازی</span><b>${new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(i.lastSync))}</b></div>` : ""}${i.waiting ? `<div class="kv"><span>در صف ارسال</span><b>${fa(i.waiting)}</b></div>` : ""}
     ${i.connected ? `<div class="quick"><button class="btn pri" data-act="syncnow">همگام‌سازی الان</button>${isOwner() ? `<a class="btn" href="#/users">افزودن دستگاه</a>` : ""}</div><p class="note" id="jl"></p>`
       : `<a class="btn pri wide" href="#/connect">اتصال به گیت‌هاب</a>`}</section>
-    ${isOwner() ? `<section class="card"><h2>پشتیبان</h2><p class="note">یک فایل از همه‌ی اطلاعات و عکس‌ها؛ برای نگه‌داری جدا از گیت‌هاب.</p><div class="quick"><button class="btn" data-act="export">دانلود پشتیبان</button><label class="btn ghost"><input type="file" accept=".json,application/json" id="imp" hidden>بازگردانی از فایل</label></div></section>` : ""}`, { back: 1 });
-  const imp = $("#imp"); if (imp) imp.onchange = async () => { try { await DB.importAll(imp.files[0]); toast("بازگردانی شد"); } catch { toast("این فایل پشتیبان ولور نیست", 1); } };
+    <div id="bkc"></div>`, { back: 1 });
+  if (isOwner()) backupCard().then(h => { const c = $("#bkc"); if (!c) return; c.innerHTML = h; const imp = $("#imp", c);
+    imp.onchange = () => imp.files[0] && conf("اطلاعات این فایل پشتیبان با اطلاعات این دستگاه یکی شود؟") && restoreFrom(imp.files[0], () => syncView()); });
 }
 
 // ---------- new-document sheet ----------
@@ -1363,22 +1331,21 @@ document.addEventListener("click", async e => {
     case "cam": openCamera(); break;
     case "rmid": S.idPhoto = ""; $("#idb").innerHTML = idBox(); b.remove(); break;
     case "print": window.print(); break;
-    case "hmake": case "hnew": { const p = DB.get("parties", id); if (!p) break; if (b.dataset.act === "hnew" && !conf("لینک تازه ساخته شود؟ لینک قبلی دیگر باز نمی‌شود.")) break;
-      DB.save("parties", { ...p, portal: { k: newSecret(), at: Date.now() } }); toast("لینک ساخته شد"); render(); break; }
-    case "hoff": { const p = DB.get("parties", id); if (p && conf("«حساب من» این مشتری بسته شود؟ لینکش دیگر باز نمی‌شود.")) { DB.save("parties", { ...p, portal: { off: true } }); render(); } break; }
-    case "hshare": { const p = DB.get("parties", id); if (!navigator.share) { $("[data-act=hcopy]").click(); break; } try { await navigator.share({ text: portalMsg(p) }); } catch {} break; }
-    case "hcopy": { const p = DB.get("parties", id), L = portalLink(p); let ok = false; try { await navigator.clipboard.writeText(portalMsg(p)); ok = true; } catch {} $("#hl").textContent = ok ? "کپی شد؛ برای خود مشتری بفرستید." : L; break; }
     case "mkset": { const g = MK.m && MK.m.items.g18.p; if (!g || !isOwner()) break; DB.save("prices", { id: "p" + day(), day: day(), gram: r0(g), by: me().id }); toast("قیمت امروز ثبت شد"); marketView(); break; }
     case "mkr": MK.range = b.dataset.k; marketItem(location.hash.split("/")[2]); break;
-    case "oadd": { if (!S.ord) break; DB.save("orders", S.ord); S.ord = null; toast("سفارش ثبت شد"); go("#/vitrin"); break; }
-    case "hfill": { const f = S.fill, p = f && DB.get("parties", f.id); if (!p) break; DB.save("parties", { ...p, ...f.F }); S.fill = null; toast("در پرونده ثبت شد"); go("#/party/" + p.id); break; }
     case "pmode": { const bw = b.dataset.m === "bw"; lsSet("vellor.print", bw ? "bw" : "c"); $$(".paper").forEach(x => x.classList.toggle("bw", bw)); $$(".pmode button").forEach(x => { const on = (x.dataset.m === "bw") === bw; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); }); break; }
     case "logout": if (lsGet("vellor.user")) lsSet("vellor.lastUser", lsGet("vellor.user")); lsSet("vellor.user", null); render(); break;
     case "theme": { const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = t; lsSet("vellor.theme", t); break; }
     case "syncnow": await DB.sync(); syncView(); break;
     case "joinlink": { const L = DB.joinLink(); let ok = false; try { await navigator.clipboard.writeText(L); ok = true; } catch {} if (!ok && navigator.share) { try { await navigator.share({ url: L }); ok = true; } catch {} }
       $("#jl").textContent = ok ? "لینک کپی شد. فقط برای دستگاه‌های خود مغازه بفرستید؛ هر کس این لینک را داشته باشد به حساب‌ها دسترسی دارد." : L; break; }
-    case "export": { const bl = await DB.exportAll(), u = URL.createObjectURL(bl), x = document.createElement("a"); x.href = u; x.download = `vellor-${J.str(day()).replace(/\//g, "-")}.json`; x.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); break; }
+    case "bksave": { const bl = await DB.exportAll();
+      if (window.showSaveFilePicker) { try { const fh = await showSaveFilePicker({ suggestedName: bkName(), types: [{ description: "پشتیبان ولور", accept: { "application/json": [".json"] } }] }), w = await fh.createWritable(); await w.write(bl); await w.close(); lsSet("vellor.bkAt", String(Date.now())); toast("پشتیبان ذخیره شد"); syncView(); } catch {} break; }
+      const u = URL.createObjectURL(bl), x = document.createElement("a"); x.href = u; x.download = bkName(); x.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); lsSet("vellor.bkAt", String(Date.now())); break; }
+    case "bkpick": { let dir; try { dir = await showDirectoryPicker({ id: "vellor-backup", mode: "readwrite" }); } catch { break; }
+      await fsPut("dir", dir); try { await bkWrite(dir); toast("پوشه انتخاب شد و اولین پشتیبان ذخیره شد"); } catch { toast("در این پوشه نمی‌شود نوشت؛ پوشه‌ی دیگری انتخاب کنید", 1); } syncView(); break; }
+    case "bkgrant": case "bknow": { const dir = await fsGet("dir"); if (!dir) break;
+      try { if ((await dir.requestPermission({ mode: "readwrite" })) !== "granted") break; await bkWrite(dir); toast("پشتیبان ذخیره شد"); } catch { lsSet("vellor.bkErr", "1"); toast("فلش یا هارد پیدا نشد؛ وصلش کنید و دوباره بزنید", 1); } syncView(); break; }
     case "ukey": { const u = DB.get("users", id); if (!u || !isOwner()) return;
       const p1 = prompt(`رمز ورود از دستگاه تازه برای «${u.name}»\nدست‌کم ۱۰ حرف، با حرف و عدد. با این نام و رمز هر دستگاهی وارد ولور می‌شود.\n(خالی بگذارید و «تأیید» بزنید تا ورود از دستگاه تازه برای او بسته شود)`);
       if (p1 === null) return; if (p1 === "") { dropKey(u.id); toast("ورود از دستگاه تازه برایش بسته شد"); usersView(); return; }
@@ -1407,9 +1374,7 @@ export function render() {
   if (!DB.info().connected && !lsGet("vellor.local") && !DB.count()) return connectView();
   if (!DB.all("users").length) return DB.info().status === "sync" ? (main().innerHTML = `<div class="gate"><p class="note">در حال دریافت اطلاعات…</p></div>`) : ownerSetup();
   if (!me()) return loginView();
-  if (h.startsWith("#fill=")) return fillView(h.slice(6));
-  if (h.startsWith("#order=")) return orderView(h.slice(7));
-  movePayments();
+  movePayments(); autoBackup();
   const [path, qs] = h.slice(1).split("?"), P = new URLSearchParams(qs || ""), seg = path.split("/").filter(Boolean);
   const owner = isOwner(), R = (fn, own) => own && !owner ? homeView() : fn();
   document.body.classList.toggle("printing", seg[0] === "print");
@@ -1432,8 +1397,6 @@ export function render() {
     case "settings": return R(settingsView, 1);
     case "users": return R(usersView, 1);
     case "sync": return syncView();
-    case "fill": return fillView("");
-    case "vitrin": return vitrinView();
     case "market": return seg[1] ? marketItem(seg[1]) : marketView();
     case "melt": return meltView();
     case "more": return moreView();

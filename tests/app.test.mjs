@@ -236,98 +236,21 @@ try {
   await A("document.querySelector('[data-act=pmode][data-m=c]').click();" + T(150));
   check("back to colour", await A("return !document.querySelector('.paper').classList.contains('bw')"));
 
-  // «حساب من»: the shop makes Maryam's link; the site is built from the shared data; she sees her invoice and the vitrin,
-  // is asked for her missing address first, sends it on WhatsApp, and the shop adds it with one tap
+  // («حساب من» and the vitrin were removed 2026-12-08) a photo on a piece, the shop's phones; the site's p/ is built from the shared data
   await A(`const b=await (await fetch('../icon-180.png'.replace('../',''))).blob();const ph=await __vellor.DB.addPhoto(b);const p=__vellor.DB.all('products')[0];__vellor.DB.save('products',{...p,photo:ph});const sh=__vellor.DB.get('settings','shop');__vellor.DB.save('settings',{...sh,phones:[{n:'02122223333',label:'تلفن'},{n:'09120001122',label:'واتساپ'}]});` + T(200));
-  await A(nav("#/party/" + M.id));
-  check("party page offers a «حساب من» link and says the address is missing", /حساب من/.test(await A(text)) && /نشانی/.test(await A("return document.querySelector('[data-act=hmake]').closest('.card').innerText")));
-  await A(click("[data-act=hmake]") + T(300));
-  const key = (await A(recs("parties"))).find(x => x.id === M.id).portal.k;
-  check("link made, with a share button (the phone's own share sheet) and copy", key && key.length >= 20 && await A("return !!document.querySelector('[data-act=hshare]')&&!!document.querySelector('[data-act=hcopy]')"));
   await A("await __vellor.DB.sync();" + T(300));
-  fs.writeFileSync(path.join(PDATA, "db.json"), Buffer.from(files.get("db.json").b64, "base64")); fs.mkdirSync(path.join(PDATA, "photos"), { recursive: true });
-  for (const [k, f] of files) if (k.startsWith("photos/")) fs.writeFileSync(path.join(PDATA, k), Buffer.from(f.b64, "base64"));
-  const build = () => execFileSync(process.execPath, [path.join(root, "tools/portal.mjs"), PDATA, POUT], { encoding: "utf8" });
+  fs.writeFileSync(path.join(PDATA, "db.json"), Buffer.from(files.get("db.json").b64, "base64"));
+  const build = () => execFileSync(process.execPath, [path.join(root, "tools/keys.mjs"), PDATA, POUT], { encoding: "utf8" });
   const built = build();
-  check("built: one vitrin piece, one customer page", /vitrin 1 pieces, 1 customer page/.test(built), built);
-  const pub = fs.readdirSync(path.join(POUT, "i")).map(f => fs.readFileSync(path.join(POUT, "i", f), "utf8")).join() + fs.readFileSync(path.join(POUT, "v.json"), "utf8");
-  check("nothing readable about a customer is published; no ID photo", !/مریم|0499370899|09121234567/.test(pub) && !fs.readdirSync(path.join(POUT, "ph")).includes(M.idPhoto + ".jpg") && fs.readdirSync(path.join(POUT, "ph")).length === 1);
-  const C = await device("http://localhost:8773", `hesab/#${M.id}.${key}`); await C(T(800));
-  // the phone's share sheet: the test keeps what would be shared
-  await send("Page.addScriptToEvaluateOnNewDocument", { source: "window.__sh=[];navigator.share=async d=>{__sh.push(d.text)}" }, C.sid);
-  await send("Page.reload", {}, C.sid); await C(T(1200));
-  check("customer: asked first for the missing address only", await C("return !!document.querySelector('#hf [name=address]')&&!document.querySelector('#hf [name=nid]')&&/مریم احمدی/.test(document.body.innerText)"));
-  await C(set("#hf [name=address]", "کوتاه") + "document.getElementById('hf').requestSubmit();" + T(300));
-  check("a too-short address is refused", await C("return !document.getElementById('he').hidden"));
-  await C(set("#hf [name=address]", "تهران، خیابان صادقیه، کوچه‌ی یاس، پلاک ۱۲") + "document.getElementById('hf').requestSubmit();" + T(500));
-  check("her details shown before sending, one «ارسال» button", /صادقیه/.test(await C("return document.body.innerText")) && await C("return !!document.querySelector('[data-a=share]')"));
-  await C(click("[data-a=share]") + T(900));
-  const wa = await C("return __sh[0]||''");
-  check("WhatsApp opens to the shop with her details and a link for the app", /صادقیه/.test(wa) && /#fill=/.test(wa), wa.slice(0, 80));
-  await send("Page.navigate", { url: `http://localhost:8773/hesab/?r=${Date.now()}#${M.id}.${key}` }, C.sid); await C(T(1200));
-  check("opens on the vitrin, four tabs", await C("return document.querySelectorAll('.hs-tabs button').length===4&&document.querySelector('.hs-tabs .on').dataset.k==='vit'"));
-  await C(click("[data-a=tab][data-k=inv]") + T(300));
-  const ct = await C("return document.body.innerText");
-  check("then straight to her invoices: number, date, total", new RegExp("فاکتور " + FD(2)).test(ct) && /ریال/.test(ct) && !document_has_form(ct), ct.slice(0, 200));
-  await C("[...document.querySelectorAll('[data-a=inv]')].find(b=>/" + FD(2) + "/.test(b.innerText)).click();" + T(300));
-  const it = await C("return document.body.innerText");
-  check("her invoice shows each piece's whole price, no wage or profit", !/اجرت|سود/.test(it), it.slice(0, 300));
-  check("an invoice opens: its pieces, the old gold bought from her, the card payment, the effect", /کالاها/.test(it) && /طلای شما/.test(it) && /کارت به کارت/.test(it) && /اثر در حساب شما/.test(it) && !/دانیال|سود خالص|مشتری تک/.test(it), it.slice(0, 300));
-  await C("history.back();" + T(300) + click("[data-a=tab][data-k=vit]") + T(300));
-  check("the vitrin shows the piece with its photo", await C("return document.querySelectorAll('.hs-piece img').length===1"));
-  await C(click("[data-a=piece]") + T(300));
-  check("a piece: models, weights and an order form", await C("return /گرم/.test(document.body.innerText)&&!!document.getElementById('of')"));
-  await C("history.back();" + T(300) + click("[data-a=tab][data-k=me]") + T(300));
-  check("her account: balance and the sent address «در حال ثبت»", await C("return /بدهی شما به ولور|طلب شما از ولور|تسویه/.test(document.body.innerText)&&/در حال ثبت/.test(document.body.innerText)"));
-  await C.shot("09-hesab-me.png");
-  // «کلکسیون»: the bangle she bought, ordered again in another size
-  await C(click("[data-a=tab][data-k=col]") + T(300));
-  check("کلکسیون shows the piece she bought, with its photo", await C("return document.querySelectorAll('.hs-piece').length>=1&&/النگو فیوژن/.test(document.body.innerText)&&!!document.querySelector('.hs-piece img')"));
-  await C(click("[data-a=coll]") + T(300) + click("[data-a=qty][data-d='1']") + set("#of [name=note]", "برای تولد") + "document.getElementById('of').requestSubmit();" + T(500));
-  check("the order is shown before sending", /سفارش شما/.test(await C("return document.body.innerText")) && /۲/.test(await C("return document.querySelector('.card').innerText")));
-  await C(click("[data-a=share]") + T(900));
-  const ow = await C("return __sh[0]||''");
-  check("the order goes out with the piece, the count and a link for the app", /النگو فیوژن/.test(ow) && /تعداد: ۲/.test(ow) && /#order=/.test(ow), ow.slice(0, 120));
-  await send("Page.navigate", { url: `http://localhost:8773/hesab/?r=${Date.now()}#${M.id}.${key}` }, C.sid); await C(T(1200) + click("[data-a=tab][data-k=col]") + T(300));
-  check("her orders: «فرستاده شد» until the shop has it", /فرستاده شد/.test(await C("return document.body.innerText")));
-  await A(nav("#order=" + ow.split("#order=")[1].trim()) + T(500));
-  check("the shop sees the order, checked as genuine", /النگو فیوژن/.test(await A(text)) && /برای تولد/.test(await A(text)) && await A("return !!document.querySelector('[data-act=oadd]')"));
-  await A(click("[data-act=oadd]") + T(400));
-  const ord = (await A(recs("orders")))[0];
-  check("one tap keeps it, on the vitrin page", ord && ord.partyId === M.id && ord.qty === 2 && ord.status === "new" && /النگو فیوژن/.test(await A(text)));
-  await A(nav("#order=" + ow.split("#order=")[1].trim()) + T(500));
-  check("the same message twice is one order", (await A(recs("orders"))).length === 1 && !(await A("return !!document.querySelector('[data-act=oadd]')")));
-  await A(nav("#/vitrin") + `{const s=document.querySelector('[data-ost]');s.value='make';s.dispatchEvent(new Event('change'))}` + T(300) + "await __vellor.DB.sync();" + T(300));
-  fs.writeFileSync(path.join(PDATA, "db.json"), Buffer.from(files.get("db.json").b64, "base64")); build();
-  await send("Page.navigate", { url: `http://localhost:8773/hesab/?r=${Date.now()}#${M.id}.${key}` }, C.sid); await C(T(1200) + click("[data-a=tab][data-k=col]") + T(300));
-  check("she sees it «در حال ساخت»", /در حال ساخت/.test(await C("return document.body.innerText")) && !/فرستاده شد/.test(await C("return document.body.innerText")));
-  await C.shot("09-hesab-coll.png");
-  await A.shot("09-app-vitrin.png");
-  // sold out: stays tagged «ناموجود · قابل سفارش», or leaves the vitrin when that tick is off
-  const dbj = JSON.parse(fs.readFileSync(path.join(PDATA, "db.json"), "utf8")), pid = Object.values(dbj.products).find(x => x.photo).id;
-  dbj.products[pid].variants = dbj.products[pid].variants.map(v => ({ ...v, open: -50 })); fs.writeFileSync(path.join(PDATA, "db.json"), JSON.stringify(dbj)); build();
-  const v1 = JSON.parse(fs.readFileSync(path.join(POUT, "v.json"), "utf8"));
-  check("sold out: still in the vitrin, marked out", v1.pieces.length === 1 && v1.pieces[0].out === true);
-  await send("Page.navigate", { url: `http://localhost:8773/hesab/?r=${Date.now()}#${M.id}.${key}` }, C.sid); await C(T(1200));
-  check("customer sees «ناموجود · قابل سفارش»", /ناموجود · قابل سفارش/.test(await C("return document.body.innerText")));
-  dbj.products[pid].vOrder = false; fs.writeFileSync(path.join(PDATA, "db.json"), JSON.stringify(dbj)); build();
-  check("sold out with the tick off: out of the vitrin", JSON.parse(fs.readFileSync(path.join(POUT, "v.json"), "utf8")).pieces.length === 0);
-  fs.writeFileSync(path.join(PDATA, "db.json"), Buffer.from(files.get("db.json").b64, "base64")); build();
-  // the shop opens the link from her message
-  await A(nav("#fill=" + wa.split("#fill=")[1].trim()) + T(500));
-  check("the shop sees her address, checked as genuine", /صادقیه/.test(await A(text)) && await A("return !!document.querySelector('[data-act=hfill]')"));
-  await A(click("[data-act=hfill]") + T(300));
-  check("vitrin page: the piece with its two ticks", await A(nav("#/vitrin") + "return document.querySelectorAll('[data-vt]').length>=2&&!!document.querySelector('[data-vt][data-k=vOrder]')"));
-  check("one tap adds it to her record", /صادقیه/.test((await A(recs("parties"))).find(x => x.id === M.id).address || ""));
-  await A(nav("#fill=" + wa.split("#fill=")[1].trim().replace(/.$/, c => c === "A" ? "B" : "A")) + T(500));
-  check("a changed message is refused", !(await A("return !!document.querySelector('[data-act=hfill]')")));
-  // a new link stops the old one
-  await A(nav("#/party/" + M.id) + click("[data-act=hnew]") + T(300) + "await __vellor.DB.sync();" + T(300));
-  fs.writeFileSync(path.join(PDATA, "db.json"), Buffer.from(files.get("db.json").b64, "base64")); build();
-  await send("Page.navigate", { url: `http://localhost:8773/hesab/?r=${Date.now()}#${M.id}.${key}` }, C.sid); await C(T(1200));
-  check("the old link no longer opens her account", /دیگر کار نمی‌کند/.test(await C("return document.body.innerText")));
-  await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }, C.sid);
-  await C("localStorage.clear();"); await send("Page.navigate", { url: `http://localhost:8773/hesab/` }, C.sid); await C(T(1200)); await C.shot("09-hesab-vitrin.png");
+  check("p/ holds only the sign-in keys: nothing about customers", /^keys 0/.test(built) && fs.readdirSync(POUT).every(f => ["k.json", "stamp.txt", "m.json", "mh.json"].includes(f)), built + fs.readdirSync(POUT));
+  await A(nav("#/party/" + M.id));
+  check("«حساب من» is gone from the party page and the menus; no vitrin", !/حساب من/.test(await A(text)) && await A(nav("#/more") + "return !/ویترین/.test(document.body.innerText)"));
+  // backup on a flash drive: a folder picked once, a file written there; restore merges it back
+  await A(`window.__bk={};window.showDirectoryPicker=async()=>({name:'FLASH',queryPermission:async()=>'granted',requestPermission:async()=>'granted',getFileHandle:async n=>({createWritable:async()=>({write:async b=>{__bk[n]=await b.text()},close:async()=>{}})})});` + nav("#/sync") + T(400) + click("[data-act=bkpick]") + T(800));
+  const bk = await A("return window.__bk");
+  const bkn = Object.keys(bk)[0] || "";
+  check("backup: a folder on the flash drive, today's file written there", /^vellor-\d+-\d+-\d+\.json$/.test(bkn) && JSON.parse(bk[bkn]).app === "vellor" && /FLASH/.test(await A(text)), bkn);
+  await A.shot("17-backup.png");
 
   // «بازار»: Velor's own prices (a fixed copy of the feed's files), the coin bubbles, a chart, and today's price in one tap
   { const now = Math.round(Date.now() / 60000), it = (name, p, dp, sub = "", group = "gold") => ({ name, sub, group, p, d: Math.round(p * dp / 100), dp, t: "" });

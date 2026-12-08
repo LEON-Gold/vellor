@@ -1,6 +1,6 @@
-# Publishes the app, «حساب من» and «بازار» (2026-12-02). On every push, and when watch.yml sees a change, it reads the shop's data from the
+# Publishes the app, its sign-in keys and «بازار» (2026-12-02; «حساب من» removed 2026-12-08). On every push, and when watch.yml sees a change, it reads the shop's data from the
 # PRIVATE repo LEON-Gold/vellor-data with a read-only deploy key (secret VELLOR_DATA_KEY), builds p/ with
-# tools/portal.mjs (the public vitrin, and one encrypted file per customer link), fetches the market prices
+# tools/keys.mjs (p/k.json), fetches the market prices
 # (tools/market.mjs) and deploys the site with both.
 name: site
 on:
@@ -18,8 +18,8 @@ jobs:
         with: { repository: LEON-Gold/vellor-data, ssh-key: "${{ secrets.VELLOR_DATA_KEY }}", path: _data, persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - name: build «حساب من»
-        run: node tools/portal.mjs _data _p
+      - name: build p/ (sign-in keys)
+        run: node tools/keys.mjs _data _p
       - name: market prices
         run: node tools/market.mjs _p || true
       - name: assemble
