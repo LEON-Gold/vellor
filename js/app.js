@@ -1,6 +1,7 @@
 // Vellor gallery accounting: screens. Data lives in store.js, arithmetic in calc.js.
 import * as DB from "./store.js";
 import * as J from "./jalali.js";
+import * as FI from "./fi.js?v=1";
 import { num, digits, fa, gr, r0, g3, faDigits, lab, MITHQAL, pctOk, FX, fxName, fxFmt, itemCalc, buyCalc, meltCalc, tradeCalc, invCalc, normalize, addBal, balance, priceOn, period, report, stock, holdings, nidOk, cardOk, latin, tillCalc } from "./calc.js?v=25";
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -70,7 +71,7 @@ const NAV = [["#/", "خانه", "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 
 ["#/products", "موجودی کالا", "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8", 0, "d"], ["#/market", "بازار", "M4 19h16M6 16l4-5 3 3 5-7", 0, "d"], ["#/melt", "خرید و فروش آبشده", "M5 17h14l-2-6H7zM8 11l1.5-4h5L16 11M4 20h16", 0, "d"],
   ["#/till", "صندوق و حساب‌ها", "M3 6h18v13H3zM3 10h18M7 15h3M15 15h2", 1, "d"], ["#/expenses", "هزینه‌های مغازه", "M3 7h18v12H3zM3 11h18M16 15h2", 1, "d"], ["#/prices", "تعیین قیمت", "M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6", 1, "d"],
   ["#/users", "پنل مدیر", "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z", 1, "d"], ["#/settings", "تنظیمات چاپ", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z", 1, "d"],
-  ["#/log", "تاریخچه‌ی تغییرات", "M12 7v5l3 2M3.5 12a8.5 8.5 0 1 0 2.5-6M3 4v4h4", 1, "d"],
+  ["#/fi", "تحلیل مالی", "M4 20h16M7 16v-4M12 16V8M17 16v-7", 1, "d"], ["#/log", "تاریخچه‌ی تغییرات", "M12 7v5l3 2M3.5 12a8.5 8.5 0 1 0 2.5-6M3 4v4h4", 1, "d"],
   ["#/sync", "همگام‌سازی و پشتیبان", "M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3M20 4v4h-4M4 20v-4h4", 0, "d"], ["#/more", "بیشتر", "M4 6h16M4 12h16M4 18h16", 0, "m"]];
 const PAYX = { ...PAY, disc: "تخفیف ریالی", pl: "سود و زیان انباشته" };
 const SYNC = { ok: "همگام", sync: "در حال همگام‌سازی", offline: "بدون اینترنت", error: "خطا", auth: "کلید نامعتبر", local: "فقط این دستگاه" };
@@ -1034,16 +1035,18 @@ function openDocs(p) {
 }
 function debtsHTML() {
   const inv = DB.all("invoices"), pay = DB.all("payments");
-  const L = DB.all("parties").map(p => ({ p, b: balance(p.id, inv, pay, p) })).filter(({ b }) => Math.abs(b.r) >= 1 || Math.abs(b.g) >= 0.0005);
+  const fxv = b => Object.values(b.fx || {}).filter(v => Math.abs(v) > 1e-9); // currencies and coins count too (FI B)
+  const L = DB.all("parties").map(p => ({ p, b: balance(p.id, inv, pay, p) })).filter(({ b }) => Math.abs(b.r) >= 1 || Math.abs(b.g) >= 0.0005 || fxv(b).length);
   const sum = f => L.reduce((a, { b }) => a + f(b), 0), oweR = sum(b => b.r > 0 ? b.r : 0), oweG = g3(sum(b => b.g > 0 ? b.g : 0)), weR = sum(b => b.r < 0 ? -b.r : 0), weG = g3(sum(b => b.g < 0 ? -b.g : 0));
   const list = arr => arr.map(({ p, b }) => { const o = openDocs(p);
     return `<div class="debt"><a class="row" href="#/party/${p.id}"><span class="t">${esc(p.name)}${p.vip ? `<em class="tag vip">VIP</em>` : ""}</span><span class="v">${balParts(b)}</span></a>
       <p class="from">از ${o.opening ? "مانده‌ی قبلی، " : ""}${o.docs.map(x => x.href.startsWith("#/inv/") ? `<a href="${x.href}">${esc(faDigits(x.t))}</a>` : esc(faDigits(x.t))).join("، ") || "—"}</p></div>`; }).join("");
-  const dr = L.filter(({ b }) => b.r > 0 || b.g > 0.0005).sort((a, b) => b.b.r - a.b.r), cr = L.filter(({ b }) => b.r < 0 || b.g < -0.0005).sort((a, b) => a.b.r - b.b.r);
-  const tot = (r, g) => `${r ? fa(r) + " ریال" : ""}${r && g ? "<br>" : ""}${g ? gr(g) + " گرم" : ""}` || "—";
+  const dr = L.filter(({ b }) => b.r > 0 || b.g > 0.0005 || fxv(b).some(v => v > 0)).sort((a, b) => b.b.r - a.b.r), cr = L.filter(({ b }) => b.r < 0 || b.g < -0.0005 || fxv(b).some(v => v < 0)).sort((a, b) => a.b.r - b.b.r);
+  const fxSum = s => { const T = {}; for (const { b } of L) for (const [k, v] of Object.entries(b.fx || {})) if (s * v > 1e-9) T[k] = (T[k] || 0) + s * v; return Object.entries(T).map(([k, v]) => `${fxFmt(k, v)} ${fxName(k)}`); };
+  const tot = (r, g, s) => [r ? fa(r) + " ریال" : "", g ? gr(g) + " گرم" : "", ...fxSum(s)].filter(Boolean).join("<br>") || "—";
   return `<section class="card debts"><h2>بدهی‌ها <small>تا امروز</small></h2>
-    <div class="kv big"><span>طلب ما از دیگران (بدهکاران)</span><b class="dr">${tot(oweR, oweG)}</b></div>${list(dr)}
-    <div class="kv big"><span>بدهی ما به دیگران (بستانکاران)</span><b class="cr">${tot(weR, weG)}</b></div>${list(cr)}
+    <div class="kv big"><span>طلب ما از دیگران (بدهکاران)</span><b class="dr">${tot(oweR, oweG, 1)}</b></div>${list(dr)}
+    <div class="kv big"><span>بدهی ما به دیگران (بستانکاران)</span><b class="cr">${tot(weR, weG, -1)}</b></div>${list(cr)}
     ${L.length ? "" : `<p class="empty">همه‌ی حساب‌ها تسویه است.</p>`}</section>`;
 }
 // how much gold went out in sales and came in from customers (owner 2026-12-06), by day inside a week or a month
@@ -1180,7 +1183,7 @@ function chart(el, P, k, intraday) {
 
 // ---------- more, settings, users ----------
 function moreView() {
-  const items = [["#/log", "تاریخچه‌ی تغییرات", 1], ["#/market", "بازار"], ["#/melt", "خرید و فروش آبشده"], ["#/products", "موجودی"], ["#/till", "صندوق و حساب‌ها", 1], ["#/cats", "دسته‌های کالا", 1], ["#/prices", "تعیین قیمت", 1], ["#/expenses", "هزینه‌های مغازه", 1], ["#/settings", "تنظیمات چاپ", 1], ["#/users", "پنل مدیر: کاربران و دستگاه‌ها", 1], ["#/sync", "همگام‌سازی و پشتیبان"]];
+  const items = [["#/fi", "تحلیل مالی", 1], ["#/log", "تاریخچه‌ی تغییرات", 1], ["#/market", "بازار"], ["#/melt", "خرید و فروش آبشده"], ["#/products", "موجودی"], ["#/till", "صندوق و حساب‌ها", 1], ["#/cats", "دسته‌های کالا", 1], ["#/prices", "تعیین قیمت", 1], ["#/expenses", "هزینه‌های مغازه", 1], ["#/settings", "تنظیمات چاپ", 1], ["#/users", "پنل مدیر: کاربران و دستگاه‌ها", 1], ["#/sync", "همگام‌سازی و پشتیبان"]];
   shell("بیشتر", `<div class="list">${items.filter(x => !x[2] || isOwner()).map(([h, t]) => `<a class="row" href="${h}"><span class="t">${t}</span></a>`).join("")}
     <button class="row" data-act="logout"><span class="t">خروج (${esc(me().name)})</span></button><button class="row" data-act="theme"><span class="t">حالت روشن / تیره</span></button></div>`);
 }
@@ -1313,6 +1316,8 @@ document.addEventListener("click", async e => {
   const conf = m => confirm(m);
   switch (a) {
     case "back": S.inv = null; back(); break;
+    case "fit": S.fit = b.dataset.k; fiView(); break;
+    case "fiside": S.fis = b.dataset.k; fiView(); break;
     case "logc": S.logc = b.dataset.k; S.logn = 100; logView(); break;
     case "logmore": S.logn = (S.logn || 100) + 200; logView(); break;
     case "logarch": { const T = Date.now() - 365 * 864e5, n = DB.logEntries().filter(x => x.at < T).length;
@@ -1525,6 +1530,59 @@ function logView() {
   $("#asof").onsubmit = e => { e.preventDefault(); const d = J.parse(e.target.date.value); if (!d) return toast("تاریخ را مثل ۱۴۰۵/۰۹/۱۸ بنویسید", 1); if (d > day()) return toast("تاریخ گذشته را بنویسید", 1); S.asof = d; logView(); };
 }
 
+/* ---------- تحلیل مالی (FI, owner «تایید» 2026-12-09): read-only, every figure opens its source document ---------- */
+const uAmt = (u, v) => u === "r" ? `${fa(v)} ریال` : u === "g" ? `${gr(v)} گرم` : `${fxFmt(u, v)} ${fxName(u)}`;
+const uName = u => u === "r" ? "ریال" : u === "g" ? "طلا (گرم ۷۵۰)" : fxName(u);
+const fiSt = () => ({ parties: DB.all("parties"), invoices: DB.all("invoices"), payments: DB.all("payments") });
+const FTABS = [["ar", "حساب اشخاص"]];
+function fiView() {
+  const t = S.fit || "ar";
+  const body = t === "ar" ? fiAgingHTML() : "";
+  shell("تحلیل مالی", `<p class="note">فقط خواندنی است و هیچ عددی را عوض نمی‌کند. هر رقم از همان فاکتورها و همان فرمول‌های برنامه می‌آید.</p>
+    <div class="seg wide">${FTABS.map(([k, x]) => `<button data-act="fit" data-k="${k}" class="${t === k ? "on" : ""}">${x}</button>`).join("")}</div>${body}`);
+}
+// B. aging of what is owed, by the document's day and by its due date; FIFO: payments settle the oldest documents first
+function fiAgingHTML() {
+  const T = day(), L = FI.parties(fiSt(), T), Tot = FI.agingTotals(L), side = S.fis || "dr", sg = side === "dr" ? 1 : -1;
+  const cards = Object.entries(Tot).filter(([, x]) => x[side]).map(([u, x]) => { const X = x[side];
+    return `<section class="card"><h2>${uName(u)} <small>${fa(X.n)} طرف حساب</small></h2><div class="kv big"><span>جمع</span><b class="${side}">${uAmt(u, X.total)}</b></div>
+      <div class="tscroll"><table class="items app"><thead><tr><th>مدت</th><th>از تاریخ سند</th><th>گذشته از سررسید</th></tr></thead><tbody>
+      ${X.opening ? `<tr><td>مانده‌ی قبلی</td><td>${uAmt(u, X.opening)}</td><td>—</td></tr>` : ""}
+      ${FI.BUCKETS.map(([, , l], k) => `<tr><td>${l}</td><td>${X.by[k] ? uAmt(u, X.by[k]) : "—"}</td><td>${X.over[k] ? uAmt(u, X.over[k]) : "—"}</td></tr>`).join("")}
+      <tr><td>سررسید نرسیده</td><td></td><td>${X.notDue ? uAmt(u, X.notDue) : "—"}</td></tr><tr><td>بدون سررسید</td><td></td><td>${X.noDue ? uAmt(u, X.noDue) : "—"}</td></tr>
+      </tbody></table></div></section>`; }).join("");
+  const mine = L.filter(x => Object.values(x.A).some(a => a.sign === sg && a.total))
+    .map(x => ({ ...x, U: Object.entries(x.A).filter(([, a]) => a.sign === sg && a.total) }))
+    .sort((a, b) => ((b.A.r && b.A.r.sign === sg && b.A.r.total) || 0) - ((a.A.r && a.A.r.sign === sg && a.A.r.total) || 0));
+  const oldest = x => Math.max(...x.U.flatMap(([, a]) => a.items.filter(i => !i.opening).map(i => T - i.day)), -1);
+  const settle = x => { const a = x.A.r || x.A.g; return a && a.avgDays != null ? ` · تسویه‌ی معمول ${fa(a.avgDays)} روز` : ""; };
+  return `<div class="seg wide">${[["dr", "طلب ما"], ["cr", "بدهی ما"]].map(([k, x]) => `<button data-act="fiside" data-k="${k}" class="${side === k ? "on" : ""}">${x}</button>`).join("")}</div>
+    <p class="note">پرداخت‌ها اول قدیمی‌ترین فاکتورها را تسویه می‌کنند؛ آنچه می‌ماند از روز خودش شمرده می‌شود.</p>
+    ${cards || `<p class="empty">${side === "dr" ? "کسی به ما بدهکار نیست." : "به کسی بدهکار نیستیم."}</p>`}
+    ${mine.length ? `<section class="card"><h2>طرف حساب‌ها</h2><div class="list">${mine.map(x => { const o = oldest(x);
+      return `<a class="row" href="#/fi/p/${x.p.id}"><span class="t">${esc(x.p.name)}</span><span class="v">${x.U.map(([u, a]) => `<span class="bal ${side}">${uAmt(u, a.total)}</span>`).join(" ")}</span>
+        <span class="s">${o >= 0 ? `قدیمی‌ترین ${fa(o)} روز` : "فقط مانده‌ی قبلی"}${settle(x)}</span></a>`; }).join("")}</div></section>` : ""}`;
+}
+function fiParty(id) {
+  const p = DB.get("parties", id); if (!p) return go("#/fi");
+  const T = day(), M = FI.movements(p, DB.all("invoices"), DB.all("payments")), b = balance(p.id, DB.all("invoices"), DB.all("payments"), p);
+  const units = ["r", "g", ...new Set(M.flatMap(m => Object.keys(m.fx)))];
+  const cards = units.map(u => { const a = FI.aging(M, u, T); if (!a.total && !a.settled) return "";
+    const want = u === "r" ? b.r : u === "g" ? b.g : (b.fx[u] || 0), ok = Math.abs(a.sign * a.total - want) < (u === "r" ? 1 : u === "g" ? 0.0005 : 0.005);
+    const side = a.sign > 0 ? "dr" : "cr";
+    return `<section class="card"><h2>${uName(u)}</h2>
+      <div class="kv big"><span>${a.total ? (a.sign > 0 ? "بدهکار" : "بستانکار") : "تسویه"}</span><b class="${side}">${a.total ? uAmt(u, a.total) : "—"}</b></div>
+      <p class="note">${ok ? "با مانده‌ی حساب همین طرف برابر است." : `با مانده‌ی حساب (${uAmt(u, Math.abs(want))}) نمی‌خواند؛ لطفاً به برنامه‌نویس خبر دهید.`}</p>
+      ${a.settled ? `<div class="kv"><span>تسویه‌ی معمول (${fa(a.settled)} سند)</span><b>${fa(a.avgDays)} روز</b></div>` : ""}
+      ${a.items.length ? `<div class="list">${a.items.map(i => { const t = i.opening ? "مانده‌ی قبلی" : i.inv ? `فاکتور ${faDigits(String(i.no ?? ""))}` : "پرداخت", over = i.due && i.due < T ? T - i.due : 0;
+        const s = i.opening ? "بی‌تاریخ" : `${dstr(i.day)} · ${fa(T - i.day)} روز${i.due ? ` · سررسید ${dstr(i.due)}${over ? ` (${fa(over)} روز گذشته)` : ""}` : ""}`;
+        const inner = `<span class="t">${t}</span><span class="v">${uAmt(u, i.left)}${i.left !== i.amt ? ` <small>از ${uAmt(u, i.amt)}</small>` : ""}</span><span class="s">${s}</span>`;
+        return i.inv ? `<a class="row" href="#/inv/${i.inv}">${inner}</a>` : `<div class="row">${inner}</div>`; }).join("")}</div>` : ""}</section>`; }).join("");
+  shell(p.name, `<p class="note">سندهای باز این طرف حساب، قدیمی‌ترین اول. پرداخت‌ها اول قدیمی‌ترین‌ها را تسویه کرده‌اند.</p>
+    <div class="actions"><a class="btn sm ghost" href="#/party/${p.id}">صورت‌حساب کامل</a><a class="btn sm ghost" href="#/fi">بازگشت به تحلیل مالی</a></div>
+    ${cards || `<p class="empty">این حساب تسویه است.</p>`}`);
+}
+
 export function render() {
   const h = location.hash || "#/";
   if (h.startsWith("#join=")) { const k = decodeURIComponent(h.slice(6)); history.replaceState(null, "", location.pathname); main().innerHTML = `<div class="gate"><p class="note">در حال اتصال…</p></div>`;
@@ -1557,6 +1615,7 @@ export function render() {
     case "settings": return R(settingsView, 1);
     case "users": return R(usersView, 1);
     case "sync": return syncView();
+    case "fi": return R(() => seg[1] === "p" ? fiParty(seg[2]) : fiView(), 1);
     case "log": return R(logView, 1);
     case "hist": return R(() => histView(seg[1], seg[2]), 1);
     case "market": return seg[1] ? marketItem(seg[1]) : marketView();
