@@ -111,6 +111,14 @@ try {
   for (const [w, mob] of [[390, true], [1366, false]]) for (const th of ["light", "dark"]) for (const hh of ["#/metal", "#/metal/count", h, "#/metal/k/pieces"]) {
     await A.size(w, mob); const m = await A(`document.documentElement.dataset.theme=${JSON.stringify(th)};` + nav(hh) + "const d=document.documentElement,n=document.querySelector('nav.side').getBoundingClientRect();return [d.scrollWidth,d.clientWidth,Math.round(n.right),Math.round(n.left)]");
     check(`no sideways scroll: ${hh.replace(/count\/.+/, "count/…")} at ${w} ${th}`, m[0] <= m[1] && m[2] <= m[1] + 1 && m[3] >= -1, JSON.stringify(m)); }
+  const onOf = async hh => A(nav(hh) + "return [...document.querySelectorAll('nav.side a.on')].map(a=>a.getAttribute('href'))");
+  const ow = await onOf("#/fi/who"), os = await onOf("#/fi/sales");
+  check("#/fi/who and #/fi/sales light «داشبورد مدیر» only", ow.includes("#/fi/home") && os.includes("#/fi/home") && !ow.includes("#/fi") && !os.includes("#/fi"), JSON.stringify([ow, os]));
+  const order = await A("return [...document.querySelectorAll('nav.side a')].map(a=>a.getAttribute('href'))");
+  check("side menu: «گردش طلا» right after «سود و نقدینگی», before «تاریخچه»", order.indexOf("#/metal") === order.indexOf("#/fi/profit") + 1 && order.indexOf("#/log") === order.indexOf("#/metal") + 1, JSON.stringify(order));
+  await A.size(390, true);
+  const cover = await A(nav("#/metal/count") + "const b=document.querySelector('#cnt .btn.pri');scrollTo(0,document.documentElement.scrollHeight);await new Promise(r=>setTimeout(r,200));const r=b.getBoundingClientRect(),hit=document.elementFromPoint(r.left+12,r.top+r.height/2);return [!document.querySelector('.fab'), !!hit&&b.contains(hit), hit&&hit.tagName+'.'+hit.className, Math.round(r.top), Math.round(r.bottom), innerHeight]");
+  check("390: no FAB on the count form, «ثبت شمارش» is clickable at its edge", cover[0] && cover[1], JSON.stringify(cover));
   await A.size(1366, false);
   await A("localStorage.removeItem('vellor.user');" + nav("#/") + T(300));
   await A(set("#lg [name=u]", "دانیال") + set("#lg [name=p]", "1234") + "document.getElementById('lg').requestSubmit();" + T(800));
