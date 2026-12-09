@@ -726,3 +726,56 @@ table.asof tr.diff td { color: var(--warn); font-weight: 700; }
 .hdiff { display: grid; gap: 2px; margin: 6px 0; } .hdiff .hd { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.18)); min-width: 0; }
 .hdiff h3 { margin: 10px 0 2px; font-size: 13px; color: var(--muted); font-weight: 700; }
 .hdiff .hd span { color: var(--muted); } .hdiff .hd b { font-weight: 600; text-align: left; overflow-wrap: anywhere; } .hdiff .hd s { color: var(--muted); text-decoration: line-through; }
+
+/* ---------- FI D «سود و نقدینگی»: ledger figures, gold hairline, the month as a turned page ---------- */
+.side a.sub { font-size: 13px; }
+@media (min-width: 900px) { .side a.sub { padding-inline-start: 30px; } .side a.sub svg { width: 16px; height: 16px; } }
+.fd-mon { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
+.fd-mon b { font-size: 16px; font-weight: 700; letter-spacing: .01em; }
+.fd-mon .ic { width: 44px; height: 44px; border: 0; background: var(--surface2); }
+.fd-mon .ic[disabled] { opacity: .35; cursor: default; }
+.fd-hero { position: relative; overflow: hidden; }
+.fd-hero::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: linear-gradient(90deg, transparent, var(--gold) 30%, var(--gold-hi) 50%, var(--gold) 70%, transparent); opacity: .7; }
+.fd-big { font-size: clamp(28px, 7vw, 38px); font-weight: 800; line-height: 1.2; margin: 2px 0 14px; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.fd-big small { font-size: 14px; font-weight: 500; }
+.fd-big.cr, .kpis b.cr, .fd-flow .cr b { color: var(--cr); } .fd-big.dr, .kpis b.dr, .fd-flow .dr b { color: var(--dr); }
+.fd-hero .kpis b, .fd-flow b, .fd-list .v, .fd-trend .v { font-variant-numeric: tabular-nums; }
+.fd-a { color: var(--accent); font-weight: 600; font-size: 12px; text-decoration: none; cursor: pointer; margin-inline-start: 6px; }
+.fd-warn { color: var(--warn); margin: 10px 0 0; }
+.fd-chk { margin: 10px 0 0; display: flex; align-items: center; gap: 6px; }
+.fd-chk::before { content: ""; width: 7px; height: 7px; transform: rotate(45deg); flex: none; background: var(--cr); }
+.fd-chk.bad { color: var(--dr); } .fd-chk.bad::before { background: var(--dr); }
+.fd-list { margin-top: 10px; }
+.fd-drill { border-bottom: 1px solid var(--line); } .fd-drill:last-child { border-bottom: 0; }
+.fd-drill > summary { list-style: none; border-bottom: 0; } .fd-drill > summary::-webkit-details-marker { display: none; }
+.fd-drill > summary.row .t::after { content: ""; width: 7px; height: 7px; border: solid var(--muted); border-width: 0 0 1.5px 1.5px; transform: rotate(-45deg); margin-inline-start: 2px; transition: transform .15s; }
+.fd-drill[open] > summary.row .t::after { transform: rotate(135deg); }
+.fd-drill[open] > summary.row { background: var(--surface2); }
+.fd-drill > .list.mini { margin: 0 12px 12px; border-radius: 10px; }
+.fd-drill > .list.mini .row { padding: 9px 12px; }
+.fd-drill .v small { font-weight: 500; } .fd-drill .list.mini .v { white-space: nowrap; }
+.fd-acct .fd-drill { border: 0; margin-top: 8px; } .fd-acct .fd-drill > .list.mini { margin: 8px 0 0; }
+.fd-acct .fd-drill > summary { display: inline-block; }
+.bal.muted { color: var(--muted); }
+.fd-flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin-bottom: 8px; }
+.fd-flow.two { grid-template-columns: 1fr 1fr; }
+.fd-flow > div { background: var(--surface); padding: 10px 12px; display: grid; gap: 2px; min-width: 0; }
+.fd-flow span { font-size: 12px; color: var(--muted); } .fd-flow b { font-size: 15px; overflow-wrap: anywhere; }
+@media (max-width: 480px) { .fd-flow:not(.two) { grid-template-columns: 1fr 1fr; } }
+.fd-trend { display: grid; gap: 2px; }
+.fd-tr { display: grid; grid-template-columns: 96px 1fr auto; align-items: center; gap: 12px; padding: 8px 10px; border: 0; border-radius: 10px; background: none; text-align: right; cursor: pointer; }
+.fd-tr.on { background: var(--accent-soft); }
+.fd-tr .m { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.fd-tr .fd-bar { height: 8px; border-radius: 4px; background: var(--surface2); overflow: hidden; display: flex; }
+.fd-tr .fd-bar i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(270deg, var(--gold), var(--gold-hi)); min-width: 2px; }
+.fd-tr .fd-bar i.neg { background: var(--dr); }
+.fd-tr .v { display: grid; justify-items: end; font-weight: 700; font-size: 13.5px; } .fd-tr .v small { font-weight: 500; font-size: 11.5px; }
+@media (max-width: 420px) { .fd-tr { grid-template-columns: 74px 1fr auto; gap: 8px; } }
+.fd-policy { border-style: dashed; border-color: color-mix(in srgb, var(--gold) 55%, var(--line)); background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface)); }
+.fd-policy h2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--ink); }
+.fd-policy p { margin: 0 0 8px; font-size: 13.5px; } .fd-policy p.note { margin: 0; }
+.tag.fd-dec { background: var(--accent); color: var(--accent-ink); }
+a.card.fd-pos { display: block; text-decoration: none; color: inherit; }
+@media (hover: hover) { .fd-tr:hover, .fd-drill > summary:hover { background: var(--surface2); } a.card.fd-pos:hover { border-color: var(--gold); } }
+@media (min-width: 900px) { .fd-hero .kpis { grid-template-columns: repeat(4, 1fr); } }
+.fd-tr .fd-bar i.z { min-width: 0; }

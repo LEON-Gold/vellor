@@ -3,6 +3,7 @@ import * as DB from "./store.js";
 import * as J from "./jalali.js";
 import * as FI from "./fi.js?v=1";
 import * as FC from "./fi-c.js?v=1";
+import * as FD from "./fi-d.js?v=1";
 import { num, digits, fa, gr, r0, g3, faDigits, lab, MITHQAL, pctOk, FX, fxName, fxFmt, itemCalc, buyCalc, meltCalc, tradeCalc, invCalc, normalize, addBal, balance, priceOn, period, report, stock, holdings, nidOk, cardOk, latin, tillCalc } from "./calc.js?v=25";
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -72,7 +73,7 @@ const NAV = [["#/", "خانه", "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 
 ["#/products", "موجودی کالا", "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8", 0, "d"], ["#/market", "بازار", "M4 19h16M6 16l4-5 3 3 5-7", 0, "d"], ["#/melt", "خرید و فروش آبشده", "M5 17h14l-2-6H7zM8 11l1.5-4h5L16 11M4 20h16", 0, "d"],
   ["#/till", "صندوق و حساب‌ها", "M3 6h18v13H3zM3 10h18M7 15h3M15 15h2", 1, "d"], ["#/expenses", "هزینه‌های مغازه", "M3 7h18v12H3zM3 11h18M16 15h2", 1, "d"], ["#/prices", "تعیین قیمت", "M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6", 1, "d"],
   ["#/users", "پنل مدیر", "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z", 1, "d"], ["#/settings", "تنظیمات چاپ", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z", 1, "d"],
-  ["#/fi", "تحلیل مالی", "M4 20h16M7 16v-4M12 16V8M17 16v-7", 1, "d"], ["#/log", "تاریخچه‌ی تغییرات", "M12 7v5l3 2M3.5 12a8.5 8.5 0 1 0 2.5-6M3 4v4h4", 1, "d"],
+  ["#/fi", "تحلیل مالی", "M4 20h16M7 16v-4M12 16V8M17 16v-7", 1, "d"], ["#/fi/profit", "سود و نقدینگی", "M4 17l5-5 4 4 7-8M15 8h5v5", 1, "d sub"], ["#/log", "تاریخچه‌ی تغییرات", "M12 7v5l3 2M3.5 12a8.5 8.5 0 1 0 2.5-6M3 4v4h4", 1, "d"],
   ["#/metal", "گردش طلا و انبارگردانی", "M4 18h16M6 18l2-6h8l2 6M9 12l1.5-5h3L15 12", 1, "d"],
   ["#/sync", "همگام‌سازی و پشتیبان", "M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3M20 4v4h-4M4 20v-4h4", 0, "d"], ["#/more", "بیشتر", "M4 6h16M4 12h16M4 18h16", 0, "m"]];
 const PAYX = { ...PAY, disc: "تخفیف ریالی", pl: "سود و زیان انباشته" };
@@ -86,7 +87,7 @@ function setTheme(t) {
 }
 function shell(title, body, o = {}) {
   const i = DB.info(), h = location.hash || "#/", u = me() || {};
-  const on = href => href === "#/" ? h === "#/" || h === "" : h.startsWith(href) || (href === "#/invoices" && h.startsWith("#/inv/")) || (href === "#/parties" && h.startsWith("#/party/")) || (href === "#/payments" && h.startsWith("#/pay/")) || (href === "#/products" && h.startsWith("#/product/")) || (href === "#/expenses" && h.startsWith("#/expense/"));
+  const on = href => href === "#/" ? h === "#/" || h === "" : (h.startsWith(href) && !(href === "#/fi" && h.startsWith("#/fi/profit"))) || (href === "#/invoices" && h.startsWith("#/inv/")) || (href === "#/parties" && h.startsWith("#/party/")) || (href === "#/payments" && h.startsWith("#/pay/")) || (href === "#/products" && h.startsWith("#/product/")) || (href === "#/expenses" && h.startsWith("#/expense/"));
   main().innerHTML = `<nav class="side${o.noNav ? " nonav" : ""}" aria-label="بخش‌ها"><div class="sbrand">${emblem("sm")}<div><b>VELOR GOLD</b><span>${esc(shop().name || "گالری ولور")}</span></div></div>
       <button class="btn pri snew" data-act="newdoc">+ سند جدید</button>
       ${NAV.filter(n => !n[3] || isOwner()).map(([href, t, d, , w]) => `<a href="${href}" class="${w}${on(href) ? " on" : ""}"${on(href) ? ' aria-current="page"' : ""}><svg viewBox="0 0 24 24"><path d="${d}"/></svg><span>${t}</span></a>`).join("")}
@@ -1185,7 +1186,7 @@ function chart(el, P, k, intraday) {
 
 // ---------- more, settings, users ----------
 function moreView() {
-  const items = [["#/fi", "تحلیل مالی", 1], ["#/log", "تاریخچه‌ی تغییرات", 1], ["#/market", "بازار"], ["#/melt", "خرید و فروش آبشده"], ["#/products", "موجودی"], ["#/till", "صندوق و حساب‌ها", 1], ["#/cats", "دسته‌های کالا", 1], ["#/prices", "تعیین قیمت", 1], ["#/expenses", "هزینه‌های مغازه", 1], ["#/settings", "تنظیمات چاپ", 1], ["#/users", "پنل مدیر: کاربران و دستگاه‌ها", 1], ["#/sync", "همگام‌سازی و پشتیبان"]];
+  const items = [["#/fi", "تحلیل مالی", 1], ["#/fi/profit", "سود و نقدینگی", 1], ["#/log", "تاریخچه‌ی تغییرات", 1], ["#/market", "بازار"], ["#/melt", "خرید و فروش آبشده"], ["#/products", "موجودی"], ["#/till", "صندوق و حساب‌ها", 1], ["#/cats", "دسته‌های کالا", 1], ["#/prices", "تعیین قیمت", 1], ["#/expenses", "هزینه‌های مغازه", 1], ["#/settings", "تنظیمات چاپ", 1], ["#/users", "پنل مدیر: کاربران و دستگاه‌ها", 1], ["#/sync", "همگام‌سازی و پشتیبان"]];
   if (isOwner()) items.splice(2, 0, ["#/metal", "گردش طلا و انبارگردانی", 1]); // FI C
   shell("بیشتر", `<div class="list">${items.filter(x => !x[2] || isOwner()).map(([h, t]) => `<a class="row" href="${h}"><span class="t">${t}</span></a>`).join("")}
     <button class="row" data-act="logout"><span class="t">خروج (${esc(me().name)})</span></button><button class="row" data-act="theme"><span class="t">حالت روشن / تیره</span></button></div>`);
@@ -1321,6 +1322,9 @@ document.addEventListener("click", async e => {
     case "back": S.inv = null; back(); break;
     case "fit": S.fit = b.dataset.k; fiView(); break;
     case "fiside": S.fis = b.dataset.k; fiView(); break;
+    case "fdm": S.fdm = Math.min(0, (S.fdm || 0) + +b.dataset.k); fiProfit(); break;
+    case "fdt": S.fdt = b.dataset.k; fiProfit(); break;
+    case "fdw": S.fdw = b.dataset.k; fiProfit(); break;
     case "logc": S.logc = b.dataset.k; S.logn = 100; logView(); break;
     case "logmore": S.logn = (S.logn || 100) + 200; logView(); break;
     case "logarch": { const T = Date.now() - 365 * 864e5, n = DB.logEntries().filter(x => x.at < T).length;
@@ -1654,6 +1658,77 @@ function countView(id) {
     DB.save("counts", { ...c, lines: L.map((x, j) => j === i ? { ...x, adj: { at: Date.now(), by: me().id } } : x) }); countView(id); };
 }
 
+/* ---------- D. سود و نقدینگی (FI phase D): the shop's own profit method and the till's own routing, grouped by month,
+   customer, supplier and account. Read only; every figure opens the invoices, expenses or transfers it is made of. ---------- */
+const sgR = v => v < 0 ? `<bdi dir="ltr">−${fa(-v)}</bdi>` : fa(v), sgG = v => v < 0 ? `<bdi dir="ltr">−${gr(-v)}</bdi>` : gr(v);
+const fdU = (u, v) => { const n = Math.abs(v), t = u === "r" ? fa(n) : u === "g" ? gr(n) : fxFmt(u, n); return `${v < 0 ? `<bdi dir="ltr">−${t}</bdi>` : t} ${u === "r" ? "ریال" : u === "g" ? "گرم" : fxName(u)}`; };
+const fdCls = v => v > 0 ? "cr" : v < 0 ? "dr" : "";
+const fdMon = M => faDigits(`${J.MONTHS[M.m - 1]} ${M.y}`);
+const fdName = id => id === "-" ? "بدون طرف حساب" : id === "~manual" ? "ردیف دستی (بدون کالا)" : id === "~open" ? "موجودی اول دوره (بدون فاکتور ورود)" : partyName(id);
+const fdInv = (href, t, s, v) => `<a class="row" href="${href}"><span class="t">${t}</span><span class="v">${v}</span><span class="s">${s}</span></a>`;
+const fdMoney = (r, g) => [r ? `${sgR(r)} <small>ریال</small>` : "", g ? `${sgG(g)} <small>گرم</small>` : ""].filter(Boolean).join("<br>") || "—";
+function fiProfit() {
+  const off = S.fdm || 0, M = FD.month(day(), off), t = S.fdt || "p";
+  const st = { parties: DB.all("parties"), invoices: DB.all("invoices"), payments: DB.all("payments"), expenses: DB.all("expenses"), prices: DB.all("prices") };
+  const nav = `<div class="fd-mon"><button class="ic" data-act="fdm" data-k="-1" aria-label="ماه قبل"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+    <b>${fdMon(M)}</b><button class="ic" data-act="fdm" data-k="1" aria-label="ماه بعد"${off >= 0 ? " disabled" : ""}><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button></div>`;
+  const tabs = `<div class="seg wide">${[["p", "سود"], ["c", "نقدینگی"], ["b", "طلب و بدهی"]].map(([k, x]) => `<button data-act="fdt" data-k="${k}" class="${t === k ? "on" : ""}">${x}</button>`).join("")}</div>`;
+  const body = t === "c" ? fdCashHTML(st, M) : t === "b" ? fdPosHTML(st) : fdProfitHTML(st, M, off);
+  shell("سود و نقدینگی", `<p class="note">فقط خواندنی. سود با همان روش گزارش برنامه حساب می‌شود و پول با همان مسیر صندوق؛ هر رقم سندهای خودش را باز می‌کند.</p>
+    ${t === "b" ? "" : nav}${tabs}${body}`, { back: 1 });
+}
+function fdProfitHTML(st, M, off) {
+  const P = FD.profit(st, M.s, M.e), R = P.R, w = S.fdw || "c";
+  const hero = `<section class="card fd-hero"><h2>سود ${fdMon(M)} <small>${fa(R.n)} فاکتور</small></h2>
+    <div class="fd-big ${fdCls(R.profitR)}">${sgR(R.profitR)} <small>ریال</small></div>
+    <div class="kpis"><div><span>سود ریالی فروش</span><b>${sgR(R.marginR)}</b></div><div><span>سود گرمی فروش</span><b>${sgG(R.marginG)} <small>گرم</small></b></div>
+      <div><span>هزینه‌های مغازه <a class="fd-a" href="#/expenses">دیدن</a></span><b>${R.expR ? `<bdi dir="ltr">−${fa(R.expR)}</bdi>` : "۰"}</b></div><div><span>خالص بعد از هزینه</span><b class="${fdCls(R.netR)}">${sgR(R.netR)}</b></div></div>
+    ${R.noCost ? `<p class="note fd-warn">${fa(R.noCost)} ردیف فروش اجرت خرید ندارد؛ کل اجرتش سود حساب شده است.</p>` : ""}</section>`;
+  const policy = `<section class="card fd-policy"><h2><span class="tag fd-dec">تصمیم مدیر</span> قیمت تبدیل گرم به ریال</h2>
+    <p>سود گرمی با <b>میانگین ساده‌ی قیمت فاکتورهای این ماه</b> (${R.price ? `${fa(r0(R.price))} ریال هر گرم` : "قیمتی ثبت نشده"}) به ریال تبدیل شده؛ همان روش گزارش فعلی. در این روش یک فاکتور کوچک به اندازه‌ی یک فاکتور بزرگ در میانگین اثر دارد.</p>
+    <p class="note">میانگین وزنی (به نسبت وزن هر فاکتور) پیشنهاد شده است. تا مدیر تصمیم نگیرد، هیچ فرمولی عوض نمی‌شود.</p></section>`;
+  const T = FD.trend(st, day(), 6), max = Math.max(1, ...T.map(x => Math.abs(x.profitR)));
+  const trend = `<section class="card"><h2>شش ماه اخیر</h2><div class="fd-trend">${T.map((x, k) => `<button class="fd-tr${-k === off ? " on" : ""}" data-act="fdm" data-k="${-k - off}">
+      <span class="m">${fdMon(x)}</span><span class="fd-bar"><i class="${x.profitR < 0 ? "neg" : ""}${x.profitR ? "" : " z"}" style="width:${Math.round(Math.abs(x.profitR) / max * 100)}%"></i></span>
+      <span class="v">${sgR(x.profitR)}<small>خالص ${sgR(x.netR)}</small></span></button>`).join("")}</div></section>`;
+  const L = w === "s" ? P.suppliers : P.customers, ok = w === "s" ? P.check.sup : P.check.cust;
+  const drill = x => w === "s"
+    ? x.lines.map(l => fdInv(`#/inv/${l.inv}`, `فاکتور ${faDigits(String(l.no ?? ""))}${l.back ? ' <em class="tag ret">مرجوعی</em>' : ""}`, `${dstr(l.day)}${l.productId ? " · " + esc((DB.get("products", l.productId) || { name: "کالای حذف‌شده" }).name) : ""}`, fdMoney(l.marginR, l.marginG))).join("")
+    : x.inv.map(i => fdInv(`#/inv/${i.id}`, `فاکتور ${faDigits(String(i.no ?? ""))}`, dstr(i.day), fdMoney(i.marginR, i.marginG))).join("");
+  const rows = L.map(x => `<details class="fd-drill"><summary class="row"><span class="t">${esc(fdName(x.id))}</span>
+      <span class="v"><span class="bal ${fdCls(x.total)}">${sgR(x.total)}</span>${x.marginG ? `<small>${[x.marginR ? sgR(x.marginR) + " ریال" : "", sgG(x.marginG) + " گرم"].filter(Boolean).join(" + ")}</small>` : ""}</span>
+      <span class="s">${w === "s" ? `${fa(x.n)} ردیف · ${fa(x.qty)} عدد` : `${fa(x.n)} فاکتور`}${x.noCost ? ` · ${fa(x.noCost)} بی‌اجرت خرید` : ""}</span></summary><div class="list mini">${drill(x)}</div></details>`).join("");
+  const discRow = w === "s" && P.disc.inv.length ? `<details class="fd-drill"><summary class="row"><span class="t">تخفیف‌های فاکتور</span><span class="v"><span class="bal dr">${sgR(r0(P.disc.r + P.disc.g * P.avg))}</span><small>${fdMoney(P.disc.r, P.disc.g)}</small></span>
+      <span class="s">به تأمین‌کننده نسبت داده نمی‌شود</span></summary><div class="list mini">${P.disc.inv.map(i => fdInv(`#/inv/${i.id}`, `فاکتور ${faDigits(String(i.no ?? ""))}`, dstr(i.day), fdMoney(i.r, i.g))).join("")}</div></details>` : "";
+  const by = `<section class="card"><h2>سود به تفکیک</h2><div class="seg wide">${[["c", "مشتری"], ["s", "تأمین‌کننده"]].map(([k, x]) => `<button data-act="fdw" data-k="${k}" class="${w === k ? "on" : ""}">${x}</button>`).join("")}</div>
+    <p class="note">${w === "s" ? "سود هر قطعه‌ی فروخته به کسی می‌رسد که آخرین بار پیش از فروش همان کالا را تحویل داده است." : "سود فاکتورهای هر طرف حساب، بعد از تخفیف همان فاکتور. روی هر ردیف بزنید تا فاکتورها باز شود."}</p>
+    ${L.length || discRow ? `<div class="list fd-list">${rows}${discRow}</div>` : `<p class="empty">این ماه فروشی ثبت نشده.</p>`}
+    <p class="note fd-chk ${ok ? "ok" : "bad"}">${ok ? "جمع ردیف‌ها با سود ماه برابر است." : "جمع ردیف‌ها با سود ماه نمی‌خواند؛ لطفاً به برنامه‌نویس خبر دهید."}</p></section>`;
+  return hero + by + trend + policy;
+}
+function fdCashHTML(st, M) {
+  const C = FD.cash(st, accts(), xfers(), M.s, M.e), T = C.T, op = T.in - T.out, nm = id => esc((accts().find(a => a.id === id) || { name: "—" }).name);
+  const src = x => x.k === "inv" ? fdInv(`#/inv/${x.id}`, `فاکتور ${faDigits(String(x.no ?? ""))}`, `${dstr(x.day)} · ${esc(partyName(x.partyId))}`, `<span class="bal ${fdCls(x.v)}">${sgR(x.v)}</span>`)
+    : x.k === "exp" ? fdInv(`#/expense/${x.id}`, `هزینه${x.cat ? " · " + esc(x.cat) : ""}`, `${dstr(x.day)}${x.note ? " · " + esc(x.note) : ""}`, `<span class="bal dr">${sgR(x.v)}</span>`)
+    : fdInv("#/till", `جابه‌جایی <em class="tag">داخلی</em>`, `${dstr(x.day)} · ${nm(x.from)} ← ${nm(x.to)}`, `<span class="bal muted">${sgR(x.v)}</span>`);
+  const acc = C.list.map(X => `<section class="card fd-acct"><h2>${esc(X.a.name)}${X.a.off ? ' <em class="tag off">بسته</em>' : ""}</h2>
+    <div class="fd-flow"><div><span>اول ماه</span><b>${sgR(X.open)}</b></div><div class="${X.in ? "cr" : ""}"><span>ورودی</span><b>${fa(X.in)}</b></div><div class="${X.out ? "dr" : ""}"><span>خروجی</span><b>${fa(X.out)}</b></div><div><span>آخر ماه</span><b>${sgR(X.close)}</b></div></div>
+    ${X.xin || X.xout ? `<div class="kv"><span>جابه‌جایی داخلی</span><b>${X.xin ? `<bdi dir="ltr">+${fa(X.xin)}</bdi>` : ""}${X.xin && X.xout ? " / " : ""}${X.xout ? `<bdi dir="ltr">−${fa(X.xout)}</bdi>` : ""}</b></div>` : ""}
+    ${X.src.length ? `<details class="fd-drill"><summary class="fd-a">${fa(X.src.length)} سند این ماه</summary><div class="list mini">${X.src.map(src).join("")}</div></details>` : `<p class="note">این ماه گردشی نداشته.</p>`}</section>`).join("");
+  return `<section class="card fd-hero"><h2>پول ${fdMon(M)} <small>همه‌ی حساب‌ها</small></h2>
+    <div class="kpis"><div><span>ورودی</span><b class="${T.in ? "cr" : ""}">${fa(T.in)}</b></div><div><span>خروجی</span><b class="${T.out ? "dr" : ""}">${fa(T.out)}</b></div>
+      <div><span>خالص ورودی و خروجی</span><b class="${fdCls(op)}">${sgR(op)}</b></div><div><span>جابه‌جایی داخلی</span><b>${fa(T.xin)}</b></div></div>
+    <p class="note">جابه‌جایی بین حساب‌های خود مغازه درآمد یا هزینه نیست و در ورودی و خروجی نیامده؛ جمعش روی همه‌ی حساب‌ها صفر است.</p>
+    <p class="note fd-chk ${C.ok ? "ok" : "bad"}">${C.ok ? "مانده‌ی آخر ماه هر حساب با صفحه‌ی صندوق برابر است." : "مانده‌ها با صفحه‌ی صندوق نمی‌خواند؛ لطفاً به برنامه‌نویس خبر دهید."}</p></section>${acc}`;
+}
+function fdPosHTML(st) {
+  const P = FD.position(st, day()), U = Object.keys(P).sort((a, b) => (a === "r" ? -2 : a === "g" ? -1 : 0) - (b === "r" ? -2 : b === "g" ? -1 : 0));
+  return `<p class="note">امروز، از همان حساب اشخاص (بخش تحلیل مالی). برای فهرست اشخاص و سن بدهی، روی هر کارت بزنید.</p>${U.length ? U.map(u => { const X = P[u];
+    return `<a class="card fd-pos" href="#/fi"><h2>${uName(u)}</h2><div class="fd-flow two"><div class="${X.dr ? "cr" : ""}"><span>طلب ما <small>${fa(X.nDr)} نفر</small></span><b>${uAmt(u, X.dr)}</b></div>
+      <div class="${X.cr ? "dr" : ""}"><span>بدهی ما <small>${fa(X.nCr)} نفر</small></span><b>${uAmt(u, X.cr)}</b></div></div>
+      <div class="kv big"><span>خالص</span><b class="${fdCls(X.net)}">${fdU(u, X.net)}</b></div></a>`; }).join("") : `<p class="empty">همه‌ی حساب‌ها تسویه است.</p>`}`;
+}
+
 export function render() {
   const h = location.hash || "#/";
   if (h.startsWith("#join=")) { const k = decodeURIComponent(h.slice(6)); history.replaceState(null, "", location.pathname); main().innerHTML = `<div class="gate"><p class="note">در حال اتصال…</p></div>`;
@@ -1686,7 +1761,7 @@ export function render() {
     case "settings": return R(settingsView, 1);
     case "users": return R(usersView, 1);
     case "sync": return syncView();
-    case "fi": return R(() => seg[1] === "p" ? fiParty(seg[2]) : fiView(), 1);
+    case "fi": return R(() => seg[1] === "p" ? fiParty(seg[2]) : seg[1] === "profit" ? fiProfit() : fiView(), 1);
     case "metal": return R(() => metalView(seg), 1);
     case "log": return R(logView, 1);
     case "hist": return R(() => histView(seg[1], seg[2]), 1);
