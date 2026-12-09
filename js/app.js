@@ -1533,6 +1533,7 @@ function logView() {
 /* ---------- تحلیل مالی (FI, owner «تایید» 2026-12-09): read-only, every figure opens its source document ---------- */
 const uAmt = (u, v) => u === "r" ? `${fa(v)} ریال` : u === "g" ? `${gr(v)} گرم` : `${fxFmt(u, v)} ${fxName(u)}`;
 const uName = u => u === "r" ? "ریال" : u === "g" ? "طلا (گرم ۷۵۰)" : fxName(u);
+const hd = (l, v) => `<div class="hd"><span>${l}</span><b>${v}</b></div>`;
 const fiSt = () => ({ parties: DB.all("parties"), invoices: DB.all("invoices"), payments: DB.all("payments") });
 const FTABS = [["ar", "حساب اشخاص"]];
 function fiView() {
@@ -1546,11 +1547,8 @@ function fiAgingHTML() {
   const T = day(), L = FI.parties(fiSt(), T), Tot = FI.agingTotals(L), side = S.fis || "dr", sg = side === "dr" ? 1 : -1;
   const cards = Object.entries(Tot).filter(([, x]) => x[side]).map(([u, x]) => { const X = x[side];
     return `<section class="card"><h2>${uName(u)} <small>${fa(X.n)} طرف حساب</small></h2><div class="kv big"><span>جمع</span><b class="${side}">${uAmt(u, X.total)}</b></div>
-      <div class="tscroll"><table class="items app"><thead><tr><th>مدت</th><th>از تاریخ سند</th><th>گذشته از سررسید</th></tr></thead><tbody>
-      ${X.opening ? `<tr><td>مانده‌ی قبلی</td><td>${uAmt(u, X.opening)}</td><td>—</td></tr>` : ""}
-      ${FI.BUCKETS.map(([, , l], k) => `<tr><td>${l}</td><td>${X.by[k] ? uAmt(u, X.by[k]) : "—"}</td><td>${X.over[k] ? uAmt(u, X.over[k]) : "—"}</td></tr>`).join("")}
-      <tr><td>سررسید نرسیده</td><td></td><td>${X.notDue ? uAmt(u, X.notDue) : "—"}</td></tr><tr><td>بدون سررسید</td><td></td><td>${X.noDue ? uAmt(u, X.noDue) : "—"}</td></tr>
-      </tbody></table></div></section>`; }).join("");
+      <div class="hdiff"><h3>از تاریخ سند</h3>${X.opening ? hd("مانده‌ی قبلی", uAmt(u, X.opening)) : ""}${FI.BUCKETS.map(([, , l], k) => hd(l, X.by[k] ? uAmt(u, X.by[k]) : "—")).join("")}
+        <h3>از سررسید</h3>${hd("سررسید نرسیده", X.notDue ? uAmt(u, X.notDue) : "—")}${FI.BUCKETS.map(([, , l], k) => hd(`گذشته ${l}`, X.over[k] ? uAmt(u, X.over[k]) : "—")).join("")}${hd("بدون سررسید", X.noDue ? uAmt(u, X.noDue) : "—")}</div></section>`; }).join("");
   const mine = L.filter(x => Object.values(x.A).some(a => a.sign === sg && a.total))
     .map(x => ({ ...x, U: Object.entries(x.A).filter(([, a]) => a.sign === sg && a.total) }))
     .sort((a, b) => ((b.A.r && b.A.r.sign === sg && b.A.r.total) || 0) - ((a.A.r && a.A.r.sign === sg && a.A.r.total) || 0));

@@ -36,6 +36,7 @@ small { font-size: .78em; color: var(--muted); }
 .top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
   background: var(--bg); border-bottom: 1px solid var(--line); }
 .top .ttl { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.top .ttl > div { min-width: 0; } /* a long title (party name, record) cuts with … instead of widening the page and pushing the side menu (FI B fix) */
 .top h1 { margin: 0; font-size: 18px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .top p { margin: 0; font-size: 12px; color: var(--muted); }
 .mark { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 10px; background: var(--navy); color: var(--accent-soft); font: 22px/1 Marcellus, serif; }
@@ -91,6 +92,7 @@ small { font-size: .78em; color: var(--muted); }
 .card .list { border: 0; border-radius: 0; margin: 0 -16px -14px; border-top: 1px solid var(--line); }
 .row { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "t v" "s v"; align-items: center; gap: 0 12px; padding: 11px 16px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: right; text-decoration: none; width: 100%; cursor: pointer; }
 .row:last-child { border-bottom: 0; }
+.row { grid-template-columns: minmax(0, 1fr) auto; } .row > * { min-width: 0; overflow-wrap: anywhere; }
 .row .t { grid-area: t; font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .row .s { grid-area: s; font-size: 12.5px; color: var(--muted); }
 .row .v { grid-area: v; text-align: left; display: grid; justify-items: end; gap: 2px; font-weight: 600; }
@@ -722,4 +724,5 @@ dialog.exitdlg .stack { gap: 10px; } dialog.exitdlg .btn { min-height: 48px; } d
 /* FI phase A: the as-of report marks rows that changed after that day */
 table.asof tr.diff td { color: var(--warn); font-weight: 700; }
 .hdiff { display: grid; gap: 2px; margin: 6px 0; } .hdiff .hd { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.18)); min-width: 0; }
+.hdiff h3 { margin: 10px 0 2px; font-size: 13px; color: var(--muted); font-weight: 700; }
 .hdiff .hd span { color: var(--muted); } .hdiff .hd b { font-weight: 600; text-align: left; overflow-wrap: anywhere; } .hdiff .hd s { color: var(--muted); text-decoration: line-through; }

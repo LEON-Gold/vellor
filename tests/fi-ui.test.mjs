@@ -93,7 +93,8 @@ try {
     D.save('invoices',{partyId:c.id,day:t-2,no:'903',pays:[{dir:'in',method:'cash',amount:3000000}]});
     D.save('invoices',{partyId:s.id,day:t-100,no:'904',pays:[{dir:'in',method:'cash',amount:7000000}]});
     D.save('payments',{partyId:c.id,day:t-1,dir:'out',unit:'usd',amount:50});
-    return {c:c.id,s:s.id,i1:i1.id,i2:i2.id}`;
+    const L=D.save('parties',{name:'مشتری‌با‌نام‌بسیار‌بلند‌'.repeat(12),kind:'retail'});D.save('invoices',{partyId:L.id,day:t-3,no:'9'.repeat(60),pays:[{dir:'out',method:'cash',amount:1000}]});
+    return {c:c.id,s:s.id,i1:i1.id,i2:i2.id,L:L.id}`;
   const S = await A(seed);
   const fi = await A(nav("#/fi") + text);
   check("owner: #/fi opens «حساب اشخاص»", /حساب اشخاص/.test(fi) && /مشتری الف/.test(fi), fi.slice(0, 200));
@@ -107,9 +108,12 @@ try {
   check("each open document links to its invoice", await A(`return !!document.querySelector('a[href="#/inv/${S.i1}"]') && !!document.querySelector('a[href="#/inv/${S.i2}"]')`));
   const debts = await A(nav("#/report") + "__vellor.S.rt='debt';__vellor.render();" + T(300) + text);
   check("report «بدهی‌ها» now counts the usd balance too", /دلار|usd/i.test(debts), debts.slice(0, 300));
-  for (const [w, mob] of [[390, true], [1366, false]]) for (const th of ["light", "dark"]) for (const h of ["#/fi", "#/fi/p/" + S.c]) {
-    await A.size(w, mob); const wide = await A(`document.documentElement.dataset.theme=${JSON.stringify(th)};` + nav(h) + "return [document.documentElement.scrollWidth, innerWidth]");
-    check(`no sideways scroll on ${h.replace(S.c, "…")} at ${w} ${th}`, wide[0] <= wide[1] + 1, JSON.stringify(wide)); }
+  for (const [w, mob] of [[390, true], [1366, false]]) for (const th of ["light", "dark"]) for (const h of ["#/fi", "#/fi/p/" + S.c, "#/fi/p/" + S.L]) {
+    await A.size(w, mob); const m = await A(`document.documentElement.dataset.theme=${JSON.stringify(th)};` + nav(h) + "const d=document.documentElement,n=document.querySelector('nav.side').getBoundingClientRect();return [d.scrollWidth,d.clientWidth,Math.round(n.right),Math.round(n.left)]");
+    check(`no sideways scroll, menu in place: ${h.replace(S.c, "c").replace(S.L, "long-name")} at ${w} ${th}`, m[0] <= m[1] && m[2] <= m[1] + 1 && m[3] >= -1, JSON.stringify(m)); }
+  await A.size(390, true);
+  const due390 = await A(nav("#/fi") + "return [...document.querySelectorAll('.hdiff .hd')].filter(e=>/سررسید نرسیده|بدون سررسید/.test(e.innerText)).map(e=>{const b=e.querySelector('b').getBoundingClientRect();return [e.innerText.replace(/\\s+/g,' '),b.width>0&&b.left>=0&&b.right<=innerWidth]})");
+  check("at 390 «سررسید نرسیده» / «بدون سررسید» show their numbers on screen", due390.length >= 2 && due390.every(x => x[1] && /[۰-۹—]/.test(x[0])), JSON.stringify(due390));
   await A.size(1366, false);
   // seller
   await A("localStorage.removeItem('vellor.user');" + nav("#/") + T(300));
