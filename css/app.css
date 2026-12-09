@@ -718,3 +718,6 @@ dialog.udlg .actions { display: flex; gap: 8px; } dialog.udlg .actions .btn { fl
 .linkbtn { background: none; border: 0; color: var(--accent); font: inherit; text-decoration: underline; cursor: pointer; padding: 8px; min-height: 44px; }
 dialog.udlg { max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; }
 dialog.exitdlg .stack { gap: 10px; } dialog.exitdlg .btn { min-height: 48px; } dialog.exitdlg .uav { background: #d9534f; color: #fff; }
+
+/* FI phase A: the as-of report marks rows that changed after that day */
+table.asof tr.diff td { color: var(--warn); font-weight: 700; }

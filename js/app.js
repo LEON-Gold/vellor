@@ -41,6 +41,7 @@ const shop = () => DB.get("settings", "shop") || { name: "گالری ولور", 
 const todayPrice = () => priceOn(DB.all("prices"), day());
 const me = () => { const u = DB.get("users", lsGet("vellor.user") || ""); return u && !u.off ? u : null; };
 const isOwner = () => (me() || {}).role === "owner";
+DB.setWho(() => (me() || {}).id || ""); // the change log records who made each step
 const partyName = id => (DB.get("parties", id) || {}).name || "—";
 
 // ---------- small UI ----------
@@ -69,6 +70,7 @@ const NAV = [["#/", "خانه", "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 
 ["#/products", "موجودی کالا", "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8", 0, "d"], ["#/market", "بازار", "M4 19h16M6 16l4-5 3 3 5-7", 0, "d"], ["#/melt", "خرید و فروش آبشده", "M5 17h14l-2-6H7zM8 11l1.5-4h5L16 11M4 20h16", 0, "d"],
   ["#/till", "صندوق و حساب‌ها", "M3 6h18v13H3zM3 10h18M7 15h3M15 15h2", 1, "d"], ["#/expenses", "هزینه‌های مغازه", "M3 7h18v12H3zM3 11h18M16 15h2", 1, "d"], ["#/prices", "تعیین قیمت", "M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6", 1, "d"],
   ["#/users", "پنل مدیر", "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z", 1, "d"], ["#/settings", "تنظیمات چاپ", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z", 1, "d"],
+  ["#/log", "تاریخچه‌ی تغییرات", "M12 7v5l3 2M3.5 12a8.5 8.5 0 1 0 2.5-6M3 4v4h4", 1, "d"],
   ["#/sync", "همگام‌سازی و پشتیبان", "M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3M20 4v4h-4M4 20v-4h4", 0, "d"], ["#/more", "بیشتر", "M4 6h16M4 12h16M4 18h16", 0, "m"]];
 const PAYX = { ...PAY, disc: "تخفیف ریالی", pl: "سود و زیان انباشته" };
 const SYNC = { ok: "همگام", sync: "در حال همگام‌سازی", offline: "بدون اینترنت", error: "خطا", auth: "کلید نامعتبر", local: "فقط این دستگاه" };
@@ -649,7 +651,7 @@ function saveInvoice(old) {
   const trade = I.trade.filter(l => tradeCalc(l, I.price).amount > 0).map(l => { const x = { ...l }; delete x.auto; if (x.u) { delete x.weight; delete x.amt; delete x.basis; } else if (x.basis === "a") delete x.weight; else delete x.amt; return x; });
   const rec = DB.save("invoices", { ...(old || {}), id: old && old.id, no, c: (old && old.c) || Date.now(), partyId: I.partyId, day: I.day, price: I.price, tax: I.tax, seller: I.seller, discount: I.discount, note: I.note,
     kind: I.kind, doc: I.kind === "g" ? I.doc : undefined, time: I.time || undefined, due: I.due || undefined, deliv: I.deliv || undefined, discG: +I.discG || undefined,
-    items, buys: clean(I.buys), melt: clean(I.melt).map(l => l.type === "sh" ? { ...l, purity: 750 } : l), trade, misc: clean(I.misc), fx: clean(I.fx), pays: clean(I.pays), by: me().id, lines: undefined, type: undefined });
+    items, buys: clean(I.buys), melt: clean(I.melt).map(l => l.type === "sh" ? { ...l, purity: 750 } : l), trade, misc: clean(I.misc), fx: clean(I.fx), pays: clean(I.pays), by: (old && old.by) || me().id, editedBy: old ? me().id : undefined, lines: undefined, type: undefined }); // FI A: the first maker stays
   S.inv = null; toast("ذخیره شد"); go("#/inv/" + rec.id);
 }
 function sectionsView(i, print) {
@@ -679,7 +681,7 @@ function invView(id) {
     <div class="kv"><span>تاریخ</span><b>${dstr(i.day)}${i.time ? " · ساعت " + esc(faDigits(i.time)) : ""}</b></div>${i.due ? `<div class="kv"><span>سررسید</span><b>${esc(faDigits(i.due))}</b></div>` : ""}<div class="kv"><span>نوع</span><b>${i.kind === "g" ? "عمده (گرمی)" + (i.doc === "rc" ? " · سند دریافتی" : " · سند پرداختی") : "خرده‌فروشی"}</b></div>${i.price ? `<div class="kv"><span>قیمت هر گرم ۱۸</span><b>${money(i.price)}</b></div><div class="kv"><span>قیمت مثقال ۱۸</span><b>${money(r0(i.price * MITHQAL))}</b></div>` : ""}${i.discG ? `<div class="kv"><span>تخفیف (گرم)</span><b>${gr(i.discG)} گرم</b></div>` : ""}${i.deliv ? `<div class="kv"><span>تحویل کالا</span><b>${DELIV[i.deliv] || ""}</b></div>` : ""}${i.note ? `<div class="kv"><span>توضیحات</span><b>${esc(i.note)}</b></div>` : ""}</section>
     ${sectionsView(i)}
     <section class="card"><div class="kv big"><span>این فاکتور</span><b>${effectHTML({ r: i.r, g: i.g, fx: i.fxd })}</b></div><div class="kv"><span>مانده قبلی</span><b>${effectHTML(before)}</b></div><div class="kv big"><span>مانده نهایی</span><b>${effectHTML(after)}</b></div></section>
-    <div class="actions"><a class="btn pri" href="#/print/inv/${i.id}">چاپ / PDF</a>${isOwner() ? `<a class="btn" href="#/inv/${i.id}/edit">ویرایش</a>` : ""}</div>`, { back: 1 });
+    <div class="actions"><a class="btn pri" href="#/print/inv/${i.id}">چاپ / PDF</a>${isOwner() ? `<a class="btn" href="#/inv/${i.id}/edit">ویرایش</a><a class="btn ghost" href="#/hist/invoices/${i.id}">تاریخچه</a>` : ""}</div>`, { back: 1 });
 }
 
 // ---------- printing (letterhead with stamp and signature; the person who made it is never printed) ----------
@@ -814,7 +816,7 @@ function partyView(id) {
   shell(p.name, `<section class="card"><div class="balrow">${balParts(b)}</div><div class="kv"><span>نوع</span><b>${KIND[kindOf(p)]}${p.vip ? ` <em class="tag vip">VIP</em>` : ""}</b></div>
     ${p.phone ? `<div class="kv"><span>تلفن</span><a href="tel:${esc(digits(p.phone))}">${esc(faDigits(p.phone))}</a></div>` : ""}${p.nid ? `<div class="kv"><span>کد ملی</span><b>${faDigits(p.nid)}</b></div>` : ""}${p.address ? `<div class="kv"><span>نشانی</span><b>${esc(p.address)}</b></div>` : ""}${p.note ? `<div class="kv"><span>یادداشت</span><b>${esc(p.note)}</b></div>` : ""}
     ${p.idPhoto ? `<figure class="ph idcard"><img data-photo="${esc(p.idPhoto)}" alt="تصویر کارت ملی"><figcaption>کارت ملی</figcaption></figure>` : `<p class="note">تصویر کارت ملی ندارد.</p>`}</section>
-    <div class="quick"><a class="btn pri" href="#/inv/new?party=${id}">+ فاکتور</a><a class="btn" href="#/party/${id}/edit">ویرایش</a><a class="btn" href="#/print/party/${id}">چاپ صورت‌حساب</a></div>
+    <div class="quick"><a class="btn pri" href="#/inv/new?party=${id}">+ فاکتور</a><a class="btn" href="#/party/${id}/edit">ویرایش</a><a class="btn" href="#/print/party/${id}">چاپ صورت‌حساب</a>${isOwner() ? `<a class="btn ghost" href="#/hist/parties/${id}">تاریخچه</a>` : ""}</div>
     ${ledgerHTML(p, 0)}`, { back: 1 });
 }
 function partyForm(id, params) {
@@ -966,7 +968,7 @@ function expenseForm(id) {
     <div class="actions"><button class="btn pri">ذخیره</button><button type="button" class="btn ghost" data-act="back">انصراف</button>${old ? `<button type="button" class="btn danger" data-act="delexp" data-id="${old.id}">حذف</button>` : ""}</div></form>`, { back: 1, noNav: 1 });
   $("#xf").onsubmit = e => { e.preventDefault(); const f = e.target, a = num(f.amount.value), d = J.parse(f.date.value);
     if (!(a > 0)) return toast("مبلغ را بنویسید", 1); if (!d) return toast("تاریخ را درست بنویسید، مثل ۱۴۰۵/۰۹/۰۸", 1);
-    DB.save("expenses", { ...(old || {}), cat: f.cat.value, amount: r0(a), acct: f.acct.value, day: d, note: f.note.value.trim(), by: me().id }); toast("ذخیره شد"); go("#/expenses"); };
+    DB.save("expenses", { ...(old || {}), cat: f.cat.value, amount: r0(a), acct: f.acct.value, day: d, note: f.note.value.trim(), by: (old && old.by) || me().id, editedBy: old ? me().id : undefined }); toast("ذخیره شد"); go("#/expenses"); };
 }
 
 // ---------- صندوق و حساب‌ها (owner 2026-12-07) ----------
@@ -1178,7 +1180,7 @@ function chart(el, P, k, intraday) {
 
 // ---------- more, settings, users ----------
 function moreView() {
-  const items = [["#/market", "بازار"], ["#/melt", "خرید و فروش آبشده"], ["#/products", "موجودی"], ["#/till", "صندوق و حساب‌ها", 1], ["#/cats", "دسته‌های کالا", 1], ["#/prices", "تعیین قیمت", 1], ["#/expenses", "هزینه‌های مغازه", 1], ["#/settings", "تنظیمات چاپ", 1], ["#/users", "پنل مدیر: کاربران و دستگاه‌ها", 1], ["#/sync", "همگام‌سازی و پشتیبان"]];
+  const items = [["#/log", "تاریخچه‌ی تغییرات", 1], ["#/market", "بازار"], ["#/melt", "خرید و فروش آبشده"], ["#/products", "موجودی"], ["#/till", "صندوق و حساب‌ها", 1], ["#/cats", "دسته‌های کالا", 1], ["#/prices", "تعیین قیمت", 1], ["#/expenses", "هزینه‌های مغازه", 1], ["#/settings", "تنظیمات چاپ", 1], ["#/users", "پنل مدیر: کاربران و دستگاه‌ها", 1], ["#/sync", "همگام‌سازی و پشتیبان"]];
   shell("بیشتر", `<div class="list">${items.filter(x => !x[2] || isOwner()).map(([h, t]) => `<a class="row" href="${h}"><span class="t">${t}</span></a>`).join("")}
     <button class="row" data-act="logout"><span class="t">خروج (${esc(me().name)})</span></button><button class="row" data-act="theme"><span class="t">حالت روشن / تیره</span></button></div>`);
 }
@@ -1311,6 +1313,16 @@ document.addEventListener("click", async e => {
   const conf = m => confirm(m);
   switch (a) {
     case "back": S.inv = null; back(); break;
+    case "logc": S.logc = b.dataset.k; S.logn = 100; logView(); break;
+    case "logmore": S.logn = (S.logn || 100) + 200; logView(); break;
+    case "logarch": { const T = Date.now() - 365 * 864e5, n = DB.logEntries().filter(x => x.at < T).length;
+      if (!n) return toast("ورودی قدیمی‌تر از یک سال نیست");
+      if (!conf(`${fa(n)} ورودی قدیمی‌تر از یک سال در یک فایل ذخیره و از تاریخچه‌ی اپ برداشته می‌شود. فایل را نگه دارید؛ با «بازگردانی پشتیبان» برمی‌گردد. ادامه؟`)) break;
+      const r = DB.archiveLog(T); if (r) { const u = URL.createObjectURL(r.file), x = document.createElement("a"); x.href = u; x.download = `vellor-log-archive-${J.str(day()).replace(/\//g, "-")}.json`; x.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); toast(`${fa(r.n)} ورودی بایگانی شد`); }
+      logView(); break; }
+    case "histback": { const [c, rid, eid] = [b.dataset.c, b.dataset.r, b.dataset.e], h = DB.history(c, rid).find(x => x.e.id === eid);
+      if (!h || !h.before || DB.get(c, rid)) return toast("این مورد الان وجود دارد", 1);
+      if (conf("این مورد دوباره برگردد؟ (در تاریخچه به‌عنوان «ساخته شد» ثبت می‌شود)")) { DB.save(c, { ...h.before, id: rid }); toast("برگشت"); histView(c, rid); } break; }
     case "newdoc": newDocSheet(); break;
     case "syncinfo": go("#/sync"); break;
     case "localonly": lsSet("vellor.local", "1"); render(); break;
@@ -1394,6 +1406,93 @@ document.addEventListener("click", async e => {
 });
 
 // ---------- router ----------
+// ---------- change log (FI phase A, owner «تایید» 2026-12-09): who changed what and when, read-only, managers only ----------
+const LCOL = { invoices: "فاکتور", parties: "طرف‌حساب", products: "کالا", expenses: "هزینه", prices: "قیمت", users: "کاربر", settings: "تنظیمات", payments: "پرداخت (قدیمی)" };
+const LACT = { n: "ساخته شد", e: "ویرایش شد", d: "حذف شد" };
+const LSET = { shop: "مشخصات و پیش‌فرض‌های مغازه", accounts: "حساب‌های پول", xfers: "انتقال بین حساب‌ها", hold: "مانده‌ی اول آبشده و ارز", print: "تنظیمات چاپ" };
+const LF = { no: "شماره", day: "تاریخ", time: "ساعت", due: "سررسید", partyId: "طرف‌حساب", price: "قیمت هر گرم", tax: "مالیات ٪", kind: "نوع", doc: "نوع سند", seller: "ثبت‌کننده", by: "سازنده", editedBy: "آخرین ویرایش",
+  discount: "تخفیف ریالی", discG: "تخفیف گرمی", note: "یادداشت", deliv: "تحویل", items: "ردیف‌های کالا", pays: "ردیف‌های پول", buys: "خرید طلای کهنه", melt: "آبشده", misc: "متفرقه", trade: "خرید و فروش طلا", fx: "ارز و سکه",
+  name: "نام", phone: "تلفن", nid: "کد ملی", address: "نشانی", idPhoto: "عکس کارت ملی", openR: "مانده‌ی ریالی اول", openG: "مانده‌ی گرمی اول", openFx: "مانده‌ی ارز اول", vip: "VIP", type: "نوع",
+  amount: "مبلغ", cat: "دسته", acct: "حساب", gram: "قیمت هر گرم", code: "کد", variants: "مدل‌ها", wage: "اجرت ٪", profit: "سود ٪", costWage: "اجرت خرید ٪", wageRial: "اجرت ریالی", costRial: "اجرت خرید ریالی",
+  minQty: "حد سفارش", photo: "عکس", wt: "نوع اجرت", list: "فهرست", role: "نقش", off: "غیرفعال", rq: "سؤال‌های فراموشی رمز", c: "زمان ساخت" };
+const whoName = id => { const u = id && DB.rawGet("users", id); return u ? (u.name || (u.was || {}).name || "—") : "—"; };
+const tStr = t => { const d = new Date(t); return `${dstr(J.dayOf(d))} · ${faDigits(String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"))}`; };
+function recTitle(c, id, rec) {
+  const raw = DB.rawGet(c, id), r = rec || DB.get(c, id) || (raw && raw.was) || {};
+  if (c === "invoices") return `فاکتور ${faDigits(r.no || "")} · ${esc(partyName(r.partyId))}`;
+  if (c === "parties" || c === "users") return esc(r.name || "—");
+  if (c === "products") return esc(faDigits(`${r.code || ""} ${r.name || ""}`.trim()) || "—");
+  if (c === "expenses") return `${esc(XCAT[r.cat] || r.cat || "هزینه")} · ${fa(r.amount)} ریال`;
+  if (c === "prices") return `${r.day ? dstr(r.day) : ""} · ${fa(r.gram)} ریال`;
+  if (c === "settings") return esc(LSET[id] || id);
+  return esc(id);
+}
+function lval(k, v) {
+  if (v === undefined || v === null || v === "") return "—";
+  if (Array.isArray(v)) return `${fa(v.length)} ردیف`;
+  if (typeof v === "object") return esc(Object.entries(v).map(([a, b]) => `${FX[a] ? fxName(a) : a}: ${typeof b === "object" ? "…" : b}`).join("، ")).slice(0, 120) || "—";
+  if (k === "partyId") return esc(partyName(v));
+  if (k === "day" && typeof v === "number") return dstr(v);
+  if (k === "by" || k === "editedBy") return esc(whoName(v));
+  if (k === "c" && typeof v === "number") return tStr(v);
+  if (typeof v === "boolean") return v ? "بله" : "خیر";
+  if (typeof v === "number") return fa(v, 3);
+  return esc(faDigits(String(v))).slice(0, 160);
+}
+const lsame = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const changedKeys = (a, b) => [...new Set(Object.keys(a || {}).concat(Object.keys(b || {})))].filter(k => k !== "u" && k !== "id" && !lsame((a || {})[k], (b || {})[k]));
+const invEff = v => { try { const i = invCalc(v); return effectHTML({ r: i.r, g: i.g, fx: i.fxd }); } catch { return "—"; } };
+function stepHTML(c, h) {
+  const { e, before, after } = h, head = `<div class="kv"><span>${LACT[e.act]}${e.k === "restore" ? " (از فایل پشتیبان)" : ""} · ${esc(whoName(e.by))}</span><b>${tStr(e.at)}</b></div>`;
+  let body = "";
+  if (e.act === "e") { const keys = changedKeys(before, after);
+    body = `<div class="tscroll"><table class="items app"><thead><tr><th>بخش</th><th>قبل</th><th>بعد</th></tr></thead><tbody>${keys.map(k => `<tr><td>${esc(LF[k] || k)}</td><td>${lval(k, before && before[k])}</td><td>${lval(k, after && after[k])}</td></tr>`).join("")}</tbody></table></div>`; }
+  if (c === "invoices") body += `<div class="kv"><span>اثر فاکتور</span><b>${e.act === "n" ? invEff(after || {}) : e.act === "d" ? `${invEff(before)} <small>(حذف شد)</small>` : `${invEff(before)} ← قبل<br>${invEff(after)} ← بعد`}</b></div>`;
+  if (e.act === "d" && before && !DB.get(c, e.rid)) body += `<div class="actions"><button class="btn sm" data-act="histback" data-c="${c}" data-r="${esc(e.rid)}" data-e="${esc(e.id)}">برگرداندن</button></div>`;
+  return `<section class="card">${head}${body}</section>`;
+}
+function histView(c, id) {
+  if (!LCOL[c]) return go("#/log");
+  const H = DB.history(c, id), I = DB.logInfo();
+  shell(`تاریخچه · ${LCOL[c]}`, `<section class="card"><h2>${recTitle(c, id)}</h2><p class="note">هر ویرایش و حذف با نام کاربر و زمانش. این صفحه فقط خواندنی است و چیزی را عوض نمی‌کند.${I.n ? ` تاریخچه از ${tStr(I.start)} ثبت می‌شود.` : ""}</p></section>
+    ${H.length ? H.map(h => stepHTML(c, h)).join("") : `<p class="empty">از وقتی تاریخچه ثبت می‌شود، این مورد تغییری نکرده.</p>`}`, { back: 1 });
+}
+// the end of a day (Iran has no daylight saving since 2022, so whole days from today's midnight are exact)
+const dayEndMs = d => new Date(new Date().setHours(23, 59, 59, 999)).getTime() + (d - day()) * 864e5;
+function asOfHTML(d) {
+  const T = dayEndMs(d), snap = DB.asOf(T), I = DB.logInfo(), then = { invoices: snap.invoices, payments: snap.payments, prices: snap.prices, expenses: snap.expenses };
+  const [ms] = J.monthRange(d), A = report(then, ms, d), B = report(st(), ms, d);
+  const row = (t, a, b, f) => `<tr class="${f(a) === f(b) ? "" : "diff"}"><td>${t}</td><td>${f(a)}</td><td>${f(b)}</td></tr>`, R = v => fa(v), G = v => gr(v);
+  const sumBal = (inv, pay, parties) => parties.reduce((o, p) => { const b = balance(p.id, inv, pay, p); if (b.r > 0) o.dr += b.r; else o.cr -= b.r; if (b.g > 0) o.dg += b.g; else o.cg -= b.g; return o; }, { dr: 0, cr: 0, dg: 0, cg: 0 });
+  const upTo = L => L.filter(x => x.day <= d), bt = sumBal(snap.invoices, snap.payments, snap.parties), bn = sumBal(upTo(DB.all("invoices")), upTo(DB.all("payments")), DB.all("parties"));
+  const moved = snap.parties.concat(DB.all("parties").filter(p => !snap.parties.some(q => q.id === p.id))).map(p => {
+    const P0 = snap.parties.find(q => q.id === p.id), P1 = DB.get("parties", p.id), a = P0 ? balance(p.id, snap.invoices, snap.payments, P0) : { r: 0, g: 0 }, b = P1 ? balance(p.id, upTo(DB.all("invoices")), upTo(DB.all("payments")), P1) : { r: 0, g: 0 };
+    return { p: P1 || P0, a, b }; }).filter(x => Math.abs(x.a.r - x.b.r) >= 1 || Math.abs(x.a.g - x.b.g) >= 0.0005);
+  return `<section class="card"><h2>گزارش ${dstr(d)} همان‌طور که آن روز ثبت بود</h2>
+    ${!I.n || T < I.start ? `<p class="note">تاریخچه ${I.n ? `از ${tStr(I.start)}` : "هنوز"} شروع شده؛ تغییرهای پیش از آن ثبت نشده، پس برای پیش از آن همین داده‌ی امروز نشان داده می‌شود.</p>` : ""}
+    ${I.archived && T < I.archived ? `<p class="note">ورودی‌های پیش از ${tStr(I.archived)} بایگانی شده‌اند؛ برای دقیق شدن، فایل بایگانی را از «همگام‌سازی و پشتیبان» برگردانید.</p>` : ""}
+    <p class="note">ستون اول: داده‌ها آخر آن روز. ستون دوم: داده‌های امروز برای همان روزها. ردیف رنگی یعنی بعداً چیزی در آن بازه عوض شده.</p>
+    <div class="tscroll"><table class="items app asof"><thead><tr><th>از ${dstr(ms)} تا ${dstr(d)}</th><th>آن روز</th><th>امروز</th></tr></thead><tbody>
+    ${row("تعداد فاکتور", A.n, B.n, R)}${row("فروش ریالی", A.saleR, B.saleR, R)}${row("سود فروش ریالی", A.marginR, B.marginR, R)}${row("سود فروش گرمی", A.marginG, B.marginG, G)}
+    ${row("هزینه‌ها", A.expR, B.expR, R)}${row("سود و زیان ریالی", A.pl.r, B.pl.r, R)}${row("سود و زیان گرمی", A.pl.g, B.pl.g, G)}
+    ${row("طلب از دیگران (ریال)", bt.dr, bn.dr, R)}${row("بدهی به دیگران (ریال)", bt.cr, bn.cr, R)}${row("طلب از دیگران (گرم)", g3(bt.dg), g3(bn.dg), G)}${row("بدهی به دیگران (گرم)", g3(bt.cg), g3(bn.cg), G)}</tbody></table></div>
+    ${moved.length ? `<h2>مانده‌هایی که بعداً عوض شده</h2><div class="list">${moved.map(x => `<a class="row" href="#/hist/parties/${x.p.id}"><span class="t">${esc(x.p.name || "—")}</span><span class="s">آن روز: ${effectHTML({ ...x.a, fx: {} })} · امروز: ${effectHTML({ ...x.b, fx: {} })}</span></a>`).join("")}</div>` : `<p class="note">مانده‌ی هیچ طرف‌حسابی برای آن روز بعداً عوض نشده.</p>`}</section>`;
+}
+function logView() {
+  const I = DB.logInfo(), c = S.logc || "all", n = S.logn || 100, L = DB.logEntries().filter(e => c === "all" || e.col === c);
+  shell("تاریخچه‌ی تغییرات", `<section class="card"><p class="note">هر ساختن، ویرایش و حذف، با نام کاربر و زمان. فقط مدیر می‌بیند؛ چیزی را عوض نمی‌کند.</p>
+      <div class="kv"><span>ورودی‌ها</span><b>${fa(I.n)}${I.n ? ` · از ${tStr(I.start)}` : ""}</b></div><div class="kv"><span>حجم</span><b>${fa(Math.ceil(I.bytes / 1024))} کیلوبایت</b></div>
+      ${I.archived ? `<div class="kv"><span>بایگانی‌شده</span><b>پیش از ${tStr(I.archived)}</b></div>` : ""}
+      <div class="actions"><button class="btn sm ghost" data-act="logarch">بایگانی ورودی‌های قدیمی‌تر از یک سال</button></div></section>
+    <form id="asof" class="card"><h2>گزارش یک روز گذشته، همان‌طور که آن روز بود</h2><div class="grid">${field("تاریخ", "date", S.asof ? J.str(S.asof) : J.str(day() - 1), { num: 1 })}</div><button class="btn pri wide">ساختن</button></form>
+    ${S.asof ? asOfHTML(S.asof) : ""}
+    <div class="seg wide">${[["all", "همه"], ...Object.entries(LCOL)].map(([k, t]) => `<button data-act="logc" data-k="${k}" class="${c === k ? "on" : ""}">${t}</button>`).join("")}</div>
+    <section class="card">${L.length ? `<div class="list">${L.slice(0, n).map(e => `<a class="row" href="#/hist/${e.col}/${esc(e.rid)}"><span class="t">${recTitle(e.col, e.rid)}<em class="tag">${LCOL[e.col] || e.col}</em></span>
+      <span class="s">${LACT[e.act]}${e.k === "restore" ? " (پشتیبان)" : ""} · ${esc(whoName(e.by))} · ${tStr(e.at)}</span></a>`).join("")}</div>
+      ${L.length > n ? `<button class="btn wide" data-act="logmore">بیشتر</button>` : ""}` : `<p class="empty">هنوز تغییری ثبت نشده.</p>`}</section>`);
+  $("#asof").onsubmit = e => { e.preventDefault(); const d = J.parse(e.target.date.value); if (!d) return toast("تاریخ را مثل ۱۴۰۵/۰۹/۱۸ بنویسید", 1); if (d > day()) return toast("تاریخ گذشته را بنویسید", 1); S.asof = d; logView(); };
+}
+
 export function render() {
   const h = location.hash || "#/";
   if (h.startsWith("#join=")) { const k = decodeURIComponent(h.slice(6)); history.replaceState(null, "", location.pathname); main().innerHTML = `<div class="gate"><p class="note">در حال اتصال…</p></div>`;
@@ -1425,6 +1524,8 @@ export function render() {
     case "settings": return R(settingsView, 1);
     case "users": return R(usersView, 1);
     case "sync": return syncView();
+    case "log": return R(logView, 1);
+    case "hist": return R(() => histView(seg[1], seg[2]), 1);
     case "market": return seg[1] ? marketItem(seg[1]) : marketView();
     case "melt": return meltView();
     case "more": return moreView();

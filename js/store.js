@@ -5,7 +5,7 @@
 // Photos (ID cards, products) are separate files under photos/ in the same repo.
 
 const CFG = { owner: "LEON-Gold", repo: "vellor-data", branch: "main", file: "db.json" };
-export const COLS = ["parties", "invoices", "payments", "products", "expenses", "prices", "users", "settings", "orders"];
+export const COLS = ["parties", "invoices", "payments", "products", "expenses", "prices", "users", "settings", "orders", "log"];
 const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
 // tests point this at a stand-in for GitHub
@@ -49,12 +49,82 @@ export const subscribe = f => (subs.add(f), () => subs.delete(f));
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 export const get = (col, id) => { const r = data[col][id]; return r && !r.del ? r : null; };
 export const all = col => Object.values(data[col]).filter(r => !r.del);
+/** a record even when deleted (its tombstone keeps the last content in `was`), for the change log's names */
+export const rawGet = (col, id) => data[col][id] || null;
 export const count = () => COLS.reduce((n, c) => n + all(c).length, 0);
 export function save(col, rec) {
   const r = { ...rec, id: rec.id || newId(), u: Math.max(Date.now(), ((data[col][rec.id] || {}).u || 0) + 1) };
+  logChange(col, data[col][r.id], r);
   data[col][r.id] = r; pending.add(col + "/" + r.id); persist(); emit("data"); soonPush(); return r;
 }
-export function remove(col, id) { const r = data[col][id]; if (!r) return; save(col, { id, del: true }); }
+/** a deleted record keeps its last content in `was` (FI phase A, 2026-12-09), so nothing is lost; screens still skip it */
+export function remove(col, id) { const r = data[col][id]; if (!r || r.del) return; save(col, { id, del: true, was: strip(col, r) }); }
+
+// ---------- change log (FI phase A, owner «تایید» 2026-12-09) ----------
+/* Append-only: every save or delete of a business record adds one entry to the `log` collection, which syncs, merges and
+   goes into the backup file like every other collection. Entries are never edited; old ones are only archived (moved to a
+   file, a tiny tombstone stays) so the log never slows the app.
+     { id, at (ms, = the record's new u), col, rid, act: n new | e edit | d delete, by (signed-in user id),
+       prev: the whole record before the change (null when new), k: "restore" when a backup file brought it }
+   A whole earlier copy (not a difference) keeps every step correct even when two devices changed the same record at once.
+   Going back from today's records through the entries gives any record, or the whole data, as it was at any moment.
+   Secrets (PIN and answer hashes) are never copied into the log, and the sealed device keys are not logged at all. */
+const LOGGED = new Set(["parties", "invoices", "payments", "products", "expenses", "prices", "users", "settings"]);
+const SECRET = { users: ["salt", "pin", "rsalt", "ra"] };
+const UNLOGGED = { settings: new Set(["keys", "logmeta"]) };
+let who = () => "";
+/** the app tells the store who is signed in, for the log */
+export const setWho = f => { who = typeof f === "function" ? f : () => ""; };
+// a copy for the log: the record exactly as it was (with its id and `u`, when that version was saved), minus any secret
+function strip(col, r) { if (!r || r.del) return null; const o = { ...r }; for (const k of SECRET[col] || []) delete o[k]; return o; }
+const noU = r => { const o = { ...r }; delete o.u; delete o.id; return o; };
+const stable = v => JSON.stringify(v, (k, x) => x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map(j => [j, x[j]])) : x);
+function logChange(col, prev, next, kind) {
+  if (!LOGGED.has(col) || (UNLOGGED[col] && UNLOGGED[col].has(next.id))) return;
+  const B = strip(col, prev), A = strip(col, next);
+  if (!B && !A) return;
+  if (B && A && stable(noU(B)) === stable(noU(A))) return; // saved again without a change: nothing to log
+  const e = { id: "L" + newId(), at: next.u, col, rid: next.id, act: !B ? "n" : !A ? "d" : "e", by: who() || "", prev: B };
+  if (kind) e.k = kind;
+  data.log[e.id] = { ...e, u: next.u }; pending.add("log/" + e.id);
+}
+const liveLog = () => Object.values(data.log).filter(e => !e.del);
+const newest = (a, b) => b.at - a.at || (b.id < a.id ? -1 : 1);
+/** every logged step of one record, newest first, each with the record before and after it */
+export function history(col, id) {
+  const L = liveLog().filter(e => e.col === col && e.rid === id).sort(newest);
+  let cur = strip(col, data[col][id]) || null; const out = [];
+  for (const e of L) { out.push({ e, before: e.prev, after: cur }); cur = e.prev; }
+  return out;
+}
+/** the whole data as it was at moment T (ms): today's records with every later step taken back. Steps from before the log
+ *  began are not known, so a moment before logStart() is only as good as what was never changed since. */
+export function asOf(T) {
+  const first = {}; // the earliest step after T of each record holds the record as it was at T
+  for (const e of liveLog()) if (e.at > T) { const k = e.col + "/" + e.rid, f = first[k]; if (!f || e.at < f.at || (e.at === f.at && e.id < f.id)) first[k] = e; }
+  const out = {};
+  for (const c of COLS) { if (c === "log") continue; const L = [];
+    for (const [id, r] of Object.entries(data[c])) { const e = first[c + "/" + id];
+      if (!e) { if (!r.del) L.push(r); } else if (e.prev) L.push({ u: e.at - 1, ...e.prev, id }); }
+    out[c] = L; }
+  return out;
+}
+/** the log's size and reach: entries, first moment, archived-before mark, bytes */
+export function logInfo() {
+  const L = liveLog(), meta = (data.settings.logmeta && !data.settings.logmeta.del && data.settings.logmeta) || {};
+  return { n: L.length, start: L.reduce((m, e) => Math.min(m, e.at), Infinity), archived: meta.before || 0, bytes: JSON.stringify(data.log).length };
+}
+export const logEntries = () => liveLog().sort(newest);
+/** moves entries older than T into a backup-shaped file (it can be brought back with the normal restore) and leaves tombstones */
+export function archiveLog(T) {
+  const old = liveLog().filter(e => e.at < T); if (!old.length) return null;
+  const file = new Blob([JSON.stringify({ app: "vellor", v: 1, at: new Date().toISOString(), kind: "log-archive", before: T, data: { log: Object.fromEntries(old.map(e => [e.id, e])) }, photos: {} })], { type: "application/json" });
+  const now = Date.now();
+  for (const e of old) { data.log[e.id] = { id: e.id, del: true, u: Math.max(now, (e.u || 0) + 1) }; pending.add("log/" + e.id); }
+  const m = data.settings.logmeta, u = Math.max(now, ((m && m.u) || 0) + 1);
+  data.settings.logmeta = { id: "logmeta", before: Math.max(T, (m && !m.del && m.before) || 0), u }; pending.add("settings/logmeta");
+  persist(); emit("data"); soonPush(); return { file, n: old.length };
+}
 
 // ---------- photos ----------
 export async function shrink(file, max = 1600) {
@@ -98,11 +168,12 @@ async function fetchRemote(force) {
   return JSON.parse(fromB64(c));
 }
 // the newer copy of each record wins; a record changed here and not yet sent stays unless the other copy is newer still
-function merge(doc) {
+// a backup file being restored (logIt) is logged as a step of its own; another device's copy is not (it logged its own steps)
+function merge(doc, logIt) {
   let changed = false;
   for (const c of COLS) for (const [id, rr] of Object.entries(doc[c] || {})) {
     const l = data[c][id];
-    if (!l || (rr.u || 0) > (l.u || 0)) { data[c][id] = rr; pending.delete(c + "/" + id); changed = true; }
+    if (!l || (rr.u || 0) > (l.u || 0)) { if (logIt && c !== "log") logChange(c, l, { ...rr, id }, "restore"); data[c][id] = rr; pending.delete(c + "/" + id); changed = true; }
   }
   if (changed) { persist(); emit("data"); }
 }
@@ -169,7 +240,7 @@ export async function exportAll() {
 }
 export async function importAll(file) {
   const j = JSON.parse(await file.text()); if (j.app !== "vellor" || !j.data) throw err(0, "not a Vellor backup");
-  merge(Object.fromEntries(COLS.map(c => [c, Object.fromEntries(Object.entries(j.data[c] || {}).map(([id, r]) => [id, { ...r, u: Math.max(r.u || 0, Date.now()) }]))])));
+  merge(Object.fromEntries(COLS.map(c => [c, Object.fromEntries(Object.entries(j.data[c] || {}).map(([id, r]) => [id, { ...r, u: Math.max(r.u || 0, Date.now(), ((data[c] || {})[id] || {}).u + 1 || 0) }]))])), true);
   for (const c of COLS) for (const id of Object.keys(j.data[c] || {})) pending.add(c + "/" + id);
   for (const [id, b64] of Object.entries(j.photos || {})) { const b = await (await fetch("data:image/jpeg;base64," + b64)).blob(); await tx("photos", "readwrite", s => s.put(b, id)); pendingPhotos.add(id); }
   await persistNow(); emit("data"); soonPush();
