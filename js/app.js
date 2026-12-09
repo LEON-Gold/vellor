@@ -1441,12 +1441,44 @@ function lval(k, v) {
 }
 const lsame = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const changedKeys = (a, b) => [...new Set(Object.keys(a || {}).concat(Object.keys(b || {})))].filter(k => k !== "u" && k !== "id" && !lsame((a || {})[k], (b || {})[k]));
+// rows inside an invoice (goods, money, melt…): which row and which part of it changed, not just «۱ ردیف → ۱ ردیف»
+const RF = { weight: "وزن", karat: "عیار", qty: "تعداد", wage: "اجرت ٪", profit: "سود ٪", costWage: "اجرت خرید ٪", wageRial: "اجرت ریالی", costRial: "اجرت خرید ریالی", wt: "نوع اجرت",
+  desc: "شرح", code: "کد", size: "سایز", dir: "جهت", mode: "ریالی/گرمی", ret: "مرجوعی", amount: "مبلغ", method: "روش", acct: "حساب", dep: "واریز به", rcpt: "رسید", n: "تعداد", cur: "ارز یا سکه",
+  price: "قیمت", purity: "عیار", type: "نوع", unit: "واحد", basis: "مبنا", amt: "مبلغ", note: "یادداشت", productId: "کالا", variantId: "مدل", labName: "آزمایشگاه", u: "سکه", grp: "گروه" };
+const RDIR = { in: "ورود", out: "خروج" }, RMODE = { r: "ریالی", g: "گرمی" };
+function rval(k, v) {
+  if (v === undefined || v === null || v === "") return "—";
+  if (k === "weight") return `${gr(+v)} گرم`;
+  if (k === "amount" || k === "amt" || k === "wageRial" || k === "costRial" || k === "price") return `${fa(+v)} ریال`;
+  if (k === "dir") return RDIR[v] || esc(v);
+  if (k === "mode" || k === "wt") return RMODE[v] || esc(v);
+  if (k === "method") return esc(PAYX[v] || v);
+  if (k === "cur" || k === "u") return esc(fxName(v));
+  if (k === "ret") return v ? "بله" : "خیر";
+  if (k === "productId") { const p = DB.get("products", v) || (DB.rawGet("products", v) || {}).was; return esc(p ? `${faDigits(p.code || "")} ${p.name || ""}`.trim() : "—"); }
+  if (k === "acct" || k === "dep") return esc((accts().find(a => a.id === v) || {}).name || v);
+  if (typeof v === "object") return "…";
+  return typeof v === "number" ? fa(v, 3) : esc(faDigits(String(v)));
+}
+const rowSum = r => esc([r.desc || r.code, r.weight ? `${gr(+r.weight)} گرم` : "", r.amount ? `${fa(+r.amount)} ریال` : "", r.n ? `${fa(+r.n)} ${fxName(r.cur || r.u || "")}` : ""].filter(Boolean).join(" · ")) || "—";
+const dline = (label, a, b) => `<div class="hd"><span>${label}</span><b><s>${a}</s> ← ${b}</b></div>`;
+function diffLines(k, a, b) {
+  const name = esc(LF[k] || k);
+  if (!Array.isArray(a) && !Array.isArray(b)) return [dline(name, lval(k, a), lval(k, b))];
+  const A = a || [], B = b || [], out = [];
+  for (let i = 0; i < Math.max(A.length, B.length); i++) {
+    const x = A[i], y = B[i], at = `${name} · ردیف ${fa(i + 1)}`;
+    if (!x) { out.push(`<div class="hd"><span>${at}</span><b>افزوده شد: ${rowSum(y)}</b></div>`); continue; }
+    if (!y) { out.push(`<div class="hd"><span>${at}</span><b>برداشته شد: ${rowSum(x)}</b></div>`); continue; }
+    for (const f of [...new Set(Object.keys(x).concat(Object.keys(y)))].filter(f => !lsame(x[f], y[f]))) out.push(dline(`${at} · ${esc(RF[f] || f)}`, rval(f, x[f]), rval(f, y[f])));
+  }
+  return out.length ? out : [dline(name, lval(k, a), lval(k, b))];
+}
 const invEff = v => { try { const i = invCalc(v); return effectHTML({ r: i.r, g: i.g, fx: i.fxd }); } catch { return "—"; } };
 function stepHTML(c, h) {
   const { e, before, after } = h, head = `<div class="kv"><span>${LACT[e.act]}${e.k === "restore" ? " (از فایل پشتیبان)" : ""} · ${esc(whoName(e.by))}</span><b>${tStr(e.at)}</b></div>`;
   let body = "";
-  if (e.act === "e") { const keys = changedKeys(before, after);
-    body = `<div class="tscroll"><table class="items app"><thead><tr><th>بخش</th><th>قبل</th><th>بعد</th></tr></thead><tbody>${keys.map(k => `<tr><td>${esc(LF[k] || k)}</td><td>${lval(k, before && before[k])}</td><td>${lval(k, after && after[k])}</td></tr>`).join("")}</tbody></table></div>`; }
+  if (e.act === "e") body = `<div class="hdiff">${changedKeys(before, after).flatMap(k => diffLines(k, before && before[k], after && after[k])).join("")}</div>`;
   if (c === "invoices") body += `<div class="kv"><span>اثر فاکتور</span><b>${e.act === "n" ? invEff(after || {}) : e.act === "d" ? `${invEff(before)} <small>(حذف شد)</small>` : `${invEff(before)} ← قبل<br>${invEff(after)} ← بعد`}</b></div>`;
   if (e.act === "d" && before && !DB.get(c, e.rid)) body += `<div class="actions"><button class="btn sm" data-act="histback" data-c="${c}" data-r="${esc(e.rid)}" data-e="${esc(e.id)}">برگرداندن</button></div>`;
   return `<section class="card">${head}${body}</section>`;
@@ -1503,7 +1535,8 @@ export function render() {
   if (!me()) return loginView();
   movePayments(); autoBackup();
   const [path, qs] = h.slice(1).split("?"), P = new URLSearchParams(qs || ""), seg = path.split("/").filter(Boolean);
-  const owner = isOwner(), R = (fn, own) => own && !owner ? homeView() : fn();
+  // a seller sent to a managers-only page sees home, and the address says so too (FI A, 2026-12-09)
+  const owner = isOwner(), R = (fn, own) => own && !owner ? (history.replaceState(null, "", location.pathname + location.search + "#/"), homeView()) : fn();
   document.body.classList.toggle("printing", seg[0] === "print");
   switch (seg[0]) {
     case undefined: return homeView();
