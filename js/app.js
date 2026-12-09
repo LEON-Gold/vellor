@@ -5,6 +5,7 @@ import * as FI from "./fi.js?v=1";
 import * as FC from "./fi-c.js?v=1";
 import * as FD from "./fi-d.js?v=1";
 import * as FE from "./fi-e.js?v=1";
+import { HELP, helpKey } from "./help.js?v=1";
 import { num, digits, fa, gr, r0, g3, faDigits, lab, MITHQAL, pctOk, FX, fxName, fxFmt, itemCalc, buyCalc, meltCalc, tradeCalc, invCalc, normalize, addBal, balance, priceOn, period, report, stock, holdings, nidOk, cardOk, latin, tillCalc } from "./calc.js?v=25";
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -75,7 +76,14 @@ const NAV = [["#/", "خانه", "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 
   ["#/till", "صندوق و حساب‌ها", "M3 6h18v13H3zM3 10h18M7 15h3M15 15h2", 1, "d"], ["#/expenses", "هزینه‌های مغازه", "M3 7h18v12H3zM3 11h18M16 15h2", 1, "d"], ["#/prices", "تعیین قیمت", "M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6", 1, "d"],
   ["#/users", "پنل مدیر", "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z", 1, "d"], ["#/settings", "تنظیمات چاپ", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z", 1, "d"],
   ["#/fi/home", "داشبورد مدیر", "M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 4v3h6V4z", 1, "d"], ["#/fi/audit", "هشدارها", "M12 4l9 16H3zM12 10v4M12 17v.5", 1, "d"], ["#/fi", "تحلیل مالی", "M4 20h16M7 16v-4M12 16V8M17 16v-7", 1, "d"], ["#/fi/profit", "سود و نقدینگی", "M4 17l5-5 4 4 7-8M15 8h5v5", 1, "d sub"], ["#/metal", "گردش طلا و انبارگردانی", "M4 18h16M6 18l2-6h8l2 6M9 12l1.5-5h3L15 12", 1, "d"], ["#/log", "تاریخچه‌ی تغییرات", "M12 7v5l3 2M3.5 12a8.5 8.5 0 1 0 2.5-6M3 4v4h4", 1, "d"],
-  ["#/sync", "همگام‌سازی و پشتیبان", "M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3M20 4v4h-4M4 20v-4h4", 0, "d"], ["#/more", "بیشتر", "M4 6h16M4 12h16M4 18h16", 0, "m"]];
+  ["#/sync", "همگام‌سازی و پشتیبان", "M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3M20 4v4h-4M4 20v-4h4", 0, "d"], ["#/cats", "دسته‌های کالا", "M4 4h7l9 9-7 7-9-9zM8 8h.01", 1, "d"],
+  ["#/help", "راهنما", "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.01", 0, "d"], ["#/more", "بیشتر", "M4 6h16M4 12h16M4 18h16", 0, "m"]];
+/* the menu in groups (owner 2026-12-09: «همه بخش‌ها رو مرتب کن»): the 1366 side menu and the 390 «بیشتر» list use the same
+   groups in the same order; the 390 bottom bar keeps its four places (items without "d"). Owner-only items stay hidden from sellers. */
+const NAVG = [["کار روزانه", ["#/", "#/invoices", "#/parties"]], ["کالا و طلا", ["#/products", "#/cats", "#/prices", "#/market", "#/melt", "#/metal"]],
+  ["پول", ["#/till", "#/expenses", "#/report"]], ["مدیر", ["#/fi/home", "#/fi/audit", "#/fi", "#/fi/profit", "#/log", "#/users"]], ["تنظیمات و راهنما", ["#/settings", "#/sync", "#/help"]]];
+const navItem = href => NAV.find(n => n[0] === href), navSeen = n => n && (!n[3] || isOwner());
+const MORE_T = { "#/users": "پنل مدیر: کاربران و دستگاه‌ها", "#/products": "موجودی" };
 const PAYX = { ...PAY, disc: "تخفیف ریالی", pl: "سود و زیان انباشته" };
 const SYNC = { ok: "همگام", sync: "در حال همگام‌سازی", offline: "بدون اینترنت", error: "خطا", auth: "کلید نامعتبر", local: "فقط این دستگاه" };
 const DOT = { ok: "ok", sync: "busy", offline: "warn", error: "bad", auth: "bad", local: "off" };
@@ -90,10 +98,11 @@ function shell(title, body, o = {}) {
   const on = href => href === "#/" ? h === "#/" || h === "" : (h.startsWith(href) && !(href === "#/fi" && /^#\/fi\/(profit|home|audit|who|sales)/.test(h))) || (href === "#/invoices" && h.startsWith("#/inv/")) || (href === "#/parties" && h.startsWith("#/party/")) || (href === "#/payments" && h.startsWith("#/pay/")) || (href === "#/products" && h.startsWith("#/product/")) || (href === "#/expenses" && h.startsWith("#/expense/")) || (href === "#/fi/home" && /^#\/fi\/(who|sales)/.test(h));
   main().innerHTML = `<nav class="side${o.noNav ? " nonav" : ""}" aria-label="بخش‌ها"><div class="sbrand">${emblem("sm")}<div><b>VELOR GOLD</b><span>${esc(shop().name || "گالری ولور")}</span></div></div>
       <button class="btn pri snew" data-act="newdoc">+ سند جدید</button>
-      ${NAV.filter(n => !n[3] || isOwner()).map(([href, t, d, , w]) => `<a href="${href}" class="${w}${on(href) ? " on" : ""}"${on(href) ? ' aria-current="page"' : ""}><svg viewBox="0 0 24 24"><path d="${d}"/></svg><span>${t}</span></a>`).join("")}
+      <div class="snav">${NAVG.concat([["", ["#/more"]]]).map(([g, L]) => { const V = L.map(navItem).filter(navSeen); return (V.length && g ? `<span class="sgrp d">${g}</span>` : "")
+        + V.map(([href, t, d, , w]) => `<a href="${href}" class="${w}${on(href) ? " on" : ""}"${on(href) ? ' aria-current="page"' : ""}><svg viewBox="0 0 24 24"><path d="${d}"/></svg><span>${t}</span></a>`).join(""); }).join("")}</div>
       <div class="sfoot"><span>${esc(u.name || "")} · ${u.role === "owner" ? "مدیر" : "فروشنده"}</span><button class="lnk" data-act="logout">خروج</button></div></nav>
     <div class="page"><header class="top"><div class="ttl">${o.back ? `<button class="ic back" data-act="back" aria-label="بازگشت"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>` : `<span class="mark m" aria-hidden="true">${emblem("sm")}</span>`}<div><h1>${esc(title)}</h1>${o.sub ? `<p>${o.sub}</p>` : ""}</div></div>
-      <div class="tacts"><button class="ic thm" data-act="theme" aria-label="حالت روشن یا تیره"><svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="sun" viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+      <div class="tacts">${(k => k ? `<button class="ic hbtn" data-act="help" data-k="${k}" aria-label="راهنمای این صفحه" title="راهنما">؟</button>` : "")(pageHelp(h))}<button class="ic thm" data-act="theme" aria-label="حالت روشن یا تیره"><svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="sun" viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
       <button class="sync ${DOT[i.status]}" data-act="syncinfo" aria-label="همگام‌سازی: ${SYNC[i.status]}"><i></i><span>${SYNC[i.status]}</span></button></div></header>
     <div class="body${animate ? " enter" : ""}${o.wide ? " wide" : ""}">${body}</div></div>
     ${o.noNav ? "" : `<button class="fab" data-act="newdoc" aria-label="سند جدید"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>`}`;
@@ -1186,10 +1195,11 @@ function chart(el, P, k, intraday) {
 
 // ---------- more, settings, users ----------
 function moreView() {
-  const items = [["#/fi/home", "داشبورد مدیر", 1], ["#/fi/audit", "هشدارها", 1], ["#/fi", "تحلیل مالی", 1], ["#/fi/profit", "سود و نقدینگی", 1], ["#/log", "تاریخچه‌ی تغییرات", 1], ["#/market", "بازار"], ["#/melt", "خرید و فروش آبشده"], ["#/products", "موجودی"], ["#/till", "صندوق و حساب‌ها", 1], ["#/cats", "دسته‌های کالا", 1], ["#/prices", "تعیین قیمت", 1], ["#/expenses", "هزینه‌های مغازه", 1], ["#/settings", "تنظیمات چاپ", 1], ["#/users", "پنل مدیر: کاربران و دستگاه‌ها", 1], ["#/sync", "همگام‌سازی و پشتیبان"]];
-  if (isOwner()) items.splice(4, 0, ["#/metal", "گردش طلا و انبارگردانی", 1]); // FI C
-  shell("بیشتر", `<div class="list">${items.filter(x => !x[2] || isOwner()).map(([h, t]) => `<a class="row" href="${h}"><span class="t">${t}</span></a>`).join("")}
-    <button class="row" data-act="logout"><span class="t">خروج (${esc(me().name)})</span></button><button class="row" data-act="theme"><span class="t">حالت روشن / تیره</span></button></div>`);
+  // the same groups as the side menu; what the bottom bar already shows (home, invoices, parties, report) is not repeated
+  const G = NAVG.map(([g, L]) => [g, L.map(navItem).filter(n => navSeen(n) && /\bd\b/.test(n[4]) && n[0] !== "#/help")]).filter(([, L]) => L.length), H = navItem("#/help");
+  shell("بیشتر", `<div class="list"><a class="row mrow mhelp" href="#/help"><span class="t"><svg viewBox="0 0 24 24"><path d="${H[2]}"/></svg>راهنما</span><span class="s">راهنمای هر بخش برنامه</span></a></div>
+    ${G.map(([g, L]) => `<section class="mgrp"><h2 class="sgrp">${g}</h2><div class="list">${L.map(([h, t, d]) => `<a class="row mrow" href="${h}"><span class="t"><svg viewBox="0 0 24 24"><path d="${d}"/></svg>${MORE_T[h] || t}</span></a>`).join("")}</div></section>`).join("")}
+    <section class="mgrp"><div class="list"><button class="row" data-act="logout"><span class="t">خروج (${esc(me().name)})</span></button><button class="row" data-act="theme"><span class="t">حالت روشن / تیره</span></button></div></section>`);
 }
 function settingsView() {
   const s = shop(), m = PM();
@@ -1321,6 +1331,7 @@ document.addEventListener("click", async e => {
   switch (a) {
     case "back": S.inv = null; back(); break;
     case "fit": S.fit = b.dataset.k; fiView(); break;
+    case "help": openHelp(b.dataset.k); break;
     case "fiside": S.fis = b.dataset.k; fiView(); break;
     case "fdm": S.fdm = Math.min(0, (S.fdm || 0) + +b.dataset.k); fiProfit(); break;
     case "fdt": S.fdt = b.dataset.k; fiProfit(); break;
@@ -1731,6 +1742,35 @@ function fdPosHTML(st) {
 }
 
 FE.ui({ shell, toast, me }); // FI phase E screens use the same page frame
+/* ---------- راهنما (owner 2026-12-09): «؟» in each page's header opens that page's help (a bottom sheet on the phone, a side
+   panel on the computer); #/help lists every section, a seller only theirs. The text lives in js/help.js. ---------- */
+// the page's help key comes from js/help.js (tab ۳); its fallback to «home» is not used for pages it doesn't know (#/more, #/help)
+function pageHelp(h) {
+  const first = h.slice(1).split("?")[0].split("/").filter(Boolean)[0], k = helpKey(h);
+  return k && HELP[k] && (k !== "home" || !first) && (HELP[k].who === "all" || isOwner()) ? k : null;
+}
+const HGROUPS = [["کار روزانه", ["home", "invoices", "inv-new", "parties", "party", "payments"]], ["کالا و طلا", ["products", "cats", "prices", "market", "melt", "metal", "metal-count"]],
+  ["پول", ["till", "expenses", "report"]], ["مدیر", ["fi-home", "fi-audit", "fi", "fi-profit", "log", "hist", "users"]], ["تنظیمات", ["settings", "sync"]]];
+const helpSeen = k => HELP[k] && (HELP[k].who === "all" || isOwner());
+const helpBody = H => `${(H.p || []).map(x => `<p>${esc(x)}</p>`).join("")}
+  ${H.steps && H.steps.length ? `<h3>قدم‌به‌قدم</h3><ol class="hsteps">${H.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
+  ${H.tips && H.tips.length ? `<h3>نکته‌ها</h3><ul class="htips">${H.tips.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}`;
+function openHelp(k) {
+  const H = HELP[k]; if (!H || !helpSeen(k)) return;
+  const d = document.createElement("dialog"); d.className = "help-dlg"; d.setAttribute("aria-label", "راهنما: " + H.t);
+  d.innerHTML = `<div class="hgrip" aria-hidden="true"></div><header class="hhead"><span class="hmark" aria-hidden="true">؟</span><div><small>راهنما</small><h2>${esc(H.t)}</h2></div>
+    <button class="ic" data-x aria-label="بستن"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <div class="hbody">${helpBody(H)}</div><footer class="hfoot"><a class="btn sm ghost" href="#/help/${k}">همه‌ی راهنما</a></footer>`;
+  document.body.append(d); d.showModal(); d.onclose = () => d.remove();
+  d.onclick = e => { if (e.target === d || e.target.closest("[data-x]") || e.target.closest("a")) d.close(); };
+}
+function helpView(open) {
+  const G = HGROUPS.concat([["سایر", Object.keys(HELP).filter(k => !HGROUPS.some(([, L]) => L.includes(k)))]]).map(([g, L]) => [g, L.filter(helpSeen)]).filter(([, L]) => L.length);
+  shell("راهنما", `<p class="note">راهنمای هر بخش برنامه. در هر صفحه هم دکمه‌ی «؟» بالای صفحه راهنمای همان صفحه را باز می‌کند.</p>
+    ${G.map(([g, L]) => `<section class="hgrp"><h2 class="sgrp">${g}</h2>${L.map(k => `<details class="card hcard" id="h-${k}"${k === open ? " open" : ""}><summary><span class="t">${esc(HELP[k].t)}</span>${HELP[k].p && HELP[k].p[0] ? `<span class="s">${esc(HELP[k].p[0])}</span>` : ""}</summary><div class="hbody">${helpBody({ ...HELP[k], p: (HELP[k].p || []).slice(1) })}</div></details>`).join("")}</section>`).join("") || `<p class="empty">هنوز راهنمایی نوشته نشده.</p>`}`);
+  if (open) { const e = document.getElementById("h-" + open); if (e) e.scrollIntoView({ block: "start" }); }
+}
+
 export function render() {
   const h = location.hash || "#/";
   if (h.startsWith("#join=")) { const k = decodeURIComponent(h.slice(6)); history.replaceState(null, "", location.pathname); main().innerHTML = `<div class="gate"><p class="note">در حال اتصال…</p></div>`;
@@ -1770,6 +1810,7 @@ export function render() {
     case "market": return seg[1] ? marketItem(seg[1]) : marketView();
     case "melt": return meltView();
     case "more": return moreView();
+    case "help": return helpView(seg[1]);
     default: return homeView();
   }
 }

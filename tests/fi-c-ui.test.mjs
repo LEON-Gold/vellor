@@ -115,7 +115,8 @@ try {
   const ow = await onOf("#/fi/who"), os = await onOf("#/fi/sales");
   check("#/fi/who and #/fi/sales light «داشبورد مدیر» only", ow.includes("#/fi/home") && os.includes("#/fi/home") && !ow.includes("#/fi") && !os.includes("#/fi"), JSON.stringify([ow, os]));
   const order = await A("return [...document.querySelectorAll('nav.side a')].map(a=>a.getAttribute('href'))");
-  check("side menu: «گردش طلا» right after «سود و نقدینگی», before «تاریخچه»", order.indexOf("#/metal") === order.indexOf("#/fi/profit") + 1 && order.indexOf("#/log") === order.indexOf("#/metal") + 1, JSON.stringify(order));
+  // v58 menu groups (owner 2026-12-09): «گردش طلا» lives in «کالا و طلا», after «آبشده» and before «صندوق»
+  check("side menu: «گردش طلا» in «کالا و طلا», right after «آبشده», before «صندوق»", order.indexOf("#/metal") === order.indexOf("#/melt") + 1 && order.indexOf("#/till") === order.indexOf("#/metal") + 1, JSON.stringify(order));
   await A.size(390, true);
   const cover = await A(nav("#/metal/count") + "const b=document.querySelector('#cnt .btn.pri');scrollTo(0,document.documentElement.scrollHeight);await new Promise(r=>setTimeout(r,200));const r=b.getBoundingClientRect(),hit=document.elementFromPoint(r.left+12,r.top+r.height/2);return [!document.querySelector('.fab'), !!hit&&b.contains(hit), hit&&hit.tagName+'.'+hit.className, Math.round(r.top), Math.round(r.bottom), innerHeight]");
   check("390: no FAB on the count form, «ثبت شمارش» is clickable at its edge", cover[0] && cover[1], JSON.stringify(cover));
