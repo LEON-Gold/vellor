@@ -5,7 +5,7 @@
 // Photos (ID cards, products) are separate files under photos/ in the same repo.
 
 const CFG = { owner: "LEON-Gold", repo: "vellor-data", branch: "main", file: "db.json" };
-export const COLS = ["parties", "invoices", "payments", "products", "expenses", "prices", "users", "settings", "orders", "log"];
+export const COLS = ["parties", "invoices", "payments", "products", "expenses", "prices", "users", "settings", "orders", "log", "counts"];
 const lsGet = k => { try { return localStorage.getItem(k); } catch { return null; } };
 const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
 // tests point this at a stand-in for GitHub
@@ -69,7 +69,7 @@ export function remove(col, id) { const r = data[col][id]; if (!r || r.del) retu
    A whole earlier copy (not a difference) keeps every step correct even when two devices changed the same record at once.
    Going back from today's records through the entries gives any record, or the whole data, as it was at any moment.
    Secrets (PIN and answer hashes) are never copied into the log, and the sealed device keys are not logged at all. */
-const LOGGED = new Set(["parties", "invoices", "payments", "products", "expenses", "prices", "users", "settings"]);
+const LOGGED = new Set(["parties", "invoices", "payments", "products", "expenses", "prices", "users", "settings", "counts"]);
 const SECRET = { users: ["salt", "pin", "rsalt", "ra"] };
 const UNLOGGED = { settings: new Set(["keys", "logmeta"]) };
 let who = () => "";

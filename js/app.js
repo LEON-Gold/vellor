@@ -2,6 +2,7 @@
 import * as DB from "./store.js";
 import * as J from "./jalali.js";
 import * as FI from "./fi.js?v=1";
+import * as FC from "./fi-c.js?v=1";
 import { num, digits, fa, gr, r0, g3, faDigits, lab, MITHQAL, pctOk, FX, fxName, fxFmt, itemCalc, buyCalc, meltCalc, tradeCalc, invCalc, normalize, addBal, balance, priceOn, period, report, stock, holdings, nidOk, cardOk, latin, tillCalc } from "./calc.js?v=25";
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -72,6 +73,7 @@ const NAV = [["#/", "خانه", "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 
   ["#/till", "صندوق و حساب‌ها", "M3 6h18v13H3zM3 10h18M7 15h3M15 15h2", 1, "d"], ["#/expenses", "هزینه‌های مغازه", "M3 7h18v12H3zM3 11h18M16 15h2", 1, "d"], ["#/prices", "تعیین قیمت", "M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6", 1, "d"],
   ["#/users", "پنل مدیر", "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z", 1, "d"], ["#/settings", "تنظیمات چاپ", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z", 1, "d"],
   ["#/fi", "تحلیل مالی", "M4 20h16M7 16v-4M12 16V8M17 16v-7", 1, "d"], ["#/log", "تاریخچه‌ی تغییرات", "M12 7v5l3 2M3.5 12a8.5 8.5 0 1 0 2.5-6M3 4v4h4", 1, "d"],
+  ["#/metal", "گردش طلا و انبارگردانی", "M4 18h16M6 18l2-6h8l2 6M9 12l1.5-5h3L15 12", 1, "d"],
   ["#/sync", "همگام‌سازی و پشتیبان", "M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3M20 4v4h-4M4 20v-4h4", 0, "d"], ["#/more", "بیشتر", "M4 6h16M4 12h16M4 18h16", 0, "m"]];
 const PAYX = { ...PAY, disc: "تخفیف ریالی", pl: "سود و زیان انباشته" };
 const SYNC = { ok: "همگام", sync: "در حال همگام‌سازی", offline: "بدون اینترنت", error: "خطا", auth: "کلید نامعتبر", local: "فقط این دستگاه" };
@@ -1184,6 +1186,7 @@ function chart(el, P, k, intraday) {
 // ---------- more, settings, users ----------
 function moreView() {
   const items = [["#/fi", "تحلیل مالی", 1], ["#/log", "تاریخچه‌ی تغییرات", 1], ["#/market", "بازار"], ["#/melt", "خرید و فروش آبشده"], ["#/products", "موجودی"], ["#/till", "صندوق و حساب‌ها", 1], ["#/cats", "دسته‌های کالا", 1], ["#/prices", "تعیین قیمت", 1], ["#/expenses", "هزینه‌های مغازه", 1], ["#/settings", "تنظیمات چاپ", 1], ["#/users", "پنل مدیر: کاربران و دستگاه‌ها", 1], ["#/sync", "همگام‌سازی و پشتیبان"]];
+  if (isOwner()) items.splice(2, 0, ["#/metal", "گردش طلا و انبارگردانی", 1]); // FI C
   shell("بیشتر", `<div class="list">${items.filter(x => !x[2] || isOwner()).map(([h, t]) => `<a class="row" href="${h}"><span class="t">${t}</span></a>`).join("")}
     <button class="row" data-act="logout"><span class="t">خروج (${esc(me().name)})</span></button><button class="row" data-act="theme"><span class="t">حالت روشن / تیره</span></button></div>`);
 }
@@ -1412,7 +1415,7 @@ document.addEventListener("click", async e => {
 
 // ---------- router ----------
 // ---------- change log (FI phase A, owner «تایید» 2026-12-09): who changed what and when, read-only, managers only ----------
-const LCOL = { invoices: "فاکتور", parties: "طرف‌حساب", products: "کالا", expenses: "هزینه", prices: "قیمت", users: "کاربر", settings: "تنظیمات", payments: "پرداخت (قدیمی)" };
+const LCOL = { counts: "انبارگردانی", invoices: "فاکتور", parties: "طرف‌حساب", products: "کالا", expenses: "هزینه", prices: "قیمت", users: "کاربر", settings: "تنظیمات", payments: "پرداخت (قدیمی)" };
 const LACT = { n: "ساخته شد", e: "ویرایش شد", d: "حذف شد" };
 const LSET = { shop: "مشخصات و پیش‌فرض‌های مغازه", accounts: "حساب‌های پول", xfers: "انتقال بین حساب‌ها", hold: "مانده‌ی اول آبشده و ارز", print: "تنظیمات چاپ" };
 const LF = { no: "شماره", day: "تاریخ", time: "ساعت", due: "سررسید", partyId: "طرف‌حساب", price: "قیمت هر گرم", tax: "مالیات ٪", kind: "نوع", doc: "نوع سند", seller: "ثبت‌کننده", by: "سازنده", editedBy: "آخرین ویرایش",
@@ -1429,6 +1432,7 @@ function recTitle(c, id, rec) {
   if (c === "products") return esc(faDigits(`${r.code || ""} ${r.name || ""}`.trim()) || "—");
   if (c === "expenses") return `${esc(XCAT[r.cat] || r.cat || "هزینه")} · ${fa(r.amount)} ریال`;
   if (c === "prices") return `${r.day ? dstr(r.day) : ""} · ${fa(r.gram)} ریال`;
+  if (c === "counts") return `انبارگردانی ${r.day ? dstr(r.day) : ""}`;
   if (c === "settings") return esc(LSET[id] || id);
   return esc(id);
 }
@@ -1581,6 +1585,75 @@ function fiParty(id) {
     ${cards || `<p class="empty">این حساب تسویه است.</p>`}`);
 }
 
+/* ---------- FI C (owner «تایید» 2026-12-09): gold & stock flow, stock-take. Read-only, except the stock-take record and the
+   owner's own «اصلاح» on a counted line (both go through DB.save, so the change log keeps who and when) ---------- */
+const mSt = () => ({ products: DB.all("products"), invoices: DB.all("invoices"), counts: DB.all("counts"), hold: DB.get("settings", "hold") || {} });
+const mAmt = (k, v) => FC.isFx(k) ? `${fxFmt(k.slice(3), v)} ${fxName(k.slice(3))}` : `${gr(v)} گرم`;
+const mOrder = T => ["melt", "misc", "pieces", ...Object.keys(T).filter(FC.isFx).sort()].filter(k => T[k]);
+function metalView(seg) {
+  if (seg[1] === "count") return seg[2] ? countView(seg[2]) : countForm();
+  if (seg[1] === "k") return metalKind(decodeURIComponent(seg[2] || ""));
+  const k = S.mk || "m", off = S.mo || 0, P = period(k, off), st = mSt(), rows = FC.flows(st), T = FC.flowSummary(rows, P.s, P.e);
+  // the books without stock-take adjustments must equal the «موجودی» page (holdings) to the milligram
+  const B = FC.flowSummary(rows.filter(r => !r.adj), 0, day()), H = holdings(st.invoices, st.hold);
+  const bad = [["melt", H.melt], ["misc", H.misc], ...Object.entries(H.fx).map(([c, v]) => ["fx:" + c, v])].filter(([x, v]) => Math.abs(((B[x] || {}).close || 0) - (+v || 0)) > (FC.isFx(x) ? 0.005 : 0.0005));
+  const cards = mOrder(T).map(x => { const X = T[x], pcs = x === "pieces" ? q => ` · ${fa(q)} عدد` : () => "";
+    return `<section class="card"><h2>${FC.kindName(x)}${x === "pieces" || FC.isFx(x) ? "" : " <small>عیار ۷۵۰</small>"}</h2><div class="hdiff">
+      ${hd("اول دوره", mAmt(x, X.open) + pcs(X.qOpen))}${hd("ورود", mAmt(x, X.in))}${hd("خروج", mAmt(x, X.out))}${X.adj ? hd("اصلاح انبارگردانی", mAmt(x, X.adj)) : ""}
+      <div class="hd"><span><b>پایان دوره</b></span><b>${mAmt(x, X.close)}${pcs(X.qClose)}</b></div></div>
+      ${X.rows.length ? `<a class="btn sm ghost" href="#/metal/k/${encodeURIComponent(x)}">ریز گردش (${fa(X.rows.length)} ردیف)</a>` : ""}</section>`; }).join("");
+  const C = DB.all("counts").sort((a, b) => b.day - a.day || b.u - a.u);
+  shell("گردش طلا و انبارگردانی", `<p class="note">همه به گرم عیار ۷۵۰؛ ارز و سکه به تعداد. فقط خواندنی است و از همان ردیف‌های فاکتور می‌آید که صفحه‌ی «موجودی» می‌خواند.</p>
+    <div class="seg wide" id="mk">${[["d", "روزانه"], ["w", "هفتگی"], ["m", "ماهانه"]].map(([x, l]) => `<button data-mk="${x}" class="${k === x ? "on" : ""}">${l}</button>`).join("")}</div>
+    <div class="pnav" id="mo"><button class="btn sm" data-mo="-1">قبلی</button><b>${P.label}</b><button class="btn sm" data-mo="1"${off >= 0 ? " disabled" : ""}>بعدی</button></div>
+    ${cards || `<p class="empty">در این دوره گردشی نیست.</p>`}
+    <p class="note">${bad.length ? `با صفحه‌ی «موجودی» نمی‌خواند: ${bad.map(([x]) => FC.kindName(x)).join("، ")}. لطفاً به برنامه‌نویس خبر دهید.` : "مانده‌ی امروز (بدون اصلاح انبارگردانی) با صفحه‌ی «موجودی» برابر است."}</p>
+    <section class="card"><h2>انبارگردانی</h2><p class="note">شمارش واقعی را با موجودی دفتر مقایسه می‌کند. موجودی فقط وقتی اصلاح می‌شود که خودتان روی «اصلاح» بزنید.</p>
+      <a class="btn pri wide" href="#/metal/count">+ انبارگردانی تازه</a>
+      ${C.length ? `<div class="list">${C.map(c => { const d = (c.lines || []).filter(l => Math.abs(l.dw) > 0 || l.dq), a = (c.lines || []).filter(l => l.adj).length;
+        return `<a class="row" href="#/metal/count/${c.id}"><span class="t">${dstr(c.day)}</span><span class="v">${d.length ? `${fa(d.length)} اختلاف` : "بی‌اختلاف"}</span><span class="s">${fa((c.lines || []).length)} قلم شمرده شد${a ? ` · ${fa(a)} اصلاح` : ""} · ${esc(whoName(c.by))}</span></a>`; }).join("")}</div>` : ""}</section>`);
+  $("#mk").onclick = e => { const b = e.target.closest("[data-mk]"); if (b) { S.mk = b.dataset.mk; S.mo = 0; metalView(seg); } };
+  $("#mo").onclick = e => { const b = e.target.closest("[data-mo]"); if (b && !b.disabled) { S.mo = Math.min(0, off + +b.dataset.mo); metalView(seg); } };
+}
+function metalKind(x) {
+  const k = S.mk || "m", P = period(k, S.mo || 0), st = mSt(), T = FC.flowSummary(FC.flows(st), P.s, P.e), X = T[x]; if (!X) return go("#/metal");
+  const rows = [...X.rows].reverse().map(r => { const t = r.adj ? "اصلاح انبارگردانی" : r.buy ? `خرید از مشتری · فاکتور ${faDigits(String(r.no ?? ""))}` : `فاکتور ${faDigits(String(r.no ?? ""))}`;
+    const inner = `<span class="t">${t}${x === "pieces" ? `<em class="tag">${esc(FC.kindName(r.k, st.products))}</em>` : ""}</span><span class="v ${r.w >= 0 ? "cr" : "dr"}">${r.w >= 0 ? "+" : "−"}${mAmt(x, Math.abs(r.w))}${r.q ? ` · ${fa(Math.abs(r.q))} عدد` : ""}</span><span class="s">${dstr(r.day)}</span>`;
+    return r.inv ? `<a class="row" href="#/inv/${r.inv}">${inner}</a>` : r.count ? `<a class="row" href="#/metal/count/${r.count}">${inner}</a>` : `<div class="row">${inner}</div>`; }).join("");
+  shell(FC.kindName(x), `<p class="note">${P.label} · اول دوره ${mAmt(x, X.open)} · پایان ${mAmt(x, X.close)}</p><a class="btn sm ghost" href="#/metal">بازگشت</a>
+    <section class="card"><div class="list">${rows}</div></section>`);
+}
+function countForm() {
+  const st = mSt(), sys = FC.systemNow(FC.flows(st), day());
+  const keys = ["melt", "misc", ...Object.keys(sys).filter(FC.isFx).filter(k => sys[k].w), ...st.products.sort((a, b) => String(a.code).localeCompare(String(b.code), "fa", { numeric: true })).map(p => "p:" + p.id)];
+  const ln = k => { const s = sys[k] || { w: 0, q: 0 }, P = k.startsWith("p:"), u = P ? "عدد" : FC.isFx(k) ? "تعداد" : "گرم ۷۵۰";
+    return `<label class="f"><span>${esc(FC.kindName(k, st.products))} <small>(دفتر: ${P ? `${fa(s.q)} عدد` : mAmt(k, s.w)})</small></span><input name="n:${esc(k)}" inputmode="decimal" class="num" placeholder="${u}"></label>`; };
+  shell("انبارگردانی تازه", `<form id="cnt" class="stack"><p class="note">فقط چیزهایی را که شمرده‌اید پر کنید؛ خالی‌ها ثبت نمی‌شوند. این کار موجودی را عوض نمی‌کند؛ فقط گزارش اختلاف می‌سازد.</p>
+    <section class="card"><div class="grid">${field("تاریخ", "date", J.str(day()), { num: 1 })}${field("توضیح", "note", "", { wide: 1 })}</div></section>
+    <section class="card"><h2>طلا و ارز</h2><div class="grid">${keys.filter(k => !k.startsWith("p:")).map(ln).join("")}</div></section>
+    ${keys.some(k => k.startsWith("p:")) ? `<section class="card"><h2>کالا (تعداد قطعه)</h2><div class="grid">${keys.filter(k => k.startsWith("p:")).map(ln).join("")}</div></section>` : ""}
+    <button class="btn pri wide">ثبت شمارش</button></form>`);
+  $("#cnt").onsubmit = e => { e.preventDefault(); const f = e.target, d = J.parse(f.date.value); if (!d || d > day()) return toast("تاریخ را درست بنویسید", 1);
+    const lines = keys.map(k => [k, f.elements["n:" + k].value.trim()]).filter(([, v]) => v !== "").map(([k, v]) => FC.countLine(k, sys[k], num(v)));
+    if (!lines.length) return toast("چیزی شمرده نشده", 1);
+    const r = DB.save("counts", { day: d, note: f.note.value.trim(), by: me().id, lines }); go("#/metal/count/" + r.id); };
+}
+function countView(id) {
+  const c = DB.get("counts", id); if (!c) return go("#/metal");
+  const P = DB.all("products"), L = c.lines || [];
+  const rows = L.map((l, i) => { const p = l.k.startsWith("p:"), off = p ? l.dq !== 0 : Math.abs(l.dw) >= (FC.isFx(l.k) ? 0.005 : 0.0005);
+    const sys = p ? `${fa(l.sysQ)} عدد` : mAmt(l.k, l.sysW), got = p ? `${fa(l.n)} عدد` : mAmt(l.k, l.n);
+    const diff = off ? `<b class="${(p ? l.dq : l.dw) > 0 ? "cr" : "dr"}">${(p ? l.dq : l.dw) > 0 ? "بیشتر" : "کمتر"}: ${p ? `${fa(Math.abs(l.dq))} عدد (${gr(Math.abs(l.dw))} گرم ۷۵۰)` : mAmt(l.k, Math.abs(l.dw))}</b>` : `<b>برابر</b>`;
+    return `<section class="card"><h2>${esc(FC.kindName(l.k, P))}</h2><div class="hdiff">${hd("دفتر", sys)}${hd("شمارش", got)}<div class="hd"><span>اختلاف</span>${diff}</div></div>
+      ${!off ? "" : l.adj ? `<p class="note">اصلاح شد · ${esc(whoName(l.adj.by))} · ${tStr(l.adj.at)}</p>` : `<button class="btn sm" data-adj="${i}">اصلاح موجودی به اندازه‌ی این اختلاف</button>`}</section>`; }).join("");
+  const n = L.filter(l => l.k.startsWith("p:") ? l.dq : Math.abs(l.dw) >= 0.0005).length;
+  shell(`انبارگردانی ${dstr(c.day)}`, `<p class="note">${n ? `${fa(n)} قلم با دفتر نمی‌خواند.` : "همه با دفتر می‌خواند."} ${c.note ? esc(c.note) + " · " : ""}${esc(whoName(c.by))}</p>
+    <a class="btn sm ghost" href="#/metal">بازگشت</a><div id="cntv">${rows}</div>`);
+  $("#cntv").onclick = e => { const b = e.target.closest("[data-adj]"); if (!b) return; const i = +b.dataset.adj, l = L[i];
+    if (!confirm(`موجودی «${FC.kindName(l.k, P)}» در دفتر به اندازه‌ی این اختلاف اصلاح شود؟ این کار در تاریخچه با نام شما ثبت می‌شود.`)) return;
+    DB.save("counts", { ...c, lines: L.map((x, j) => j === i ? { ...x, adj: { at: Date.now(), by: me().id } } : x) }); countView(id); };
+}
+
 export function render() {
   const h = location.hash || "#/";
   if (h.startsWith("#join=")) { const k = decodeURIComponent(h.slice(6)); history.replaceState(null, "", location.pathname); main().innerHTML = `<div class="gate"><p class="note">در حال اتصال…</p></div>`;
@@ -1614,6 +1687,7 @@ export function render() {
     case "users": return R(usersView, 1);
     case "sync": return syncView();
     case "fi": return R(() => seg[1] === "p" ? fiParty(seg[2]) : fiView(), 1);
+    case "metal": return R(() => metalView(seg), 1);
     case "log": return R(logView, 1);
     case "hist": return R(() => histView(seg[1], seg[2]), 1);
     case "market": return seg[1] ? marketItem(seg[1]) : marketView();
