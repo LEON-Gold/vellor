@@ -448,7 +448,25 @@ try {
     check("a wrong password is refused, nothing signed in", !(await E("return localStorage.getItem('vellor.user')")) && /درست نیست/.test(await E("return document.querySelector('#lg .err').innerText")));
     if (process.env.SHOT_DIR) { await E("document.querySelector('#lg [name=u]').value='';document.querySelector('#lg [name=p]').value='';document.activeElement.blur();document.querySelector('#lg .err').textContent='';document.documentElement.dataset.theme='dark';" + T(400)); await E.shot("login-dark.png"); await E("document.documentElement.dataset.theme='light';" + T(400)); await E.shot("login-light.png"); }
     await E(set("#lg [name=u]", "دانیال") + set("#lg [name=p]", "danial-pass-2026") + "document.getElementById('lg').requestSubmit();" + T(2500));
-    check("the user name and the right password sign in", (await E("return localStorage.getItem('vellor.user')")) === dan.id); }
+    check("the user name and the right password sign in", (await E("return localStorage.getItem('vellor.user')")) === dan.id);
+  // any password length, no warnings (owner 2026-12-14: «بدون هیچ اخطاری با رمز ورود وارد بشه»): a short one signs in on every
+  // device that already has the shop's data; it never publishes a key, and a fresh device gets a short friendly note
+  { const emad = (await A(recs("users"))).find(u => u.name === "عماد");
+    await A("for(let i=0;i<120&&[...document.querySelectorAll('dialog.udlg')].some(d=>d.open);i++)await new Promise(r=>setTimeout(r,250));");
+    await A(nav("#/users") + T(300) + `document.querySelector('[data-act=upin][data-id="${emad.id}"]').click();` + T(300) + "{const f=[...document.querySelectorAll('dialog.udlg form')].pop();f.p.value='12';f.p.dispatchEvent(new Event('input',{bubbles:true}))}" + T(200));
+    const box = await A("const d=[...document.querySelectorAll('dialog.udlg')].pop();return {m:d.querySelector('.pwmsg').innerText,bar:d.querySelector('.pwbar').hidden,t:d.innerText}");
+    check("«نام و رمز»: a 2-character password shows no rule and no warning", box.m === "" && box.bar && !/دستگاه‌های مغازه|۴ تا ۸|کامل نیست/.test(box.t), JSON.stringify(box).slice(0, 300));
+    await A.shot("17-short-pass.png");
+    await A("{const f=[...document.querySelectorAll('dialog.udlg form')].pop();f.p2.value='12';f.requestSubmit()}" + "for(let i=0;i<60&&[...document.querySelectorAll('dialog.udlg')].some(d=>d.open);i++)await new Promise(r=>setTimeout(r,250));" + "await __vellor.DB.sync();" + T(300));
+    check("the short password is saved (no error) and publishes no key", !(await A("return [...document.querySelectorAll('dialog.udlg')].some(d=>d.open)")) && ((await A(recs("settings"))).find(x => x.id === "keys").list.every(e => e.u !== emad.id)));
+    const F = await device("http://127.0.0.1:8773", "", true); await F(T(500));
+    await F(set("#rl [name=n]", "عماد") + set("#rl [name=p]", "12") + "document.getElementById('rl').requestSubmit();" + T(2500));
+    const fm = await F("return document.getElementById('rle').innerText");
+    check("a fresh device: a short friendly note, not a warning", fm === "این دستگاه هنوز اطلاعات مغازه را ندارد: فایل پشتیبان یا لینک مدیر", fm);
+    await F.shot("18-fresh-short.png");
+    await E("localStorage.removeItem('vellor.user'); await __vellor.DB.sync(); await __vellor.DB.sync(); __vellor.render();" + T(800));
+    await E(set("#lg [name=u]", "عماد") + set("#lg [name=p]", "12") + "document.getElementById('lg').requestSubmit();" + T(2500));
+    check("a device that has the data: the 2-character password signs in", (await E("return localStorage.getItem('vellor.user')")) === emad.id, await E("return document.body.innerText.slice(0,200)")); } }
   check("no page errors", errors.length === 0, errors.join(" | "));
 } finally { ws.close(); chrome.kill(); site.close(); gh.close(); }
 process.exit(fails ? 1 : 0);

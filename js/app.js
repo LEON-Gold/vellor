@@ -142,7 +142,7 @@ function connectView(msg = "") {
     b.disabled = true; b.textContent = "در حال ورود…";
     const fail = t => { er.textContent = t; b.disabled = false; b.textContent = "ورود"; };
     let L; try { L = await (await fetch("p/k.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch { return fail("به سایت وصل نشد؛ اینترنت را بررسی کنید."); }
-    const en = (L || []).find(x => normName(x.n).toLowerCase() === n.toLowerCase()); if (!en) return fail("این کاربر فعلاً فقط روی دستگاه‌های مغازه وارد می‌شود (رمزش کوتاه است). مدیر در «پنل مدیر» ← «رمز تازه» برایش رمزی دست‌کم ۸ حرفی با حرف و عدد بگذارد.");
+    const en = (L || []).find(x => normName(x.n).toLowerCase() === n.toLowerCase()); if (!en) return fail("این دستگاه هنوز اطلاعات مغازه را ندارد: فایل پشتیبان یا لینک مدیر");
     let k = null; for (const x of [...new Set([pass, f.p.value])]) { try { k = await openKey(en, x); break; } catch {} }
     if (!k) return fail("رمز درست نیست.");
     try { await DB.connect(k); } catch (x) { return fail(x.status === 401 || x.status === 403 ? "کلید مغازه عوض شده؛ از مدیر بخواهید رمزتان را دوباره بگذارد." : "به گیت‌هاب وصل نشد؛ اینترنت را بررسی کنید."); }
@@ -157,8 +157,8 @@ function connectView(msg = "") {
 const b64 = u8 => btoa(String.fromCharCode(...u8)), unb64 = x => Uint8Array.from(atob(x), c => c.charCodeAt(0));
 const normName = n => String(n || "").trim().replace(/\s+/g, " ").replace(/ي/g, "ی").replace(/ك/g, "ک");
 const passOk = x => x.length >= 8 && /\p{L}/u.test(x) && /\d/.test(latin(x));
-const pw = x => latin(x).trim(), pinOk = p => /^\d{4,8}$/.test(p) || passOk(p);
-const PWHELP = "۴ تا ۸ رقم؛ یا دست‌کم ۸ حرف با حرف و عدد (مثل vellor1405) تا از هر دستگاهی هم وارد شود";
+const pw = x => latin(x).trim(), pinOk = p => p.length > 0; // any length (owner 2026-12-14: «بدون هیچ اخطاری با رمز ورود وارد بشه»)
+const PWHELP = "رمز را بنویسید";
 async function savePass(u, p) { const v = DB.save("users", await setPin(u, p));
   if (passOk(p) && DB.info().connected) setKeys(keyList().filter(e => e.u !== v.id).concat(await sealKey(v, p))); else dropKey(v.id); return v; }
 /* «نام و رمز» box (owner 2026-12-08: the plain prompt was too bare; suggest simple passwords built from what is typed, easy to remember) */
@@ -194,9 +194,9 @@ function userDlg(u) {
     <p class="err"></p><div class="actions"><button type="button" class="btn ghost" data-x>انصراف</button><button class="btn pri">ذخیره</button></div></form>`;
   document.body.append(d); d.showModal(); d.onclose = () => d.remove();
   const f = $("form", d), msg = $(".pwmsg", d), bar = $(".pwbar", d), chips = $(".ideas .chips-row", d);
-  const upd = () => { const p = pw(f.p.value), L = !p ? 0 : passOk(p) ? 3 : /^\d{4,8}$/.test(p) ? 2 : 1;
-    bar.dataset.l = L; f.p2.closest("label").hidden = !p;
-    msg.className = "pwmsg l" + L; msg.textContent = ["۸ حرف با حرف و عدد (مثل پیشنهادهای زیر) تا از هر دستگاهی وارد شوید؛ یا ۴ تا ۸ رقم فقط برای دستگاه‌های مغازه.", "هنوز کامل نیست: ۴ تا ۸ رقم، یا دست‌کم ۸ حرف که هم حرف داشته باشد هم عدد.", "رمز کوتاه: فقط روی دستگاه‌های مغازه کار می‌کند.", "✓ عالی: از هر دستگاهی وارد می‌شود."][L];
+  const upd = () => { const p = pw(f.p.value);
+    bar.hidden = true; f.p2.closest("label").hidden = !p;
+    msg.textContent = "";
     chips.innerHTML = passIdeas(f.n.value, f.p.value).map(x => `<button type="button" class="chip" data-idea="${esc(x)}" dir="ltr">${esc(x)}</button>`).join(""); };
   f.oninput = upd; upd();
   d.onclick = e => { const b = e.target.closest("button"); if (e.target === d || (b && b.dataset.x !== undefined)) return d.close();
@@ -214,7 +214,7 @@ function userDlg(u) {
     if (!p && ren && hasKey) return err.textContent = "برای عوض کردن نام، رمز را هم بنویسید (رمز قبلی هم می‌شود)؛ ورود از هر دستگاه با نام و رمز با هم قفل شده.";
     let v = { ...u, name: n }; if (anyA) v = await setAnswers(v, qs, ans); if (p) await savePass(v, p); else DB.save("users", v);
     if (p && u.id === me().id) rememberPass(n, p);
-    d.close(); toast(p ? (passOk(p) ? "ذخیره شد؛ تا چند دقیقه‌ی دیگر از هر دستگاهی هم وارد می‌شود" : "ذخیره شد؛ رمز کوتاه فقط روی دستگاه‌های مغازه") : anyA ? "سؤال‌های فراموشی رمز ذخیره شد" : "نام عوض شد"); usersView(); };
+    d.close(); toast(p ? "ذخیره شد" : anyA ? "سؤال‌های فراموشی رمز ذخیره شد" : "نام عوض شد"); usersView(); };
 }
 async function keyFrom(pass, name, salt, it) {
   const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(normName(name) + "\n" + pass), "PBKDF2", false, ["deriveKey"]);
@@ -238,7 +238,7 @@ async function setPin(u, pin) { const salt = DB.newId() + DB.newId(); return { .
 function ownerSetup() {
   main().innerHTML = `<div class="gate"><div class="brand">${emblem("big")}<span>حسابداری ولور</span></div>
     <form id="ow" class="card"><h2>مدیر مغازه</h2><p class="note">اولین کاربر، مدیر است: همه‌ی بخش‌ها را می‌بیند و فروشنده‌ها را اضافه می‌کند.</p>
-    ${field("نام", "n", "", { wide: 1, req: 1 })}${field("رمز", "p", "", { wide: 1, type: "password", ph: "۴ تا ۸ رقم، یا ۸ حرف با حرف و عدد" })}<p class="err"></p><button class="btn pri wide">شروع</button></form></div>`;
+    ${field("نام", "n", "", { wide: 1, req: 1 })}${field("رمز", "p", "", { wide: 1, type: "password", ph: "رمز" })}<p class="err"></p><button class="btn pri wide">شروع</button></form></div>`;
   $("#ow").onsubmit = async e => { e.preventDefault(); const f = e.target, n = f.n.value.trim(), p = pw(f.p.value);
     if (!n || !pinOk(p)) { $(".err", f).textContent = "نام و رمز بنویسید: " + PWHELP + "."; return; }
     const u = await savePass({ name: n, role: "owner" }, p); lsSet("vellor.user", u.id);
@@ -262,7 +262,7 @@ function loginView() {
   const f = $("#lg"), err = $(".err", f), btn = $(".btn.pri", f);
   $(".eye", f).onclick = () => { const on = f.p.type === "password"; f.p.type = on ? "text" : "password"; $(".eye", f).classList.toggle("on", on); f.p.focus(); };
   const who = () => { const n = normName(f.u.value).toLowerCase(); return DB.all("users").find(u => !u.off && (normName(u.name).toLowerCase() === n || u.id === f.u.value)); };
-  const check = async () => { const u = who(), p = pw(f.p.value); return u && p.length >= 4 && (await hashPin(p, u.salt)) === u.pin ? u : null; };
+  const check = async () => { const u = who(), p = pw(f.p.value); return u && p.length > 0 && (await hashPin(p, u.salt)) === u.pin ? u : null; };
   const enter = u => { rememberPass(f.u.value.trim(), f.p.value); lsSet("vellor.lastUser", u.id); lsSet("vellor.user", u.id); go("#/"); };
   for (const x of [f.u, f.p]) x.oninput = () => { err.textContent = ""; f.classList.remove("bad"); };
   f.onsubmit = async e => { e.preventDefault(); err.textContent = "";
@@ -277,7 +277,7 @@ function loginView() {
         let k = null; if (en) for (const x of [...new Set([pw(raw), raw])]) { try { k = await openKey(en, x); break; } catch {} }
         if (k) { await DB.connect(k); try { await DB.sync(); } catch {} u = DB.get("users", en.u) || await check(); } } catch {} }
     if (u) return enter(u);
-    btn.disabled = false; btn.textContent = "ورود"; err.textContent = DB.info().status === "auth" ? "این دستگاه از اطلاعات مغازه جدا شده (کلید قدیمی). رمز بلندِ خودتان را بزنید، یا از «همگام‌سازی» دوباره وصلش کنید."
+    btn.disabled = false; btn.textContent = "ورود"; err.textContent = DB.info().status === "auth" ? "این دستگاه از اطلاعات مغازه جدا شده (کلید قدیمی). از «همگام‌سازی» یا لینک مدیر دوباره وصلش کنید."
       : "نام کاربری یا رمز درست نیست. اگر دستگاه رمز قبلی را خودش پر کرده، پاکش کنید و رمز تازه را بنویسید.";
     f.classList.remove("bad"); void f.offsetWidth; f.classList.add("bad"); f.p.select(); };
 }
@@ -296,8 +296,7 @@ function forgotView(name0 = "") {
       <label class="f wide"><span>رمز تازه</span><span class="pwrow"><input name="p" type="password" dir="ltr" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false"><button type="button" class="eye" data-eye>نمایش</button></span></label>
       <p class="pwmsg"></p><div class="ideas"><small class="sub">پیشنهاد ساده و به‌یادماندنی؛ بزنید تا بنشیند</small><div class="chips-row"></div></div>
       <label class="f wide"><span>تکرار رمز</span><input name="p2" type="password" dir="ltr" autocomplete="new-password" autocapitalize="none" autocorrect="off" spellcheck="false"></label>`;
-    const upd = () => { const p = pw(f.p.value), L = !p ? 0 : passOk(p) ? 3 : /^\d{4,8}$/.test(p) ? 2 : 1, m = $(".pwmsg", f);
-      m.className = "pwmsg l" + L; m.textContent = ["", "هنوز کامل نیست: ۴ تا ۸ رقم، یا دست‌کم ۸ حرف با حرف و عدد.", "رمز کوتاه: فقط روی دستگاه‌های مغازه.", "✓ عالی: از هر دستگاهی وارد می‌شود."][L];
+    const upd = () => { const p = pw(f.p.value);
       $(".ideas .chips-row", f).innerHTML = passIdeas(u.name, f.p.value).map(x => `<button type="button" class="chip" data-idea="${esc(x)}" dir="ltr">${esc(x)}</button>`).join(""); };
     f.p.oninput = upd; upd(); $("[name=a0]", f).focus();
     box.onclick = e => { const b = e.target.closest("button"); if (!b) return;
@@ -1241,7 +1240,7 @@ function usersView() {
     <div class="list">${L.map(u => `<div class="row"><span class="t">${esc(u.name)}<em class="tag">${u.role === "owner" ? "مدیر" : "فروشنده"}</em>${u.off ? `<em class="tag off">غیرفعال</em>` : ""}${u.id === me().id ? `<em class="tag">شما</em>` : ""}</span>
       <span class="btns"><button class="btn sm" data-act="upin" data-id="${u.id}">نام و رمز</button>${keyList().some(e => e.u === u.id) ? `<small class="sub">✓ از هر دستگاهی</small>` : ""}${u.rq ? `<small class="sub">✓ سؤال فراموشی</small>` : ""}${u.id !== me().id ? `<button class="btn sm ghost" data-act="uoff" data-id="${u.id}">${u.off ? "فعال کن" : "غیرفعال"}</button><button class="btn sm danger" data-act="udel" data-id="${u.id}">حذف</button>` : ""}</span></div>`).join("")}</div></section>
     <div class="quick"><button class="btn${add === "owner" ? " pri" : ""}" data-act="uadd" data-r="owner">+ افزودن مدیر</button><button class="btn${add === "seller" ? " pri" : ""}" data-act="uadd" data-r="seller">+ افزودن فروشنده</button></div>
-    ${add ? `<form id="uf" class="card"><h2>${add === "owner" ? "مدیر جدید" : "فروشنده‌ی جدید"}</h2><div class="grid">${field("نام", "n", "", { req: 1 })}${field("رمز", "p", "", { type: "password", ph: "۴ تا ۸ رقم، یا ۸ حرف با حرف و عدد" })}</div><p class="note">با رمز ۸ حرفی (حرف و عدد) از هر دستگاهی وارد می‌شود؛ رمز ۴ تا ۸ رقمی فقط روی دستگاه‌های مغازه.</p><button class="btn pri wide">افزودن</button></form>` : ""}
+    ${add ? `<form id="uf" class="card"><h2>${add === "owner" ? "مدیر جدید" : "فروشنده‌ی جدید"}</h2><div class="grid">${field("نام", "n", "", { req: 1 })}${field("رمز", "p", "", { type: "password", ph: "رمز" })}</div><p class="note">با رمز ۸ حرفی (حرف و عدد) از هر دستگاهی وارد می‌شود؛ رمز ۴ تا ۸ رقمی فقط روی دستگاه‌های مغازه.</p><button class="btn pri wide">افزودن</button></form>` : ""}
     <section class="card"><h2>دستگاه‌ها</h2>${DB.info().connected ? `<p class="note">برای وصل کردن گوشی یا کامپیوتر تازه، «افزودن دستگاه» را بزنید و کد را با دوربین آن دستگاه اسکن کنید (یا لینک را برایش بفرستید). بعد با اسم و رمز خودش وارد می‌شود.</p>
       <button class="btn pri wide" data-act="adddev">+ افزودن دستگاه</button><div id="dev"></div>` : `<p class="note">این دستگاه به گیت‌هاب وصل نیست؛ اول از «همگام‌سازی و پشتیبان» وصلش کنید.</p>`}</section>`, { back: 1 });
   if (S.devOpen && $("#dev")) showDevice(); // stays open when another device's change repaints the page
