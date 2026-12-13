@@ -5,7 +5,7 @@ import * as FI from "./fi.js?v=1";
 import * as FC from "./fi-c.js?v=1";
 import * as FD from "./fi-d.js?v=1";
 import * as FE from "./fi-e.js?v=1";
-import { HELP, helpKey } from "./help.js?v=1";
+import { HELP, helpKey } from "./help.js?v=2";
 import * as GL from "./glass.js?v=1";
 import { num, digits, fa, gr, r0, g3, faDigits, lab, MITHQAL, pctOk, FX, fxName, fxFmt, itemCalc, buyCalc, meltCalc, tradeCalc, invCalc, normalize, addBal, balance, priceOn, period, report, stock, holdings, nidOk, cardOk, latin, tillCalc } from "./calc.js?v=25";
 
@@ -78,11 +78,12 @@ const NAV = [["#/", "خانه", "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 
   ["#/users", "پنل مدیر", "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z", 1, "d"], ["#/settings", "تنظیمات چاپ", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z", 1, "d"],
   ["#/fi/home", "داشبورد مدیر", "M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 4v3h6V4z", 1, "d"], ["#/fi/audit", "هشدارها", "M12 4l9 16H3zM12 10v4M12 17v.5", 1, "d"], ["#/fi", "تحلیل مالی", "M4 20h16M7 16v-4M12 16V8M17 16v-7", 1, "d"], ["#/fi/profit", "سود و نقدینگی", "M4 17l5-5 4 4 7-8M15 8h5v5", 1, "d sub"], ["#/metal", "گردش طلا و انبارگردانی", "M4 18h16M6 18l2-6h8l2 6M9 12l1.5-5h3L15 12", 1, "d"], ["#/log", "تاریخچه‌ی تغییرات", "M12 7v5l3 2M3.5 12a8.5 8.5 0 1 0 2.5-6M3 4v4h4", 1, "d"],
   ["#/sync", "همگام‌سازی و پشتیبان", "M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3M20 4v4h-4M4 20v-4h4", 0, "d"], ["#/cats", "دسته‌های کالا", "M4 4h7l9 9-7 7-9-9zM8 8h.01", 1, "d"],
+  ["#/apps", "دانلود برنامه‌ها", "M12 4v11M7 10l5 5 5-5M5 20h14", 0, "d"],
   ["#/help", "راهنما", "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.01", 0, "d"], ["#/more", "بیشتر", "M4 6h16M4 12h16M4 18h16", 0, "m"]];
 /* the menu in groups (owner 2026-12-09: «همه بخش‌ها رو مرتب کن»): the 1366 side menu and the 390 «بیشتر» list use the same
    groups in the same order; the 390 bottom bar keeps its four places (items without "d"). Owner-only items stay hidden from sellers. */
 const NAVG = [["کار روزانه", ["#/", "#/invoices", "#/parties"]], ["کالا و طلا", ["#/products", "#/cats", "#/prices", "#/market", "#/melt", "#/metal"]],
-  ["پول", ["#/till", "#/expenses", "#/report"]], ["مدیر", ["#/fi/home", "#/fi/audit", "#/fi", "#/fi/profit", "#/log", "#/users"]], ["تنظیمات و راهنما", ["#/settings", "#/sync", "#/help"]]];
+  ["پول", ["#/till", "#/expenses", "#/report"]], ["مدیر", ["#/fi/home", "#/fi/audit", "#/fi", "#/fi/profit", "#/log", "#/users"]], ["تنظیمات و راهنما", ["#/settings", "#/sync", "#/apps", "#/help"]]];
 const navItem = href => NAV.find(n => n[0] === href), navSeen = n => n && (!n[3] || isOwner());
 const MORE_T = { "#/users": "پنل مدیر: کاربران و دستگاه‌ها", "#/products": "موجودی" };
 const PAYX = { ...PAY, disc: "تخفیف ریالی", pl: "سود و زیان انباشته" };
@@ -1759,6 +1760,36 @@ function fdPosHTML(st) {
       <div class="kv big"><span>خالص</span><b class="${fdCls(X.net)}">${fdU(u, X.net)}</b></div></a>`; }).join("") : `<p class="empty">همه‌ی حساب‌ها تسویه است.</p>`}`;
 }
 
+/* ---------- دانلود برنامه‌ها (owner 2026-12-13): the Windows app «ولور» (desktop/, Tauri) from GitHub Releases. The button
+   always points at the newest installer (releases/latest/download/vellor-setup.exe, a fixed name set in desktop.yml);
+   version, size and date come from GitHub's API and are kept on this device for when the API doesn't answer. ---------- */
+const APPS_REL = "https://api.github.com/repos/LEON-Gold/vellor/releases/latest";
+const APPS_DL = "https://github.com/LEON-Gold/vellor/releases/latest/download/vellor-setup.exe";
+function appsInfo(r) {
+  const a = (r.assets || []).find(x => x.name === "vellor-setup.exe") || (r.assets || []).find(x => /setup\.exe$/i.test(x.name));
+  return { v: String(r.tag_name || "").replace(/^v/, ""), size: a ? a.size : 0, at: r.published_at || "" };
+}
+function appsView() {
+  let info = null; try { info = JSON.parse(lsGet("vellor.apps") || "null"); } catch {}
+  const meta = i => !i ? `<span>در حال خواندن نسخه…</span>`
+    : `<span>نسخه‌ی ${faDigits(i.v)}</span>${i.size ? `<span>${faDigits((i.size / 1048576).toFixed(1))} مگابایت</span>` : ""}${i.at ? `<span>${faDigits(J.str(J.dayOf(new Date(i.at))))}</span>` : ""}`;
+  const soon = (n, d) => `<section class="card appc soon" aria-disabled="true"><div class="apph"><span class="appi" aria-hidden="true">${d}</span><div><h2>${n}</h2><p class="appm"><span>به‌زودی</span></p></div></div></section>`;
+  shell("دانلود برنامه‌ها", `<p class="note">ولور را روی کامپیوتر مثل یک برنامه‌ی جدا باز کنید؛ همان اطلاعات و همان ورود، بدون مرورگر.</p>
+    <section class="card appc"><div class="apph"><span class="appi" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 5.5l7.5-1v7H3zM11.5 4.4L21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.4z"/></svg></span>
+      <div><h2>ولور برای ویندوز</h2><p class="appm" id="appm">${meta(info)}</p></div></div>
+      <a class="btn pri wide appdl" href="${APPS_DL}" download>دانلود</a>
+      <ol class="hsteps appst"><li>فایل «⁨vellor-setup.exe⁩» را باز کنید.</li>
+        <li>فقط بار اول ممکن است ویندوز بگوید «⁨Windows protected your PC⁩»؛ «⁨More info⁩» و بعد «⁨Run anyway⁩» را بزنید.</li>
+        <li>نصب چند ثانیه طول می‌کشد و «ولور» در منوی استارت می‌آید؛ بازش کنید و با نام و رمز خودتان وارد شوید.</li></ol>
+      <p class="note">نسخه‌های تازه خودشان نصب می‌شوند: برنامه پیام «نسخه‌ی تازه آمد — نصب کن» را نشان می‌دهد و بعد از نصب دوباره باز می‌شود.</p></section>
+    ${soon("ولور برای اندروید", `<svg viewBox="0 0 24 24"><path d="M6 10h12v8H6zM8 10a4 4 0 0 1 8 0M9 7.5h.01M15 7.5h.01M8 18v2M16 18v2"/></svg>`)}
+    ${soon("ولور برای مک", `<svg viewBox="0 0 24 24"><path d="M3 5h18v11H3zM9 20h6M12 16v4"/></svg>`)}`);
+  fetch(APPS_REL, { headers: { Accept: "application/vnd.github+json" } }).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(r => {
+    const i = appsInfo(r); if (!i.v) return; lsSet("vellor.apps", JSON.stringify(i));
+    const m = document.getElementById("appm"); if (m) m.innerHTML = meta(i);
+  }).catch(() => { const m = document.getElementById("appm"); if (m && !info) m.innerHTML = `<span>تازه‌ترین نسخه</span>`; });
+}
+
 FE.ui({ shell, toast, me }); // FI phase E screens use the same page frame
 /* ---------- راهنما (owner 2026-12-09): «؟» in each page's header opens that page's help (a bottom sheet on the phone, a side
    panel on the computer); #/help lists every section, a seller only theirs. The text lives in js/help.js. ---------- */
@@ -1768,7 +1799,7 @@ function pageHelp(h) {
   return k && HELP[k] && (k !== "home" || !first) && (HELP[k].who === "all" || isOwner()) ? k : null;
 }
 const HGROUPS = [["کار روزانه", ["home", "invoices", "inv-new", "parties", "party", "payments"]], ["کالا و طلا", ["products", "cats", "prices", "market", "melt", "metal", "metal-count"]],
-  ["پول", ["till", "expenses", "report"]], ["مدیر", ["fi-home", "fi-audit", "fi", "fi-profit", "log", "hist", "users"]], ["تنظیمات", ["settings", "sync"]]];
+  ["پول", ["till", "expenses", "report"]], ["مدیر", ["fi-home", "fi-audit", "fi", "fi-profit", "log", "hist", "users"]], ["تنظیمات", ["settings", "sync", "apps"]]];
 const helpSeen = k => HELP[k] && (HELP[k].who === "all" || isOwner());
 const helpBody = H => `${(H.p || []).map(x => `<p>${esc(x)}</p>`).join("")}
   ${H.steps && H.steps.length ? `<h3>قدم‌به‌قدم</h3><ol class="hsteps">${H.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
@@ -1828,6 +1859,7 @@ export function render() {
     case "market": return seg[1] ? marketItem(seg[1]) : marketView();
     case "melt": return meltView();
     case "more": return moreView();
+    case "apps": return appsView();
     case "help": return helpView(seg[1]);
     default: return homeView();
   }

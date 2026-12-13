@@ -1,7 +1,9 @@
 # «ولور» for Windows (desktop/, Tauri v2). A tag v1.2.3 → NSIS installer + latest.json (signed with the updater key:
 # secrets TAURI_SIGNING_PRIVATE_KEY / _PASSWORD, the owner's Keychain «vellor-updater-key») → GitHub Release.
+# The installer always has the fixed name vellor-setup.exe (GitHub drops Persian letters from asset names, which broke
+# tauri-action's latest.json in v0.1.0), so releases/latest/download/vellor-setup.exe is the site's stable «دانلود» link.
 # Installed apps read releases/latest/download/latest.json and update themselves. A tag with «-» (v1.2.3-beta) is a
-# prerelease, which installed apps never see.
+# prerelease, which installed apps and the download link never see.
 name: desktop
 on:
   push: { tags: ["v*"] }
@@ -9,7 +11,11 @@ permissions: { contents: write }
 jobs:
   windows:
     runs-on: windows-latest
-    defaults: { run: { working-directory: desktop } }
+    defaults: { run: { shell: pwsh } }
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,19 +23,26 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: desktop/src-tauri }
-      - run: npm install --no-audit --no-fund
-      - run: node tools/version.mjs ${{ github.ref_name }}
-      - uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        with:
-          projectPath: desktop
-          tagName: ${{ github.ref_name }}
-          releaseName: "ولور ${{ github.ref_name }}"
-          releaseBody: "نصب: فایل setup.exe را بگیر و باز کن. نسخه‌های نصب‌شده خودشان به‌روز می‌شوند."
-          releaseDraft: false
-          prerelease: ${{ contains(github.ref_name, '-') }}
-          includeUpdaterJson: true
-          args: --bundles nsis
+      - name: build
+        working-directory: desktop
+        run: |
+          npm install --no-audit --no-fund
+          node tools/version.mjs ${{ github.ref_name }}
+          npx tauri build --bundles nsis
+          if ($LASTEXITCODE) { throw 'build failed' }
+          New-Item -ItemType Directory -Force ../out | Out-Null
+          $exe = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          Copy-Item $exe.FullName ../out/vellor-setup.exe
+          Copy-Item "$($exe.FullName).sig" ../out/vellor-setup.exe.sig
+      - name: release
+        run: |
+          $tag = '${{ github.ref_name }}'; $v = $tag -replace '^v', ''
+          $sig = (Get-Content out/vellor-setup.exe.sig -Raw).Trim()
+          @{ version = $v; notes = "ولور $v"; pub_date = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ');
+             platforms = @{ 'windows-x86_64' = @{ signature = $sig; url = "https://github.com/${{ github.repository }}/releases/download/$tag/vellor-setup.exe" } } } |
+            ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8NoBOM out/latest.json
+          $pre = if ($tag -like '*-*') { '--prerelease' } else { '--latest' }
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE) { gh release create $tag --title "ولور $tag" --notes "نصب: vellor-setup.exe را بگیر و باز کن. نسخه‌های نصب‌شده خودشان به‌روز می‌شوند." $pre }
+          gh release upload $tag out/vellor-setup.exe out/vellor-setup.exe.sig out/latest.json --clobber
+          if ($LASTEXITCODE) { throw 'upload failed' }

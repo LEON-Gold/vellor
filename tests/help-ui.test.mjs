@@ -82,20 +82,20 @@ try {
   await A(nav("#/"));
   check("1366 side menu: five groups in order", JSON.stringify(await A(groups)) === JSON.stringify(ORDER), JSON.stringify(await A(groups)));
   const L = await A(sideLinks);
-  const want = ["#/", "#/invoices", "#/parties", "#/products", "#/cats", "#/prices", "#/market", "#/melt", "#/metal", "#/till", "#/expenses", "#/report", "#/fi/home", "#/fi/audit", "#/fi", "#/fi/profit", "#/log", "#/users", "#/settings", "#/sync", "#/help"];
+  const want = ["#/", "#/invoices", "#/parties", "#/products", "#/cats", "#/prices", "#/market", "#/melt", "#/metal", "#/till", "#/expenses", "#/report", "#/fi/home", "#/fi/audit", "#/fi", "#/fi/profit", "#/log", "#/users", "#/settings", "#/sync", "#/apps", "#/help"];
   check("1366 side menu: every item, in group order", JSON.stringify(L) === JSON.stringify(want), JSON.stringify(L));
   check("1366 side menu fits or scrolls inside itself", await A("const s=document.querySelector('.side .snav');return s.scrollHeight<=s.clientHeight+1||getComputedStyle(s).overflowY==='auto'"));
   // ---- help button and sheet ----
   check("home has «؟»", await A("return !!document.querySelector('.top [data-act=help][data-k=home]')"));
   check("«؟» on the till page too (tab ۳ wrote every section)", await A(nav("#/till") + "return !!document.querySelector('.top [data-act=help][data-k=till]')"));
   check("no «؟» on pages that are not sections (#/more, #/help)", await A(nav("#/more") + "const a=!document.querySelector('.top [data-act=help]');" + nav("#/help") + "return a && !document.querySelector('.top [data-act=help]')"));
-  check("an edited invoice uses «inv-new» (helpKey from help.js)", await A(`const m=await import('./js/help.js?v=1');return m.helpKey('#/inv/x/edit')==='inv-new' && m.helpKey('#/fi/who')==='fi-home'`));
+  check("an edited invoice uses «inv-new» (helpKey from help.js)", await A(`const m=await import('./js/help.js?v=2');return m.helpKey('#/inv/x/edit')==='inv-new' && m.helpKey('#/fi/who')==='fi-home'`));
   const sh = await A(nav("#/invoices") + click(".top [data-act=help]") + T(300) + "const d=document.querySelector('dialog.help-dlg[open]');return d?[d.innerText,d.getBoundingClientRect().left,d.getBoundingClientRect().width,innerWidth]:null");
   check("1366: help opens as a side panel on the left with the page's text", sh && /فاکتورها/.test(sh[0]) && /قدم‌به‌قدم/.test(sh[0]) && sh[1] < 2 && sh[2] <= 421, JSON.stringify(sh && sh.slice(1)));
   await A(T(300)); await A.shot(path.join(SHOTS, "sheet-1366-light.png"), 1);
   check("the panel closes", await A(click("dialog.help-dlg [data-x]") + T(200) + "return !document.querySelector('dialog.help-dlg')"));
   const hp = await A(nav("#/help") + text);
-  check("#/help (owner): every one of the 25 sections, in groups", await A("return document.querySelectorAll('.hcard').length") === 25 && /کار روزانه/.test(hp) && /مدیر/.test(hp), hp.slice(0, 300));
+  check("#/help (owner): every one of the 26 sections, in groups", await A("return document.querySelectorAll('.hcard').length") === 26 && /کار روزانه/.test(hp) && /مدیر/.test(hp), hp.slice(0, 300));
   check("#/help/fi-profit opens that section", await A(nav("#/help/fi-profit") + "return document.getElementById('h-fi-profit').open"));
   check("«همه‌ی راهنما» in the sheet goes to #/help/<key>", await A(nav("#/fi/profit") + click(".top [data-act=help]") + T(200) + click("dialog.help-dlg .hfoot a") + T(800) + "return location.hash==='#/help/fi-profit' && !document.querySelector('dialog.help-dlg')"));
   // ---- screens at 390 and 1366, light and dark ----
@@ -121,9 +121,9 @@ try {
   await A("localStorage.removeItem('vellor.user');" + nav("#/") + T(300));
   await A(set("#lg [name=u]", "دانیال") + set("#lg [name=p]", "1234") + "document.getElementById('lg').requestSubmit();" + T(800));
   const sl = await A(nav("#/") + sideLinks), sg = await A(groups);
-  check("seller: only their items; no owner group", JSON.stringify(sl) === JSON.stringify(["#/", "#/invoices", "#/parties", "#/products", "#/market", "#/melt", "#/sync", "#/help"]) && !sg.includes("مدیر") && !sg.includes("پول"), JSON.stringify([sl, sg]));
+  check("seller: only their items; no owner group", JSON.stringify(sl) === JSON.stringify(["#/", "#/invoices", "#/parties", "#/products", "#/market", "#/melt", "#/sync", "#/apps", "#/help"]) && !sg.includes("مدیر") && !sg.includes("پول"), JSON.stringify([sl, sg]));
   const sp = await A(nav("#/help") + text);
-  check("seller: #/help shows only the 10 sections for everyone", await A("return document.querySelectorAll('.hcard').length") === 10 && !/سود و نقدینگی/.test(sp), sp.slice(0, 200));
+  check("seller: #/help shows only the 11 sections for everyone", await A("return document.querySelectorAll('.hcard').length") === 11 && !/سود و نقدینگی/.test(sp), sp.slice(0, 200));
   check("seller: no «؟» for an owner-only help (#/fi/profit → home)", await A(nav("#/fi/profit") + "return location.hash==='#/' && !document.querySelector('[data-k=fi-profit]')"));
   await A.size(390, true); await A(nav("#/more") + "__vellor.render();" + T(300)); await A.shot(path.join(SHOTS, "more-390-seller.png"));
   check("no page errors", errors.length === 0, errors.join(" | "));
