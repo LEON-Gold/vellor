@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>ولور</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  html,body{margin:0;height:100%;background:#0e0e10;color:#eee;font:16px/1.8 Tahoma,"Segoe UI",sans-serif}
+  main{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;box-sizing:border-box}
+  h1{margin:0;font-size:30px;letter-spacing:2px}
+  p{margin:0;color:#aaa}
+  .bar{width:160px;height:3px;background:#222;border-radius:2px;overflow:hidden}
+  .bar i{display:block;width:40%;height:100%;background:#c9a24a;animation:go 1.2s ease-in-out infinite}
+  @keyframes go{0%{margin-right:-40%}100%{margin-right:100%}}
+  button{font:inherit;padding:8px 22px;border-radius:8px;border:1px solid #c9a24a;background:#c9a24a;color:#111;cursor:pointer}
+  button.alt{background:transparent;color:#c9a24a}
+  #off{display:none}
+  .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+</style>
+</head>
+<body>
+<main id="load"><h1>ولور</h1><div class="bar"><i></i></div><p>در حال باز کردن…</p></main>
+<main id="off">
+  <h1>ولور</h1>
+  <p>اینترنت در دسترس نیست یا سایت جواب نمی‌دهد.</p>
+  <div class="row">
+    <button id="retry">دوباره امتحان کن</button>
+    <button class="alt" id="saved">باز کردن نسخه‌ی ذخیره‌شده</button>
+  </div>
+  <p style="font-size:13px">وقتی اینترنت برگردد خودش دوباره امتحان می‌کند.</p>
+</main>
+<script>
+// opens the live site; on no answer within 12 s → the offline page (the site's own service worker keeps a saved copy)
+const SITE = 'https://leon-gold.github.io/vellor/';
+const $ = id => document.getElementById(id);
+function open_() { location.replace(SITE); }
+async function tryOpen() {
+  $('off').style.display = 'none'; $('load').style.display = 'flex';
+  const c = new AbortController(); const t = setTimeout(() => c.abort(), 12000);
+  try { await fetch(SITE, { mode: 'no-cors', cache: 'no-store', signal: c.signal }); open_(); }
+  catch (e) { $('load').style.display = 'none'; $('off').style.display = 'flex'; }
+  finally { clearTimeout(t); }
+}
+$('retry').onclick = tryOpen;
+$('saved').onclick = open_;
+addEventListener('online', tryOpen);
+tryOpen();
+</script>
+</body>
+</html>

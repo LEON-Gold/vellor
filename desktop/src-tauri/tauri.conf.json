@@ -1,0 +1,31 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "ولور",
+  "mainBinaryName": "vellor",
+  "version": "0.1.0",
+  "identifier": "gallery.vellor.desktop",
+  "build": { "frontendDist": "../src" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "app"],
+    "createUpdaterArtifacts": true,
+    "publisher": "VELOR GOLD",
+    "shortDescription": "ولور",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "windows": {
+      "nsis": { "installMode": "currentUser" }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IERDNUVBQjAwRTVDNkY3QjIKUldTeTk4YmxBS3RlM0pSTWVXNml3ZmtBZENadjIvcXpaTTdMN2lMUGFrVjhCMThiZmF0dk9HL3QK",
+      "endpoints": ["https://github.com/LEON-Gold/vellor/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
+  }
+}
