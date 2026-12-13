@@ -6,6 +6,7 @@ import * as FC from "./fi-c.js?v=1";
 import * as FD from "./fi-d.js?v=1";
 import * as FE from "./fi-e.js?v=1";
 import { HELP, helpKey } from "./help.js?v=1";
+import * as GL from "./glass.js?v=1";
 import { num, digits, fa, gr, r0, g3, faDigits, lab, MITHQAL, pctOk, FX, fxName, fxFmt, itemCalc, buyCalc, meltCalc, tradeCalc, invCalc, normalize, addBal, balance, priceOn, period, report, stock, holdings, nidOk, cardOk, latin, tillCalc } from "./calc.js?v=25";
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -91,7 +92,7 @@ let animate = true; // a new page slides in and its numbers count up; a repaint 
 // light or dark by hand (kept on this device), else as the phone is; the browser bar follows
 function setTheme(t) {
   lsSet("vellor.theme", t || null); if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
-  for (const m of document.querySelectorAll('meta[name="theme-color"]')) { if (!m.dataset.c) m.dataset.c = m.content; m.content = t ? (t === "dark" ? "#101811" : "#22301F") : m.dataset.c; }
+  for (const m of document.querySelectorAll('meta[name="theme-color"]')) { if (!m.dataset.c) m.dataset.c = m.content; m.content = t ? (t === "dark" ? "#0A0F0B" : "#E6EADF") : m.dataset.c; }
 }
 function shell(title, body, o = {}) {
   const i = DB.info(), h = location.hash || "#/", u = me() || {};
@@ -329,22 +330,40 @@ const effect = (r, g, fxd) => [r ? `${fa(Math.abs(r))} ریال ${r > 0 ? "بد�
   ...Object.entries(fxd || {}).filter(([, v]) => v).map(([k, v]) => `${fxFmt(k, Math.abs(v))} ${fxName(k)} ${v > 0 ? "بدهکار" : "بستانکار"}`)].filter(Boolean).join(" · ") || "تسویه";
 
 // ---------- home ----------
+/* home as a «glass ledger» dashboard (v59, owner 2026-12-13: Vellor in Grand Leon's glass look): the gold price with its last
+   recorded prices, today's numbers as tiles with a 7-day line, stock as a half-ring, open accounts as a ring, 12 days of sales
+   as slim bars with today bright. A seller sees the price, their own day, stock and the latest invoices. */
 function homeView() {
-  const d = day(), price = todayPrice(), R = report(st(), d, d), mine = me(), SK = stock(DB.all("products"), DB.all("invoices"));
-  const low = DB.all("products").filter(p => SK[p.id] && SK[p.id].low);
+  const d = day(), price = todayPrice(), S0 = st(), R = report(S0, d, d), mine = me(), own = isOwner(), PR = DB.all("products"), SK = stock(PR, DB.all("invoices"));
+  const low = PR.filter(p => SK[p.id] && SK[p.id].low);
   const recent = DB.all("invoices").sort((a, b) => b.u - a.u).slice(0, 6);
   const P = R.people[mine.name] || { n: 0, saleR: 0, saleG: 0 };
+  const days = Array.from({ length: 12 }, (_, k) => d - 11 + k), RD = days.map(x => x === d ? R : report(S0, x, x));
+  const pick = f => RD.slice(-7).map(f), dom = x => faDigits(String(J.d2j(x)[2]));
+  const pHist = DB.all("prices").sort((a, b) => a.day - b.day || a.u - b.u).slice(-14).map(x => +x.gram);
+  const pieces = PR.reduce((a, p) => a + Math.max(0, (SK[p.id] || {}).qty || 0), 0), okPct = PR.length ? Math.round((PR.length - low.length) / PR.length * 100) : 0;
+  let owed = 0, owe = 0, nDr = 0, nCr = 0;
+  if (own) { const inv = DB.all("invoices"), pay = DB.all("payments"); for (const p of DB.all("parties")) { const b = balance(p.id, inv, pay, p);
+    if (b.r > 0 || b.g > 0.0005) nDr++; if (b.r < 0 || b.g < -0.0005) nCr++; if (b.r > 0) owed += b.r; else owe -= b.r; } }
+  const tile = (t, v, sub, sp, cls = "") => `<div class="gt${cls}"><small>${t}</small><b>${v}</b>${sub ? `<span>${sub}</span>` : ""}${sp || ""}</div>`;
   shell(shop().name || "گالری ولور", `
-    <section class="card price"><div><small>قیمت هر گرم طلای ۱۸ عیار امروز</small><b>${price ? moneyC(price) : "تعیین نشده"}</b></div>
-      ${isOwner() ? `<a class="btn sm" href="#/prices">تعیین قیمت</a>` : ""}</section>
-    <div class="quick home-q"><a class="btn pri" href="#/inv/new">+ فاکتور</a><a class="btn" href="#/party/new/edit">+ طرف‌حساب</a>${isOwner() ? `<a class="btn" href="#/expense/new">هزینه</a>` : ""}</div>
+    <section class="card price ghero"><div><small>قیمت هر گرم طلای ۱۸ عیار امروز</small><b>${price ? moneyC(price) : "تعیین نشده"}</b></div>
+      ${isOwner() ? `<a class="btn sm" href="#/prices">تعیین قیمت</a>` : `<a class="btn sm" href="#/market">بازار</a>`}${GL.line(pHist, 320, 44)}</section>
+    <div class="quick home-q"><a class="btn pri" href="#/inv/new">+ فاکتور</a><a class="btn" href="#/party/new/edit">+ طرف‌حساب</a>${own ? `<a class="btn" href="#/expense/new">هزینه</a>` : ""}</div>
     ${low.length ? `<section class="card warnc"><h2>موجودی کم: سفارش بدهید</h2><div class="list">${low.map(p => `<a class="row" href="#/product/${p.id}"><span class="t">${esc(faDigits(p.code))} · ${esc(p.name)}</span><span class="v"><span class="dr">${fa(SK[p.id].qty)} عدد</span><small>حد سفارش ${fa(p.minQty)}</small></span></a>`).join("")}</div></section>` : ""}
-    ${isOwner() ? `<section class="card"><h2>امروز</h2><div class="kpis">
-      <div><small>فاکتورها</small><b>${cnt(R.n)}</b><span>فروش ${money(R.saleR)}${R.saleG ? " · " + gr(R.saleG) + " گرم" : ""}</span></div>
-      <div><small>سود</small><b>${moneyC(R.profitR)}</b><span>${cnt(R.profitG, "g")} گرم</span></div>
-      <div><small>خرید از مشتری</small><b>${cnt(R.buyG, "g")} گرم</b><span>${money(R.buyR)}</span></div>
-      <div><small>هزینه‌ها</small><b>${moneyC(R.expR)}</b><span>${gr(R.expG)} گرم</span></div></div></section>`
-    : `<section class="card"><h2>امروزِ ${esc(mine.name)}</h2><p class="big">${fa(P.n)} فاکتور · ${money(P.saleR)}${P.saleG ? " · " + gr(P.saleG) + " گرم" : ""}</p></section>`}
+    ${own ? `<section class="card gtoday"><h2>امروز</h2><div class="kpis gtiles">
+      ${tile("فروش", moneyC(R.saleR), `<em class="pill">${fa(R.n)} فاکتور</em>${R.saleG ? " " + gr(R.saleG) + " گرم" : ""}`, GL.line(pick(x => x.saleR)))}
+      ${tile("سود", moneyC(R.profitR), `${cnt(R.profitG, "g")} گرم`, GL.line(pick(x => x.profitR)))}
+      ${tile("خرید از مشتری", `${cnt(R.buyG, "g")} <small>گرم</small>`, money(R.buyR), GL.line(pick(x => x.buyG)))}
+      ${tile("هزینه‌ها", moneyC(R.expR), `${gr(R.expG)} گرم`, GL.line(pick(x => x.expR)))}</div></section>`
+    : `<section class="card gtoday"><h2>امروزِ ${esc(mine.name)}</h2><div class="kpis gtiles">${tile("فروش من", money(P.saleR), `<em class="pill">${fa(P.n)} فاکتور</em>${P.saleG ? " " + gr(P.saleG) + " گرم" : ""}`)}</div></section>`}
+    <div class="gpair">
+      <a class="card gcard" href="#/products"><h2>موجودی</h2>${GL.half(okPct, `<b>${cnt(pieces)}</b><small>عدد در موجودی</small>`, "موجودی سالم " + okPct + "٪")}
+        <div class="glegend"><span><i class="k1"></i>کالا ${fa(PR.length)}</span><span><i class="k2"></i>کم ${fa(low.length)}</span></div></a>
+      ${own ? `<a class="card gcard" href="#/parties"><h2>حساب‌ها</h2>${GL.ring([{ v: owed, cls: "v1" }, { v: owe, cls: "v2" }], `<b>${cnt(nDr + nCr)}</b><small>حساب باز</small>`, "طلب و بدهی")}
+        <div class="glegend"><span><i class="k1"></i>طلب ما ${moneyC(owed)}</span><span><i class="k2"></i>بدهی ما ${moneyC(owe)}</span></div></a>` : ""}
+    </div>
+    ${own ? `<section class="card gchart"><div class="ghd"><h2>فروش ۱۲ روز</h2><em class="pill">امروز ${moneyC(R.saleR)}</em></div>${GL.bars(RD.map(x => x.saleR), days.map(dom), 11, "فروش روزانه")}</section>` : ""}
     <section class="card"><h2>آخرین فاکتورها</h2>${recent.length ? `<div class="list">${recent.map(invRow).join("")}</div>` : `<p class="empty">هنوز فاکتوری ثبت نشده.</p>`}</section>`, { sub: dstr(d) });
 }
 const invRow = raw => { const i = invCalc(raw), parts = [i.items.some(l => l.dir !== "in" && !l.ret) && "فروش", i.items.some(l => l.dir === "in" && !l.ret) && "دریافت کالا", i.items.some(l => l.ret) && "مرجوعی", i.buys.length && "خرید از مشتری", i.melt.length && (i.meltBuyR && i.meltSellR ? "خرید و فروش آبشده" : i.meltBuyR ? "خرید آبشده" : i.meltSellR ? "فروش آبشده" : "آبشده"), i.misc.length && "متفرقه", i.fx.length && "ارز", (i.pays.length && !i.items.length && !i.buys.length) && "پول"].filter(Boolean);

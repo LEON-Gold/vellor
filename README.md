@@ -8,5 +8,6 @@ Vellor gallery's own accounting app (2026-11-29), written from scratch: no build
 - Stock: products with models (size, weight, opening count); the count is opening + received − sold from invoices; «حد سفارش» warns. Categories are editable (defaults: the usual jewellery kinds).
 - Users: one owner (everything), sellers (sale and buy invoices, parties; no profit, expenses or settings). PINs are stored hashed (PBKDF2).
 - Test: `node tests/app.test.mjs` (Chrome; two phones against a stand-in GitHub); `WIDTH=1366` runs it as a Windows laptop browser. `SHOT_DIR=<dir>` saves screenshots.
-- Layout: phone = bottom tabs; ≥900px = fixed side menu (248px) with every page, content up to 1120px, invoice totals beside the form. Motion is opacity/transform only (page enter 0.22s, headline numbers count up 0.6s), off under prefers-reduced-motion; no backdrop blur (weak PCs).
+- Layout: phone = bottom tabs; ≥900px = fixed side menu (248px) with every page, content up to 1120px, invoice totals beside the form. Motion is opacity/transform only (page enter 0.22s, headline numbers count up 0.6s), off under prefers-reduced-motion.
+- Look (v59, 2026-12-13): «glass ledger», `css/glass.css` (linked `media="screen"`, so printing is untouched) over app.css: frosted cards on a sage/gold field, pill buttons and chips; the home dashboard uses `js/glass.js` (ring, half-ring, slim bars, sparklines). Test + screenshots: `node tests/glass-ui.test.mjs` (SHOT_DIR=<dir>).
 - Publish: push this repo; GitHub Pages serves it at https://leon-gold.github.io/vellor/.
