@@ -454,7 +454,7 @@ try {
   { const emad = (await A(recs("users"))).find(u => u.name === "عماد");
     await A("for(let i=0;i<120&&[...document.querySelectorAll('dialog.udlg')].some(d=>d.open);i++)await new Promise(r=>setTimeout(r,250));");
     await A(nav("#/users") + T(300) + `document.querySelector('[data-act=upin][data-id="${emad.id}"]').click();` + T(300) + "{const f=[...document.querySelectorAll('dialog.udlg form')].pop();f.p.value='12';f.p.dispatchEvent(new Event('input',{bubbles:true}))}" + T(200));
-    const box = await A("const d=[...document.querySelectorAll('dialog.udlg')].pop();return {m:d.querySelector('.pwmsg').innerText,bar:d.querySelector('.pwbar').hidden,t:d.innerText}");
+    const box = await A("const d=[...document.querySelectorAll('dialog.udlg')].pop();return {m:d.querySelector('.pwmsg').innerText,bar:getComputedStyle(d.querySelector('.pwbar')).display==='none',t:d.innerText}");
     check("«نام و رمز»: a 2-character password shows no rule and no warning", box.m === "" && box.bar && !/دستگاه‌های مغازه|۴ تا ۸|کامل نیست/.test(box.t), JSON.stringify(box).slice(0, 300));
     await A.shot("17-short-pass.png");
     await A("{const f=[...document.querySelectorAll('dialog.udlg form')].pop();f.p2.value='12';f.requestSubmit()}" + "for(let i=0;i<60&&[...document.querySelectorAll('dialog.udlg')].some(d=>d.open);i++)await new Promise(r=>setTimeout(r,250));" + "await __vellor.DB.sync();" + T(300));

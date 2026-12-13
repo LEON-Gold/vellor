@@ -140,9 +140,9 @@ function connectView(msg = "") {
   $("#rl").onsubmit = async e => { e.preventDefault(); const f = e.target, b = $("button", f), er = $("#rle"), n = normName(f.n.value), pass = pw(f.p.value); er.textContent = "";
     if (!n || !pass) { er.textContent = "نام و رمز را بنویسید."; return; }
     b.disabled = true; b.textContent = "در حال ورود…";
-    const fail = t => { er.textContent = t; b.disabled = false; b.textContent = "ورود"; };
+    const fail = (t, soft) => { er.className = soft ? "note" : "err"; er.textContent = t; b.disabled = false; b.textContent = "ورود"; };
     let L; try { L = await (await fetch("p/k.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch { return fail("به سایت وصل نشد؛ اینترنت را بررسی کنید."); }
-    const en = (L || []).find(x => normName(x.n).toLowerCase() === n.toLowerCase()); if (!en) return fail("این دستگاه هنوز اطلاعات مغازه را ندارد: فایل پشتیبان یا لینک مدیر");
+    const en = (L || []).find(x => normName(x.n).toLowerCase() === n.toLowerCase()); if (!en) return fail("این دستگاه هنوز اطلاعات مغازه را ندارد: فایل پشتیبان یا لینک مدیر", 1);
     let k = null; for (const x of [...new Set([pass, f.p.value])]) { try { k = await openKey(en, x); break; } catch {} }
     if (!k) return fail("رمز درست نیست.");
     try { await DB.connect(k); } catch (x) { return fail(x.status === 401 || x.status === 403 ? "کلید مغازه عوض شده؛ از مدیر بخواهید رمزتان را دوباره بگذارد." : "به گیت‌هاب وصل نشد؛ اینترنت را بررسی کنید."); }
@@ -195,7 +195,7 @@ function userDlg(u) {
   document.body.append(d); d.showModal(); d.onclose = () => d.remove();
   const f = $("form", d), msg = $(".pwmsg", d), bar = $(".pwbar", d), chips = $(".ideas .chips-row", d);
   const upd = () => { const p = pw(f.p.value);
-    bar.hidden = true; f.p2.closest("label").hidden = !p;
+    bar.style.display = "none"; f.p2.closest("label").hidden = !p;
     msg.textContent = "";
     chips.innerHTML = passIdeas(f.n.value, f.p.value).map(x => `<button type="button" class="chip" data-idea="${esc(x)}" dir="ltr">${esc(x)}</button>`).join(""); };
   f.oninput = upd; upd();
