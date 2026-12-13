@@ -833,7 +833,7 @@ dialog.help-dlg::backdrop { background: rgb(10 12 18 / .45); }
 .hcard > .hbody { padding: 12px 16px 6px; }
 .mhelp .t svg { stroke: var(--accent); } .mhelp .s { padding-inline-start: 30px; }
 
-/* ---------- دانلود برنامه‌ها (v61) ---------- */
+/* ---------- دانلود برنامه‌ها (v61, v62 Windows only) ---------- */
 .appc { display: grid; gap: 14px; }
 .apph { display: flex; align-items: center; gap: 14px; }
 .apph h2 { margin: 0 0 2px; }
@@ -842,5 +842,3 @@ dialog.help-dlg::backdrop { background: rgb(10 12 18 / .45); }
 .appm { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: 13px; }
 .appdl { min-height: 54px; font-size: 17px; }
 .appst { margin: 0; }
-.appc.soon { opacity: .5; }
-.appc.soon .appi svg { stroke: var(--muted); }

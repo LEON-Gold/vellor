@@ -5,7 +5,7 @@ import * as FI from "./fi.js?v=1";
 import * as FC from "./fi-c.js?v=1";
 import * as FD from "./fi-d.js?v=1";
 import * as FE from "./fi-e.js?v=1";
-import { HELP, helpKey } from "./help.js?v=2";
+import { HELP, helpKey } from "./help.js?v=3";
 import * as GL from "./glass.js?v=1";
 import { num, digits, fa, gr, r0, g3, faDigits, lab, MITHQAL, pctOk, FX, fxName, fxFmt, itemCalc, buyCalc, meltCalc, tradeCalc, invCalc, normalize, addBal, balance, priceOn, period, report, stock, holdings, nidOk, cardOk, latin, tillCalc } from "./calc.js?v=25";
 
@@ -1773,7 +1773,6 @@ function appsView() {
   let info = null; try { info = JSON.parse(lsGet("vellor.apps") || "null"); } catch {}
   const meta = i => !i ? `<span>در حال خواندن نسخه…</span>`
     : `<span>نسخه‌ی ${faDigits(i.v)}</span>${i.size ? `<span>${faDigits((i.size / 1048576).toFixed(1))} مگابایت</span>` : ""}${i.at ? `<span>${faDigits(J.str(J.dayOf(new Date(i.at))))}</span>` : ""}`;
-  const soon = (n, d) => `<section class="card appc soon" aria-disabled="true"><div class="apph"><span class="appi" aria-hidden="true">${d}</span><div><h2>${n}</h2><p class="appm"><span>به‌زودی</span></p></div></div></section>`;
   shell("دانلود برنامه‌ها", `<p class="note">ولور را روی کامپیوتر مثل یک برنامه‌ی جدا باز کنید؛ همان اطلاعات و همان ورود، بدون مرورگر.</p>
     <section class="card appc"><div class="apph"><span class="appi" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 5.5l7.5-1v7H3zM11.5 4.4L21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.4z"/></svg></span>
       <div><h2>ولور برای ویندوز</h2><p class="appm" id="appm">${meta(info)}</p></div></div>
@@ -1781,9 +1780,7 @@ function appsView() {
       <ol class="hsteps appst"><li>فایل «⁨vellor-setup.exe⁩» را باز کنید.</li>
         <li>فقط بار اول ممکن است ویندوز بگوید «⁨Windows protected your PC⁩»؛ «⁨More info⁩» و بعد «⁨Run anyway⁩» را بزنید.</li>
         <li>نصب چند ثانیه طول می‌کشد و «ولور» در منوی استارت می‌آید؛ بازش کنید و با نام و رمز خودتان وارد شوید.</li></ol>
-      <p class="note">نسخه‌های تازه خودشان نصب می‌شوند: برنامه پیام «نسخه‌ی تازه آمد — نصب کن» را نشان می‌دهد و بعد از نصب دوباره باز می‌شود.</p></section>
-    ${soon("ولور برای اندروید", `<svg viewBox="0 0 24 24"><path d="M6 10h12v8H6zM8 10a4 4 0 0 1 8 0M9 7.5h.01M15 7.5h.01M8 18v2M16 18v2"/></svg>`)}
-    ${soon("ولور برای مک", `<svg viewBox="0 0 24 24"><path d="M3 5h18v11H3zM9 20h6M12 16v4"/></svg>`)}`);
+      <p class="note">نسخه‌های تازه خودشان نصب می‌شوند: برنامه پیام «نسخه‌ی تازه آمد — نصب کن» را نشان می‌دهد و بعد از نصب دوباره باز می‌شود.</p></section>`);
   fetch(APPS_REL, { headers: { Accept: "application/vnd.github+json" } }).then(r => r.ok ? r.json() : Promise.reject(r.status)).then(r => {
     const i = appsInfo(r); if (!i.v) return; lsSet("vellor.apps", JSON.stringify(i));
     const m = document.getElementById("appm"); if (m) m.innerHTML = meta(i);

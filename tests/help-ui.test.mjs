@@ -89,7 +89,7 @@ try {
   check("home has «؟»", await A("return !!document.querySelector('.top [data-act=help][data-k=home]')"));
   check("«؟» on the till page too (tab ۳ wrote every section)", await A(nav("#/till") + "return !!document.querySelector('.top [data-act=help][data-k=till]')"));
   check("no «؟» on pages that are not sections (#/more, #/help)", await A(nav("#/more") + "const a=!document.querySelector('.top [data-act=help]');" + nav("#/help") + "return a && !document.querySelector('.top [data-act=help]')"));
-  check("an edited invoice uses «inv-new» (helpKey from help.js)", await A(`const m=await import('./js/help.js?v=2');return m.helpKey('#/inv/x/edit')==='inv-new' && m.helpKey('#/fi/who')==='fi-home'`));
+  check("an edited invoice uses «inv-new» (helpKey from help.js)", await A(`const m=await import('./js/help.js?v=3');return m.helpKey('#/inv/x/edit')==='inv-new' && m.helpKey('#/fi/who')==='fi-home'`));
   const sh = await A(nav("#/invoices") + click(".top [data-act=help]") + T(300) + "const d=document.querySelector('dialog.help-dlg[open]');return d?[d.innerText,d.getBoundingClientRect().left,d.getBoundingClientRect().width,innerWidth]:null");
   check("1366: help opens as a side panel on the left with the page's text", sh && /فاکتورها/.test(sh[0]) && /قدم‌به‌قدم/.test(sh[0]) && sh[1] < 2 && sh[2] <= 421, JSON.stringify(sh && sh.slice(1)));
   await A(T(300)); await A.shot(path.join(SHOTS, "sheet-1366-light.png"), 1);
