@@ -1,0 +1,94 @@
+# Automated Windows test of «ولور» (the owner has no Windows machine). No real release: it builds 0.0.1 (A) and
+# 0.0.2 (B), puts B + its signed latest.json on a throw-away PRERELEASE (tag desktop-test-<run>, deleted at the end;
+# installed apps only read releases/latest, which never points at a prerelease), installs A silently, starts it and
+# takes screenshots: the main window, the print dialog, the «نسخه‌ی تازه آمد» prompt. A then updates itself the real
+# way (download, signature check, install, restart); the test passes when the installed app is 0.0.2 and running.
+# The screenshots are the run's «screenshots» artifact.
+name: desktop-test
+on:
+  push: { branches: [work/vellor-desktop], paths: ["desktop/**", ".github/workflows/desktop-test.yml"] }
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: desktop-test, cancel-in-progress: true }
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      TAG: desktop-test-${{ github.run_id }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: desktop/src-tauri }
+      - name: build B (0.0.2) and A (0.0.1)
+        working-directory: desktop
+        run: |
+          npm install --no-audit --no-fund
+          New-Item -ItemType Directory -Force ../out | Out-Null
+          foreach ($v in '0.0.2','0.0.1') {
+            node tools/version.mjs $v
+            npx tauri build --bundles nsis
+            if ($LASTEXITCODE) { throw "build $v failed" }
+            $exe = Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | Where-Object Name -like "*_$($v)_*"
+            Copy-Item $exe.FullName "../out/vellor-$v-setup.exe"
+            Copy-Item "$($exe.FullName).sig" "../out/vellor-$v-setup.exe.sig"
+          }
+          Get-ChildItem ../out
+      - name: test release (prerelease, B + latest.json)
+        run: |
+          $sig = Get-Content out/vellor-0.0.2-setup.exe.sig -Raw
+          $url = "https://github.com/${{ github.repository }}/releases/download/$env:TAG/vellor-0.0.2-setup.exe"
+          @{ version = '0.0.2'; notes = 'آزمایش خودکار'; pub_date = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ');
+             platforms = @{ 'windows-x86_64' = @{ signature = $sig.Trim(); url = $url } } } |
+            ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8NoBOM out/latest.json
+          gh release create $env:TAG out/vellor-0.0.2-setup.exe out/latest.json --prerelease --target ${{ github.sha }} --title "test $env:TAG (حذف می‌شود)" --notes "آزمایش خودکار؛ نسخه‌ی واقعی نیست"
+      - name: install A, run, screenshots, update to B
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          New-Item -ItemType Directory -Force shots | Out-Null
+          function Shot($name) {
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("shots/$name.png"); $g.Dispose(); $bmp.Dispose(); Write-Host "shot $name"
+          }
+          function Installed { Get-ChildItem $env:LOCALAPPDATA -Recurse -Filter vellor.exe -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notlike '*\Temp\*' } | Select-Object -First 1 }
+          Start-Process out/vellor-0.0.1-setup.exe -ArgumentList '/S' -Wait
+          $app = Installed
+          if (-not $app) { throw 'A not installed' }
+          Write-Host "installed: $($app.FullName) $($app.VersionInfo.ProductVersion)"
+          $env:VELLOR_UPDATE_ENDPOINT = "https://github.com/${{ github.repository }}/releases/download/$env:TAG/latest.json"
+          $env:VELLOR_TEST_PRINT = '25'
+          $env:VELLOR_UPDATE_DELAY = '55'
+          $env:VELLOR_UPDATE_TEST = 'install:20'
+          Start-Process $app.FullName
+          Start-Sleep 20; Shot '1-main'
+          Start-Sleep 15; Shot '2-print'
+          [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+          Start-Sleep 30; Shot '3-update-prompt'
+          Start-Sleep 13; Shot '4-installing'
+          $ok = $false
+          foreach ($i in 1..36) {
+            Start-Sleep 5
+            $app = Installed
+            $v = $app.VersionInfo.ProductVersion
+            $run = Get-Process vellor -ErrorAction SilentlyContinue
+            Write-Host "t+$($i*5)s installed=$v running=$([bool]$run)"
+            if ($v -like '0.0.2*' -and $run) { $ok = $true; break }
+          }
+          Start-Sleep 15; Shot '5-after-update'
+          if (-not $ok) { throw 'update to 0.0.2 did not finish' }
+          Write-Host 'PASS: 0.0.1 → 0.0.2, running'
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: screenshots, path: shots/, if-no-files-found: warn }
+      - if: always()
+        name: delete the test release
+        run: gh release delete $env:TAG --yes --cleanup-tag 2>$null; exit 0

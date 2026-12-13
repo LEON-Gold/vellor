@@ -1,0 +1,35 @@
+# «ولور» for Windows (desktop/, Tauri v2). A tag v1.2.3 → NSIS installer + latest.json (signed with the updater key:
+# secrets TAURI_SIGNING_PRIVATE_KEY / _PASSWORD, the owner's Keychain «vellor-updater-key») → GitHub Release.
+# Installed apps read releases/latest/download/latest.json and update themselves. A tag with «-» (v1.2.3-beta) is a
+# prerelease, which installed apps never see.
+name: desktop
+on:
+  push: { tags: ["v*"] }
+permissions: { contents: write }
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults: { run: { working-directory: desktop } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: desktop/src-tauri }
+      - run: npm install --no-audit --no-fund
+      - run: node tools/version.mjs ${{ github.ref_name }}
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: desktop
+          tagName: ${{ github.ref_name }}
+          releaseName: "ولور ${{ github.ref_name }}"
+          releaseBody: "نصب: فایل setup.exe را بگیر و باز کن. نسخه‌های نصب‌شده خودشان به‌روز می‌شوند."
+          releaseDraft: false
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          includeUpdaterJson: true
+          args: --bundles nsis

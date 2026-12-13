@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>به‌روزرسانی ولور</title>
+<style>
+  html,body{margin:0;height:100%;background:#0e0e10;color:#eee;font:15px/1.8 Tahoma,"Segoe UI",sans-serif;user-select:none}
+  main{height:100%;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:26px;box-sizing:border-box}
+  h2{margin:0;font-size:20px;color:#c9a24a}
+  p{margin:0;color:#bbb}
+  .notes{font-size:13px;color:#888;max-height:70px;overflow:auto;white-space:pre-wrap}
+  .row{display:flex;gap:10px;margin-top:6px}
+  button{font:inherit;padding:7px 20px;border-radius:8px;border:1px solid #c9a24a;background:#c9a24a;color:#111;cursor:pointer}
+  button.alt{background:transparent;color:#c9a24a}
+  button:disabled{opacity:.5;cursor:default}
+  .bar{height:8px;background:#222;border-radius:4px;overflow:hidden}
+  .bar i{display:block;height:100%;width:0;background:#c9a24a;transition:width .2s}
+  .hide{display:none}
+</style>
+</head>
+<body>
+<main>
+  <h2 id="title">…</h2>
+  <p id="text"></p>
+  <div class="notes" id="notes"></div>
+  <div class="bar hide" id="bar"><i id="fill"></i></div>
+  <div class="row">
+    <button id="go" class="hide">نصب کن</button>
+    <button id="later" class="alt">بعداً</button>
+  </div>
+</main>
+<script>
+const { invoke } = window.__TAURI__.core;
+const { listen } = window.__TAURI__.event;
+const $ = id => document.getElementById(id);
+const fa = n => String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+function view(st) {
+  $('bar').classList.add('hide'); $('go').classList.add('hide'); $('go').disabled = false; $('later').disabled = false;
+  $('notes').textContent = '';
+  if (st.s === 'found') {
+    $('title').textContent = 'نسخه‌ی تازه آمد — نصب کن';
+    $('text').textContent = `نسخه‌ی ${fa(st.v)} آماده است (الان ${fa(st.now)}).`;
+    $('notes').textContent = st.notes || '';
+    $('go').classList.remove('hide');
+  } else if (st.s === 'none') {
+    $('title').textContent = 'ولور به‌روز است';
+    $('text').textContent = `نسخه‌ی ${fa(st.now)} تازه‌ترین نسخه است.`;
+  } else if (st.s === 'error') {
+    $('title').textContent = 'به‌روزرسانی نشد';
+    $('text').textContent = 'بعداً دوباره امتحان کن. ' + (st.err || '');
+  }
+}
+listen('state', e => view(e.payload));
+listen('progress', e => {
+  const p = e.payload;
+  $('bar').classList.remove('hide');
+  if (p.done) { $('fill').style.width = '100%'; $('text').textContent = 'نصب شد؛ ولور دوباره باز می‌شود…'; return; }
+  const pc = p.total ? Math.floor(p.got * 100 / p.total) : 0;
+  $('fill').style.width = pc + '%';
+  $('text').textContent = `در حال دریافت… ${fa(pc)}٪`;
+});
+$('go').onclick = async () => {
+  $('go').disabled = true; $('later').disabled = true;
+  $('title').textContent = 'در حال نصب نسخه‌ی تازه';
+  $('text').textContent = 'در حال دریافت… ۰٪';
+  $('bar').classList.remove('hide');
+  try { await invoke('install'); } catch (e) { /* the «state» event shows the error */ }
+};
+$('later').onclick = () => window.__TAURI__.window.getCurrentWindow().close();
+invoke('update_state').then(view);
+</script>
+</body>
+</html>

@@ -25,7 +25,7 @@ jobs:
       - name: assemble
         run: |
           mkdir _site
-          rsync -a --exclude .git --exclude .github --exclude _data --exclude _p --exclude _site --exclude tools --exclude tests --exclude package.json ./ _site/
+          rsync -a --exclude .git --exclude .github --exclude _data --exclude _p --exclude _site --exclude tools --exclude tests --exclude desktop --exclude package.json ./ _site/
           mv _p _site/p
           touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
