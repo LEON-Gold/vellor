@@ -3,7 +3,7 @@
 // stock-take (counted vs system). Read-only on the books: rows come from the same invoice lines stock() and holdings() read
 // (invCalc w750, rounded with g3). The only thing it writes is a «counts» record, and an adjustment exists only after the
 // owner presses «اصلاح» on a counted line (saved on that record, so the change log keeps who and when).
-import { r0, g3, to750, invCalc, FX, fxName } from "./calc.js?v=26";
+import { r0, g3, to750, invCalc, FX, fxName } from "./calc.js?v=27";
 
 const rnd = (k, v) => k.startsWith("fx:") ? Math.round(v * 100) / 100 : g3(v);
 export const kindName = (k, products) => k === "melt" ? "آبشده" : k === "misc" ? "متفرقه" : k === "pieces" ? "کالا (قطعه‌ها)"

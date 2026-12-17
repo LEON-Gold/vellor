@@ -3,12 +3,12 @@ import * as DB from "./store.js";
 import * as J from "./jalali.js";
 import * as FI from "./fi.js?v=1";
 import * as FC from "./fi-c.js?v=1";
-import * as FD from "./fi-d.js?v=1";
+import * as FD from "./fi-d.js?v=2";
 import * as FE from "./fi-e.js?v=1";
-import { HELP, helpKey } from "./help.js?v=3";
-import * as GL from "./glass.js?v=1";
-import * as PS from "./paysvc.js?v=1";
-import { num, digits, fa, gr, r0, g3, faDigits, lab, MITHQAL, pctOk, FX, fxName, fxFmt, itemCalc, buyCalc, meltCalc, tradeCalc, invCalc, normalize, addBal, balance, priceOn, period, report, stock, holdings, nidOk, cardOk, latin, tillCalc } from "./calc.js?v=26";
+import { HELP, helpKey } from "./help.js?v=4";
+import * as GL from "./glass.js?v=2";
+import * as PS from "./paysvc.js?v=2";
+import { num, digits, fa, gr, r0, g3, faDigits, lab, MITHQAL, pctOk, FX, fxName, fxFmt, itemCalc, buyCalc, meltCalc, tradeCalc, invCalc, normalize, addBal, balance, priceOn, period, report, stock, holdings, nidOk, cardOk, latin, tillCalc } from "./calc.js?v=27";
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);

@@ -2,7 +2,7 @@
 // else, finding ids stay the same between runs, the checks never change the records, and the dashboard totals equal balance().
 // node tests/fi-e.test.mjs
 import * as E from "../js/fi-e.js?v=1";
-import * as C from "../js/calc.js?v=26";
+import * as C from "../js/calc.js?v=27";
 import * as J from "../js/jalali.js";
 
 let fails = 0;

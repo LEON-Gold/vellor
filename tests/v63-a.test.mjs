@@ -1,6 +1,6 @@
 // v63 lane A (invoice form): percentage rows, a currency settled at a rate, grams bought with / without wage.
 // Every expected number is worked out by hand next to it. node tests/v63-a.test.mjs
-import * as C from "../js/calc.js?v=26";
+import * as C from "../js/calc.js?v=27";
 
 let fails = 0;
 const check = (n, ok, x = "") => { console.log((ok ? "ok   " : "FAIL ") + n + (x && !ok ? "  " + x : "")); if (!ok) fails++; };

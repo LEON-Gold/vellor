@@ -14,7 +14,7 @@
 import * as DB from "./store.js";
 import * as J from "./jalali.js";
 import * as FI from "./fi.js?v=1";
-import { fa, gr, r0, g3, faDigits, FX, fxName, fxFmt, invCalc, balance, stock } from "./calc.js?v=26";
+import { fa, gr, r0, g3, faDigits, FX, fxName, fxFmt, invCalc, balance, stock } from "./calc.js?v=27";
 
 export const SET_ID = "fiaudit";
 export const BIG = { min: 5, x: 3, high: 5 };

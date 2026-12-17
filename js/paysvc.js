@@ -3,7 +3,7 @@
 // So these pays stay out of the till and out of the day's and month's money in, and get their own page: what each service owes,
 // in rials and in grams (rials ÷ the invoice's gram price), and the settlements the shop records when a service pays.
 // Pure: no DOM, no store. Settings record "paysvc" = { list: [{ id, name, off }], settles: [{ id, svc, amount, acct, day, note }] }.
-import { r0, g3, SVC as BUILTIN, SVC_PREFIX as PREFIX, isSvc } from "./calc.js?v=25";
+import { r0, g3, SVC as BUILTIN, SVC_PREFIX as PREFIX, isSvc } from "./calc.js?v=27";
 export { BUILTIN, PREFIX, isSvc };
 
 export const SET_ID = "paysvc";

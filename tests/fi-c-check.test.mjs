@@ -1,7 +1,7 @@
 // FI phase C, tab ۲'s own checks (independent of tab ۱'s fi-c.test.mjs): one shop's month worked out by hand.
 // node tests/fi-c-check.test.mjs
 import * as FC from "../js/fi-c.js?v=1";
-import * as C from "../js/calc.js?v=26";
+import * as C from "../js/calc.js?v=27";
 
 let fails = 0;
 const check = (n, ok, x = "") => { console.log((ok ? "ok   " : "FAIL ") + n + (x ? "  " + x : "")); if (!ok) fails++; };

@@ -164,7 +164,7 @@ try {
     }
   }
   await A.size(390, true);
-  check("«؟» help: #/xcats has its own help", await A("const H=await import('./js/help.js?v=3');return H.helpKey('#/xcats')==='xcats'&&!!H.HELP.xcats"));
+  check("«؟» help: #/xcats has its own help", await A("const H=await import('./js/help.js?v=4');return H.helpKey('#/xcats')==='xcats'&&!!H.HELP.xcats"));
   check("no page errors", errors.length === 0, errors.join(" | "));
 } catch (e) { check("the run finished", false, e.message + " | page errors: " + errors.join(" | ")); }
 finally { ws.close(); chrome.kill(); site.close(); gh.close(); }

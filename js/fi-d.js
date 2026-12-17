@@ -1,7 +1,7 @@
 // Vellor FI phase D (owner «تایید» 2026-12-09): profit and cash, read only. No new formula: profit is the shop's own margin
 // from calc.js (invCalc lines and report()), money is tillCalc's routing of every pay, expense and transfer. This file only
 // groups those figures by month, party, supplier and account, and keeps the source document of each one for drill-down.
-import { r0, g3, invCalc, report, tillCalc } from "./calc.js?v=26";
+import { r0, g3, invCalc, report, tillCalc } from "./calc.js?v=27";
 import * as J from "./jalali.js";
 import { parties, agingTotals } from "./fi.js?v=1";
 

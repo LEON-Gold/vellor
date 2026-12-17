@@ -2,7 +2,7 @@
 // time, and the rule that every aging total equals balance() to the rial / milligram.
 // node tests/fi-b.test.mjs
 import * as FI from "../js/fi.js?v=1";
-import * as C from "../js/calc.js?v=26";
+import * as C from "../js/calc.js?v=27";
 
 let fails = 0;
 const check = (n, ok, x = "") => { console.log((ok ? "ok   " : "FAIL ") + n + (x ? "  " + x : "")); if (!ok) fails++; };
