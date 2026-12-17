@@ -72,7 +72,7 @@ body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: 
 .side a.on { color: var(--accent); }
 .side a.on svg { filter: drop-shadow(0 0 8px color-mix(in srgb, var(--gold) 60%, transparent)); }
 .fab { border-radius: 999px; background: linear-gradient(180deg, #EBD094, #C39A4E); color: #1A1406; bottom: calc(84px + env(safe-area-inset-bottom)); box-shadow: 0 14px 30px -12px rgb(184 137 58 / .8); }
-#main { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+#main { padding-bottom: calc(164px + env(safe-area-inset-bottom)); } /* clears the floating + (84px + 56px) with room to spare: v63 QA, it sat on the last button */
 @media (min-width: 900px) {
   .side, .side.nonav { inset: 12px 12px 12px auto; width: 230px; border-radius: 26px; padding: 18px 12px; }
   #main { padding: 0 254px 0 0; }

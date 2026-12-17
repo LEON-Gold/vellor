@@ -1,7 +1,7 @@
 // v63 Lane B in a real browser (sample data only): #10 a party's page lists every invoice of every kind with a link;
 // #11a the owner adds, renames and removes expense categories (product categories stay apart); #11b «فاکتور بزن» on a
 // product page opens a new invoice with that product's row filled. 390 px screenshots go to SHOT_DIR.
-// node tests/v63-b.test.mjs   (Chrome; its own ports 8851 / 8852 / 9401)
+// node tests/v63-b.test.mjs   (Chrome; its own ports 8861 / 8862 / 9411)
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
@@ -33,15 +33,15 @@ const gh = http.createServer(async (q, r) => {
   if (f && j.sha !== f.sha) { r.writeHead(f && !j.sha ? 422 : 409, H); return r.end("{}"); }
   const s = "s" + (++n); files.set(m[1], { sha: s, b64: j.content });
   r.writeHead(200, { ...H, "Content-Type": "application/json" }); r.end(JSON.stringify({ content: { sha: s } }));
-}).listen(8851);
+}).listen(8861);
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".png": "image/png", ".webmanifest": "application/manifest+json" };
 const site = http.createServer((q, r) => { const p = decodeURIComponent(new URL(q.url, "http://x").pathname), f = path.join(root, p === "/" ? "index.html" : p);
   if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory() || p.includes("/tests/")) { r.writeHead(404); return r.end(); }
-  r.writeHead(200, { "Content-Type": TYPES[path.extname(f)] || "application/octet-stream" }); r.end(fs.readFileSync(f)); }).listen(8852);
+  r.writeHead(200, { "Content-Type": TYPES[path.extname(f)] || "application/octet-stream" }); r.end(fs.readFileSync(f)); }).listen(8862);
 
 const prof = fs.mkdtempSync(path.join(os.tmpdir(), "vellor-v63b-"));
-const chrome = spawn(CHROME, ["--headless=new", "--disable-gpu", `--user-data-dir=${prof}`, "--remote-debugging-port=9401", "about:blank"], { stdio: "ignore" });
-let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); try { ver = await (await fetch("http://127.0.0.1:9401/json/version")).json(); } catch {} }
+const chrome = spawn(CHROME, ["--headless=new", "--disable-gpu", `--user-data-dir=${prof}`, "--remote-debugging-port=9411", "about:blank"], { stdio: "ignore" });
+let ver; for (let i = 0; i < 50 && !ver; i++) { await sleep(200); try { ver = await (await fetch("http://127.0.0.1:9411/json/version")).json(); } catch {} }
 const ws = new WebSocket(ver.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
 let id = 0, answer = ""; const wait = new Map(), errors = [];
 ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && wait.has(m.id)) { wait.get(m.id)(m); wait.delete(m.id); }
@@ -55,7 +55,7 @@ async function device(origin, hash = "", fresh) { // fresh: a browser of its own
   const { result: { sessionId } } = await send("Target.attachToTarget", { targetId, flatten: true });
   for (const d of ["Page", "Runtime"]) await send(d + ".enable", {}, sessionId);
   await send("Emulation.setDeviceMetricsOverride", { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false }, sessionId);
-  await send("Page.addScriptToEvaluateOnNewDocument", { source: "localStorage.setItem('vellor.testApi','http://127.0.0.1:8851/repo')" }, sessionId);
+  await send("Page.addScriptToEvaluateOnNewDocument", { source: "localStorage.setItem('vellor.testApi','http://127.0.0.1:8861/repo')" }, sessionId);
   await send("Page.navigate", { url: origin + "/" + hash }, sessionId); await sleep(1800);
   const f = async js => { const r = await send("Runtime.evaluate", { expression: `(async()=>{${js}})()`, awaitPromise: true, returnByValue: true }, sessionId);
     if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || "eval failed"); return r.result.result.value; };
@@ -71,13 +71,16 @@ const SHOTS = process.env.SHOT_DIR || path.join(path.dirname(root), "shots-v63-b
 const shot = async (A, nm) => { const H = await A("const b=document.querySelector('.body')||document.body;return Math.ceil(b.getBoundingClientRect().bottom+scrollY+110)"); await A.size2(390, H, true); await A.shot(path.join(SHOTS, nm + "-390.png"), 1); await A.size(390, true); };
 
 try {
-  const A = await device("http://127.0.0.1:8852");
+  const A = await device("http://127.0.0.1:8862");
+  for (let i = 0; i < 20 && !(await A("return !!document.querySelector('#cn [name=k]')")); i++) await sleep(500);
   await A(set("#cn [name=k]", "good-key") + "document.getElementById('cn').requestSubmit();" + T(1200));
+  if (process.env.DBG) console.log(await A("return location.href+" | "+document.body.innerText.slice(0,300)"));
   await A(set("#ow [name=n]", "مدیر") + set("#ow [name=p]", "۱۳۷۹") + "document.getElementById('ow').requestSubmit();" + T(1200));
   await A.size(390, true);
   // ---- sample data: two parties, a product with two models, invoices of several kinds ----
   const ids = await A(`const D=__vellor.DB,J=await import('./js/jalali.js'),t=J.today();
     D.save('prices',{day:t,gram:97000000});
+    const p2=D.save('products',{code:'R-202',name:'دستبند نمونه',cat:'bracelet',karat:18,wage:12,variants:[{id:'a',size:'۱۷',weight:5,open:0},{id:'b',size:'۱۹',weight:5.6,open:2}]});
     const pr=D.save('products',{code:'R-101',name:'انگشتر نمونه',cat:'ring',karat:18,wage:14,variants:[{id:'v1',size:'۵۲',weight:2.4,open:3},{id:'v2',size:'۵۶',weight:2.9,open:2}]});
     const p=D.save('parties',{name:'مشتری نمونه',kind:'retail'}), o=D.save('parties',{name:'دیگری',kind:'retail'});
     const a=D.save('invoices',{no:5001,partyId:p.id,day:t-5,price:97000000,items:[{dir:'out',mode:'r',qty:1,weight:2.4,karat:18,wage:14,productId:pr.id,variantId:'v1'}],pays:[]});
@@ -85,7 +88,7 @@ try {
     const c=D.save('invoices',{no:5003,partyId:p.id,day:t,price:97000000,items:[],fx:[{dir:'in',cur:'usd',n:100},{dir:'out',cur:'usd',n:100}],pays:[]});
     D.save('invoices',{no:5004,partyId:o.id,day:t,price:97000000,items:[],pays:[{dir:'in',method:'cash',amount:1000}]});
     D.save('expenses',{amount:3000000,acct:'cash',day:t,cat:'ads',note:'نمونه'});
-    return {p:p.id,pr:pr.id,a:a.id,b:b.id,c:c.id}`);
+    return {p:p.id,pr:pr.id,p2:p2.id,a:a.id,b:b.id,c:c.id}`);
 
   // #10 every invoice of the party, newest first, each a link to it
   const pv = await A(nav("#/party/" + ids.p) + "const s=document.querySelector('.pinvs');return s&&{n:s.querySelectorAll('a.row').length,h:[...s.querySelectorAll('a.row')].map(a=>a.getAttribute('href')),t:s.innerText}");
@@ -98,10 +101,17 @@ try {
   check("#10 tapping a row opens that invoice", link === "#/inv/" + ids.c, link);
 
   // #11b «فاکتور بزن» on the product page
-  const bt = await A(nav("#/product/" + ids.pr) + "const a=[...document.querySelectorAll('a.btn')].find(x=>x.innerText.trim()==='فاکتور بزن');return a&&a.getAttribute('href')");
-  check("#11b product page has «فاکتور بزن» → new invoice with this product", bt === "#/inv/new?product=" + ids.pr, bt);
+  const bt = await A(nav("#/product/" + ids.pr) + "const a=document.querySelector('.prq a.btn.pri');return a&&a.innerText.trim()==='فاکتور بزن'&&a.getAttribute('href')");
+  check("#11b product page has «فاکتور بزن» → new invoice with this product's first model in stock", bt === "#/inv/new?product=" + ids.pr + "&variant=v1", bt);
+  const rows = await A("return [...document.querySelectorAll('.models .row a.btn')].map(a=>a.innerText.trim()+' '+a.getAttribute('href'))");
+  check("#11b each model row has its own «فاکتور بزن» with that model", rows.join() === ["فاکتور بزن #/inv/new?product=" + ids.pr + "&variant=v1", "فاکتور بزن #/inv/new?product=" + ids.pr + "&variant=v2"].join(), JSON.stringify(rows));
+  const b2 = await A(nav("#/product/" + ids.p2) + "return document.querySelector('.prq a.btn.pri').getAttribute('href')");
+  check("#11b when the first model is out of stock the main button takes the next one in stock", b2 === "#/inv/new?product=" + ids.p2 + "&variant=b", b2);
+  const r2 = await A("document.querySelectorAll('.models .row a.btn')[1].click();" + T(1000) + "const r=document.querySelector('[data-s=sale][name=prod]');return {v:r&&r.value,w:(document.querySelector('[data-s=sale][name=weight]')||{}).value}");
+  check("#11b a model row's button opens the invoice with that model", r2.v === ids.p2 + "|b" && /۵[٫.]?۶|5\.6/.test(r2.w || ""), JSON.stringify(r2));
+  await A(nav("#/product/" + ids.pr));
   await shot(A, "product");
-  const f1 = await A(`[...document.querySelectorAll('a.btn')].find(x=>x.innerText.trim()==='فاکتور بزن').click();` + T(1000)
+  const f1 = await A(`document.querySelector('.prq a.btn.pri').click();` + T(1000)
     + "const r=[...document.querySelectorAll('[data-s=sale][name=prod]')];return {n:r.length,v:r[0]&&r[0].value,d:(document.querySelector('[data-s=sale][name=desc]')||{}).value,w:(document.querySelector('[data-s=sale][name=weight]')||{}).value}");
   check("#11b the new invoice opens with one sale row of that product (first model)", f1.n === 1 && f1.v === ids.pr + "|v1" && /انگشتر نمونه/.test(f1.d || "") && /۲[٫.]?۴|2\.4/.test(f1.w || ""), JSON.stringify(f1));
   await shot(A, "invoice-from-product");
@@ -138,8 +148,24 @@ try {
   await A(set("#catf [name=n]", "تبلیغات") + "document.getElementById('catf').requestSubmit();" + T(700));
   const back = await A("return (__vellor.DB.get('settings','xcats').list.filter(c=>c.name==='تبلیغات'))");
   check("#11a making a removed category again brings the same one back", back.length === 1 && back[0].k === "ads" && !back[0].off, JSON.stringify(back));
+  // at the top only the page's own buttons must be clear (a list may pass under the + while scrolling); at the end, everything
+  const FAB = sel => `const SEL=${JSON.stringify(sel)};const f=document.querySelector('.fab');const fr=f&&getComputedStyle(f).display!=='none'?f.getBoundingClientRect():null;
+    const hit=fr?[...document.querySelectorAll(SEL)].filter(e=>!e.classList.contains('fab')&&!e.closest('.side')).filter(e=>{const r=e.getBoundingClientRect();return r.width&&r.bottom>fr.top&&r.top<fr.bottom&&r.right>fr.left&&r.left<fr.right}).map(e=>e.innerText.trim().slice(0,20)):[];
+    const d=document.documentElement;return {hit,side:d.scrollWidth>d.clientWidth}`;
+  for (const [w, h, mob] of [[390, 844, true], [1440, 900, false]]) {
+    await A.size2(w, h, mob);
+    for (const [hh, nm] of [["#/product/" + ids.pr, "product"], ["#/party/" + ids.p, "party"]]) {
+      await A(nav(hh) + "__vellor.render();" + T(700));
+      for (const pos of ["top", "end"]) {
+        const r = await A((pos === "end" ? "scrollTo(0,document.documentElement.scrollHeight);" : "scrollTo(0,0);") + T(300) + FAB(pos === "end" ? "#main a.btn,#main button,#main a.row" : ".quick a.btn,.quick button"));
+        check(`${nm} at ${w}×${h} (${pos}): the floating + covers no button, no sideways scroll`, !r.hit.length && !r.side, JSON.stringify(r));
+      }
+      if (w === 1440) await A.shot(path.join(SHOTS, `${nm}-1440.png`), 1);
+    }
+  }
+  await A.size(390, true);
   check("«؟» help: #/xcats has its own help", await A("const H=await import('./js/help.js?v=3');return H.helpKey('#/xcats')==='xcats'&&!!H.HELP.xcats"));
   check("no page errors", errors.length === 0, errors.join(" | "));
-} catch (e) { check("the run finished", false, e.message); }
+} catch (e) { check("the run finished", false, e.message + " | page errors: " + errors.join(" | ")); }
 finally { ws.close(); chrome.kill(); site.close(); gh.close(); }
 console.log(fails ? `\n${fails} FAILED` : "\nall passed"); process.exit(fails ? 1 : 0);
