@@ -203,8 +203,11 @@ export function report(st, s, e) {
     R.meltBuyR += i.meltBuyR; R.meltSellR += i.meltSellR; R.meltBuyG += i.meltBuyG; R.meltSellG += i.meltSellG;
     for (const l of i.misc) R[l.dir === "in" ? "miscIn" : "miscOut"] += l.w750;
     for (const l of i.fx) { const o = l.dir === "in" ? R.fxIn : R.fxOut; o[l.cur] = (o[l.cur] || 0) + (+l.n || 0); }
-    R.inR += i.paidIn; R.outR += i.paidOut; R.discR += i.disc || 0; R.accR += i.accR || 0;
-    for (const p of i.pays) { const k = p.method || "cash", M = R.byMethod[k] || (R.byMethod[k] = { in: 0, out: 0 }); M[p.dir === "out" ? "out" : "in"] += r0(p.amount); }
+    // v63: a currency taken or given at a rate is currency, not rials in the till: its count goes with the currencies
+    for (const p of i.fxPay) { const o = p.dir === "out" ? R.fxOut : R.fxIn; o[p.cur] = (o[p.cur] || 0) + (+p.n || 0); }
+    const fxR = d => i.fxPay.filter(p => (p.dir === "out") === d).reduce((a, p) => a + r0(p.amount), 0);
+    R.inR += i.paidIn - fxR(false); R.outR += i.paidOut - fxR(true); R.discR += i.disc || 0; R.accR += i.accR || 0;
+    for (const p of i.pays) { if (p.method === "fx") continue; const k = p.method || "cash", M = R.byMethod[k] || (R.byMethod[k] = { in: 0, out: 0 }); M[p.dir === "out" ? "out" : "in"] += r0(p.amount); }
     const k = i.seller || "—", P = R.people[k] || (R.people[k] = { n: 0, saleR: 0, saleG: 0, marginR: 0, marginG: 0, totalG: 0 });
     P.n++; P.saleR += i.saleR; P.saleG += i.saleG; P.marginR += i.marginR; P.marginG += i.marginG; P.totalG += i.marginG + (pr ? i.marginR / pr : 0);
   }

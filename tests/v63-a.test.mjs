@@ -38,4 +38,11 @@ check("bought with wage = the 4 g received into stock", I.boughtWageG === 4, Str
 check("bought without wage = 3 + 1.973 + 1 + 1.5 = 7.473 g", I.boughtRawG === 7.473, String(I.boughtRawG));
 check("a sale alone buys nothing", C.invCalc({ price: P, kind: "r", items: [sale] }).boughtRawG === 0);
 
+// QA fix: the report counts a currency at a rate as currency, not as rials in (the till gives 0 rials for it)
+{ const t = (await import("../js/jalali.js")).today();
+  const R = C.report({ invoices: [{ day: t, price: P, kind: "r", items: [sale], pays: [{ method: "fx", dir: "in", cur: "usd", n: 10, rate: 1000000 }, { method: "cash", dir: "in", amount: 5000000 }] },
+    { day: t, price: P, kind: "r", pays: [{ method: "fx", dir: "out", cur: "eur", n: 2, rate: 3000000 }] }], payments: [], prices: [], expenses: [] }, t, t);
+  check("report: rials in = 5,000,000 cash only, rials out = 0", R.inR === 5000000 && R.outR === 0, JSON.stringify([R.inR, R.outR]));
+  check("report: no «fx» method row", !R.byMethod.fx && R.byMethod.cash.in === 5000000, JSON.stringify(R.byMethod));
+  check("report: 10 $ in, 2 € out with the currencies", R.fxIn.usd === 10 && R.fxOut.eur === 2, JSON.stringify([R.fxIn, R.fxOut])); }
 console.log(fails ? `${fails} FAILED` : "all ok"); process.exit(fails ? 1 : 0);

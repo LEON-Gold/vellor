@@ -117,12 +117,11 @@ try {
   await A(click("[data-act=addrow][data-s=pays][data-d=fx]") + T(200) + set("[name=n][data-s=pays][data-i='1']", "10") + set("[name=rate][data-s=pays][data-i='1']", "1000000") + T(150));
   const l1 = await A("return document.getElementById('ls-pays-1').innerText");
   check("10 $ × 1,000,000 = 10,000,000 rials", /۱۰٬۰۰۰٬۰۰۰ ریال/.test(l1), l1);
-  await A(click("[data-act=addrow][data-s=pays][data-d=pctg]") + T(200));
-  check("gold % row offers «طلایی»", await A("return document.querySelector(\"[name=u][data-s=pays][data-i='2']\").value") === "g");
+  check("retail invoice: no «+ درصد طلایی» (its gold total is 0)", await A("return !document.querySelector('[data-act=addrow][data-d=pctg]') && !!document.querySelector('[data-act=addrow][data-d=pctr]')"));
   // 4: «تسویه» fills the rest of the rial: 222,222,222 + 4,444,444 − 10,000,000 = 216,666,666
   check("«تسویه» button is there", await A("return !!document.querySelector('#tot [data-act=settle]')"));
   await A(click("#tot [data-act=settle]") + T(300));
-  const p3 = await A("return JSON.parse(JSON.stringify(__vellor.S.inv.pays[3]))");
+  const p3 = await A("return JSON.parse(JSON.stringify(__vellor.S.inv.pays[2]))");
   check("settle adds one received row of 216,666,666", p3 && p3.dir === "in" && p3.amount === 216666666, JSON.stringify(p3));
   check("after «تسویه» the account is settled and the button is gone", await A("return !document.querySelector('#tot [data-act=settle]') && /تسویه/.test(document.getElementById('totbar').innerText)"));
   await A.size(390, true); await A(T(300)); await A.shot("v63a-form-390");
@@ -131,13 +130,16 @@ try {
   await A.size(1440, false); await A(T(300)); await A.shot("v63a-form-1440");
   await A("document.getElementById('inv').requestSubmit();" + T(800));
   const inv = await A("const L=__vellor.DB.all('invoices');return JSON.parse(JSON.stringify(L[L.length-1]))");
-  check("saved: the % row by its percent, the currency with its rial amount, the empty gold % dropped",
+  check("saved: the % row by its percent, the currency with its rial amount, and the settle row",
     inv && inv.pays.length === 3 && inv.pays[0].method === "pct" && inv.pays[1].method === "fx" && inv.pays[1].amount === 10000000, JSON.stringify(inv && inv.pays));
   const iv = await A(text);
   check("saved invoice shows «درصدها» and «۱۰ دلار × …»", /درصدها/.test(iv) && /۱۰ دلار ×/.test(iv), iv.slice(0, 400));
   await A.shot("v63a-saved-1440");
   // 8: grams bought, with and without wage
   await A(nav("#/inv/new") + set("#pq", "تازه") + T(100) + click("#pr [data-act=pick]") + T(300));
+  await A(click("[data-act=ikindset][data-k=g]") + T(300) + click("[data-act=secadd][data-s=pays]") + T(200));
+  check("wholesale invoice: «+ درصد طلایی» is there", await A("return !!document.querySelector('[data-act=addrow][data-d=pctg]')"));
+  await A(click("[data-act=ikindset][data-k=r]") + T(300));
   await A(click("[data-act=secadd][data-s=buys]") + T(200) + set("[name=weight][data-s=buys][data-i='0']", "3") + T(150));
   const tt = await A("return document.getElementById('tot').innerText");
   check("totals: bought without wage 3 g, with wage 0", /بدون اجرت[^\n]*\n?[^\n]*۳ گرم/.test(tt) && /با اجرت/.test(tt), tt);
