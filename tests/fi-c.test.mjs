@@ -2,7 +2,7 @@
 // adjustments exist only on lines the owner marked, and counted differences are worked out the calc.js way.
 // node tests/fi-c.test.mjs
 import * as FC from "../js/fi-c.js?v=1";
-import * as C from "../js/calc.js?v=25";
+import * as C from "../js/calc.js?v=26";
 
 let fails = 0;
 const check = (n, ok, x = "") => { console.log((ok ? "ok   " : "FAIL ") + n + (x && !ok ? "  " + x : "")); if (!ok) fails++; };

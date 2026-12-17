@@ -2,7 +2,7 @@
 // Pieces use a rial wage, so every margin is a whole number: margin = sale wage − purchase wage.
 // node tests/fi-d-check.test.mjs
 import * as FD from "../js/fi-d.js";
-import * as C from "../js/calc.js?v=25";
+import * as C from "../js/calc.js?v=26";
 import * as J from "../js/jalali.js";
 
 let fails = 0;

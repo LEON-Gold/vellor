@@ -2,7 +2,7 @@
 // records or changes a formula: every figure comes from calc.js (invCalc, balance, stock, holdings, report) and is rounded
 // the same way (rials whole with r0, grams to 0.001 with g3). Every result carries the invoice it came from, so a screen can
 // always open the source row.
-import { r0, g3, latin, FX, invCalc, normalize, lab } from "./calc.js?v=25";
+import { r0, g3, latin, FX, invCalc, normalize, lab } from "./calc.js?v=26";
 import * as J from "./jalali.js";
 
 const ZERO = { r: 1, g: 0.0005 }; // below these a balance counts as settled, as everywhere in the app
