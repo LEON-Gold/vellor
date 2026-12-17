@@ -7,6 +7,7 @@ import * as FD from "./fi-d.js?v=1";
 import * as FE from "./fi-e.js?v=1";
 import { HELP, helpKey } from "./help.js?v=3";
 import * as GL from "./glass.js?v=1";
+import * as PS from "./paysvc.js?v=1";
 import { num, digits, fa, gr, r0, g3, faDigits, lab, MITHQAL, pctOk, FX, fxName, fxFmt, itemCalc, buyCalc, meltCalc, tradeCalc, invCalc, normalize, addBal, balance, priceOn, period, report, stock, holdings, nidOk, cardOk, latin, tillCalc } from "./calc.js?v=26";
 
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -26,10 +27,15 @@ export const PAY = { cash: "نقد", pos: "کارتخوان", card: "کارت ب
 const RECEIPT = new Set(["pos", "card"]);
 // buy now, pay later services (owner, 2026-11-29): the order or tracking number is kept, no card details
 const TRACK = new Set(["snapp", "digi", "tara", "azki", "torob"]);
+// «پی»ها (v63 item 5): the owner's own services join the method list as "ps:<id>"; render() keeps PAY, PAYX and TRACK in step
+const psRec = () => DB.get("settings", PS.SET_ID) || { id: PS.SET_ID, list: [], settles: [] };
+function syncSvc() { for (const v of PS.services(psRec())) { PAY[v.id] = v.name; PAYX[v.id] = v.name; TRACK.add(v.id); } }
+// the till's transfers: the owner's moves between accounts, plus each service's settlement arriving in the account it was paid to
+const tillXf = () => xfers().concat(PS.asTransfers(psRec()));
 export const XCAT = { rent: "اجاره", wage: "حقوق و دستمزد", bills: "قبض‌ها", repair: "تعمیر و ساخت", pack: "بسته‌بندی", ads: "تبلیغات", tax: "مالیات و عوارض", bank: "کارمزد بانک", other: "سایر" };
 
 // ---------- state ----------
-const st = () => ({ invoices: DB.all("invoices"), payments: DB.all("payments"), prices: DB.all("prices"), expenses: DB.all("expenses") });
+const st = () => ({ invoices: DB.all("invoices"), payments: DB.all("payments"), prices: DB.all("prices"), expenses: DB.all("expenses"), settles: PS.asTransfers(psRec()) });
 // the shop's money accounts (owner 2026-12-07: «بخش صندوق»): the cash box, bank accounts the owner adds, edits or removes, and the card reader
 const ACCT0 = [{ id: "cash", k: "cash", name: "صندوق نقدی مغازه", open: 0 }, { id: "pos", k: "pos", name: "کارتخوان", open: 0 }];
 const accts = () => (DB.get("settings", "accounts") || {}).list || ACCT0;
@@ -74,7 +80,7 @@ const NAV = [["#/", "خانه", "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 
   ["#/parties", "طرف‌حساب‌ها", "M16 19v-1a4 4 0 0 0-8 0v1M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM20 19v-1a3 3 0 0 0-2-2.8M17 5.2a3 3 0 0 1 0 5.6", 0, ""],
   ["#/report", "سود و گزارش", "M4 20V10M10 20V4M16 20v-7M22 20H2", 1, ""],
 ["#/products", "موجودی کالا", "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8", 0, "d"], ["#/market", "بازار", "M4 19h16M6 16l4-5 3 3 5-7", 0, "d"], ["#/melt", "خرید و فروش آبشده", "M5 17h14l-2-6H7zM8 11l1.5-4h5L16 11M4 20h16", 0, "d"],
-  ["#/till", "صندوق و حساب‌ها", "M3 6h18v13H3zM3 10h18M7 15h3M15 15h2", 1, "d"], ["#/expenses", "هزینه‌های مغازه", "M3 7h18v12H3zM3 11h18M16 15h2", 1, "d"], ["#/prices", "تعیین قیمت", "M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6", 1, "d"],
+  ["#/till", "صندوق و حساب‌ها", "M3 6h18v13H3zM3 10h18M7 15h3M15 15h2", 1, "d"], ["#/expenses", "هزینه‌های مغازه", "M3 7h18v12H3zM3 11h18M16 15h2", 1, "d"], ["#/paysvc", "پی‌ها (اسنپ‌پی، تارا…)", "M3 7h18v10H3zM7 12h4M15 10v4", 1, "d"], ["#/prices", "تعیین قیمت", "M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6", 1, "d"],
   ["#/users", "پنل مدیر", "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z", 1, "d"], ["#/settings", "تنظیمات چاپ", "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z", 1, "d"],
   ["#/fi/home", "داشبورد مدیر", "M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 4v3h6V4z", 1, "d"], ["#/fi/audit", "هشدارها", "M12 4l9 16H3zM12 10v4M12 17v.5", 1, "d"], ["#/fi", "تحلیل مالی", "M4 20h16M7 16v-4M12 16V8M17 16v-7", 1, "d"], ["#/fi/profit", "سود و نقدینگی", "M4 17l5-5 4 4 7-8M15 8h5v5", 1, "d sub"], ["#/metal", "گردش طلا و انبارگردانی", "M4 18h16M6 18l2-6h8l2 6M9 12l1.5-5h3L15 12", 1, "d"], ["#/log", "تاریخچه‌ی تغییرات", "M12 7v5l3 2M3.5 12a8.5 8.5 0 1 0 2.5-6M3 4v4h4", 1, "d"],
   ["#/sync", "همگام‌سازی و پشتیبان", "M20 11a8 8 0 0 0-14.9-3M4 13a8 8 0 0 0 14.9 3M20 4v4h-4M4 20v-4h4", 0, "d"], ["#/cats", "دسته‌های کالا", "M4 4h7l9 9-7 7-9-9zM8 8h.01", 1, "d"],
@@ -83,7 +89,7 @@ const NAV = [["#/", "خانه", "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 
 /* the menu in groups (owner 2026-12-09: «همه بخش‌ها رو مرتب کن»): the 1366 side menu and the 390 «بیشتر» list use the same
    groups in the same order; the 390 bottom bar keeps its four places (items without "d"). Owner-only items stay hidden from sellers. */
 const NAVG = [["کار روزانه", ["#/", "#/invoices", "#/parties"]], ["کالا و طلا", ["#/products", "#/cats", "#/prices", "#/market", "#/melt", "#/metal"]],
-  ["پول", ["#/till", "#/expenses", "#/report"]], ["مدیر", ["#/fi/home", "#/fi/audit", "#/fi", "#/fi/profit", "#/log", "#/users"]], ["تنظیمات و راهنما", ["#/settings", "#/sync", "#/apps", "#/help"]]];
+  ["پول", ["#/till", "#/paysvc", "#/expenses", "#/report"]], ["مدیر", ["#/fi/home", "#/fi/audit", "#/fi", "#/fi/profit", "#/log", "#/users"]], ["تنظیمات و راهنما", ["#/settings", "#/sync", "#/apps", "#/help"]]];
 const navItem = href => NAV.find(n => n[0] === href), navSeen = n => n && (!n[3] || isOwner());
 const MORE_T = { "#/users": "پنل مدیر: کاربران و دستگاه‌ها", "#/products": "موجودی" };
 const PAYX = { ...PAY, fx: "ارز به نرخ", disc: "تخفیف ریالی", pl: "سود و زیان انباشته", pct: "درصد" };
@@ -1066,8 +1072,31 @@ function expenseForm(id) {
 // ---------- صندوق و حساب‌ها (owner 2026-12-07) ----------
 // each account's balance: opening + every invoice's money in and out on it − expenses paid from it. A card-reader payment is
 // counted in the bank chosen on the invoice at once (no document the next day); the card reader shows its total for each day.
+// «پی‌ها» (v63 item 5, owner 2026-12-17: «بخش جدا برای پی‌ها مثل اسنپ‌پی، تارا، پس و مابقی»): what each service owes the shop,
+// in rials and in grams; the shop records a settlement when the service pays, and that is when the money enters an account
+function paysvcView() {
+  const rec = psRec(), L = PS.ledger(DB.all("invoices"), rec, i => +i.price || priceOn(DB.all("prices"), i.day)), d = day(), open = S.psOpen || "";
+  const banks = accts().filter(a => !a.off && a.k === "bank"), O = Object.fromEntries(banks.map(a => [a.id, a.name]));
+  const owe = X => `${money(X.owedR)}${X.owedG ? `<small class="sub">برابر ${gr(X.owedG)} گرم طلای ۱۸ عیار</small>` : ""}`;
+  const card = X => `<section class="card ps-svc"><h2>${esc(X.name)}${X.builtin ? "" : ' <em class="tag">افزوده‌ی شما</em>'}</h2>
+    <div class="kpis"><div><span>طلب ما از ${esc(X.name)}</span><b class="${X.owedR > 0 ? "dr" : ""}">${owe(X)}</b></div>
+      <div><span>دریافتی از مشتری‌ها با این پی</span><b>${money(X.inR)}<small class="sub">${fa(X.rows.filter(r => r.dir === "in").length)} پرداخت · ${gr(X.g)} گرم</small></b></div>
+      <div><span>تسویه‌شده (به حساب مغازه آمده)</span><b class="${X.settled ? "cr" : ""}">${money(X.settled)}</b></div></div>
+    ${X.outR ? `<div class="kv"><span>برگشتی به مشتری با این پی</span><b class="dr">${money(X.outR)}</b></div>` : ""}
+    <div class="actions"><button class="btn sm pri" data-act="psset" data-id="${esc(X.id)}"${banks.length ? "" : " disabled"}>ثبت تسویه</button><button class="btn sm ghost" data-act="psopen" data-id="${esc(X.id)}">${open === X.id ? "بستن ریز" : "ریز پرداخت‌ها"}</button>
+      ${X.builtin ? "" : `<button class="btn sm ghost" data-act="psren" data-id="${esc(X.id)}">تغییر نام</button><button class="btn sm ghost" data-act="psdel" data-id="${esc(X.id)}">حذف</button>`}</div>
+    ${open === X.id ? `${X.rows.length ? `<h3>پرداخت‌ها</h3>${X.rows.map(r => `<a class="row" href="#/inv/${esc(r.inv)}"><span class="t">فاکتور ${faDigits(String(r.no ?? ""))} · ${esc(partyName(r.partyId))}<small class="sub">${dstr(r.day)}${r.track ? " · پیگیری " + esc(faDigits(r.track)) : ""}${r.dir === "out" ? " · برگشت به مشتری" : ""}</small></span><span class="v"><b class="${r.dir === "out" ? "dr" : ""}">${r.dir === "out" ? "−" : ""}${fa(r.amount)} <small>ریال</small></b><small class="sub">${gr(r.g)} گرم</small></span></a>`).join("")}` : `<p class="empty">هنوز پرداختی با ${esc(X.name)} نیست.</p>`}
+      ${X.settles.length ? `<h3>تسویه‌ها</h3>${X.settles.map(x => `<div class="kv"><span>${dstr(x.day)} · به ${esc(O[x.acct] || (accts().find(a => a.id === x.acct) || { name: "—" }).name)}${x.note ? `<small class="sub">${esc(x.note)}</small>` : ""}</span><b>${money(x.amount)} <button class="btn sm ghost" data-act="pssetdel" data-id="${esc(x.id)}">حذف</button></b></div>`).join("")}` : ""}` : ""}</section>`;
+  shell("پی‌ها", `<section class="card hero"><small>طلب ما از همه‌ی پی‌ها</small><b>${moneyC(L.owedR)}</b><span>برابر ${gr(L.owedG)} گرم طلای ۱۸ عیار · این پول هنوز در صندوق و ورودی روز و ماه نیست</span></section>
+    ${L.list.filter(X => X.n || X.settled).map(card).join("") || `<section class="card"><p class="empty">هنوز در هیچ فاکتوری با پی پرداخت نشده. در فاکتور، روش پرداخت را «اسنپ‌پی»، «تارا» یا پی دیگر انتخاب کنید.</p></section>`}
+    ${L.list.some(X => !X.n && !X.settled) ? `<section class="card"><h2>پی‌های بدون پرداخت</h2><p class="note">${L.list.filter(X => !X.n && !X.settled).map(X => esc(X.name) + (X.builtin ? "" : ` <button class="btn sm ghost" data-act="psren" data-id="${esc(X.id)}">تغییر نام</button><button class="btn sm ghost" data-act="psdel" data-id="${esc(X.id)}">حذف</button>`)).join("، ")}</p></section>` : ""}
+    <div class="actions"><button class="btn pri" data-act="psadd">+ پی جدید</button></div>
+    ${banks.length ? "" : `<p class="note">برای ثبت تسویه اول در «صندوق و حساب‌ها» یک حساب بانکی بسازید.</p>`}
+    <p class="note">پولی که مشتری با پی می‌دهد حساب مشتری را همان لحظه تسویه می‌کند، ولی تا وقتی پی آن را نپرداخته، در صندوق و ورودی روز و ماه مغازه حساب نمی‌شود. وقتی پی پول را به حساب مغازه ریخت، «ثبت تسویه» را بزنید.</p>`);
+}
+
 function tillView() {
-  const T = tillCalc(DB.all("invoices"), DB.all("expenses"), accts(), day(), xfers()), d = day(), sg = v => v < 0 ? `<bdi dir="ltr">−${fa(-v)}</bdi> <small>ریال</small>` : money(v);
+  const T = tillCalc(DB.all("invoices"), DB.all("expenses"), accts(), day(), tillXf()), d = day(), sg = v => v < 0 ? `<bdi dir="ltr">−${fa(-v)}</bdi> <small>ریال</small>` : money(v);
   const K = { cash: "نقدی", bank: "بانکی", pos: "کارتخوان" }, ed = a => `<div class="actions"><button class="btn sm ghost" data-act="acctedit" data-id="${a.id}">ویرایش</button><button class="btn sm ghost" data-act="acctdel" data-id="${a.id}">حذف</button></div>`;
   const card = a => {
     if (a.k === "pos") { const P = T.pos[a.id] || {}, days = Object.keys(P).sort().reverse().slice(0, 14);
@@ -1109,12 +1138,14 @@ function plHTML(R) {
 function moneyHTML(R) {
   const all = report(st(), 0, day()), till = all.inR - all.outR - all.expR, net = R.inR - R.outR - R.expR;
   const kv = (t, v, c) => `<div class="kv"><span>${t}</span><b${c ? ` class="${c}"` : ""}>${money(v)}</b></div>`;
+  const svc = Object.entries(R.bySvc || {}).filter(([, x]) => x.in || x.out).map(([m, x]) => `<div class="kv"><span>${esc(PAY[m] || m)}</span><b>${x.in ? "دریافت " + fa(x.in) : ""}${x.in && x.out ? " · " : ""}${x.out ? "برگشت " + fa(x.out) : ""}<small class="sub">${gr(x.g)} گرم</small></b></div>`).join("");
   const by = Object.entries(R.byMethod).filter(([, x]) => x.in || x.out).map(([m, x]) => `<div class="kv"><span>${PAY[m] || m}</span><b>${x.in ? "ورود " + fa(x.in) : ""}${x.in && x.out ? " · " : ""}${x.out ? "خروج " + fa(x.out) : ""}</b></div>`).join("");
   return `<section class="card"><h2>گزارش مالی</h2>
     ${kv("فروش ریالی", R.saleR)}${R.meltSellR ? kv("فروش آبشده", R.meltSellR) : ""}${kv("خرید ریالی از مشتری", R.buyR)}${R.meltBuyR ? kv("خرید آبشده", R.meltBuyR) : ""}
     <h3>پول</h3>${kv("پول وارد شده", R.inR, "cr")}${kv("پول خارج شده", R.outR, R.outR ? "dr" : "")}${R.expR ? kv("هزینه‌های مغازه (خروج)", R.expR, "dr") : ""}
     <div class="kv big"><span>مانده‌ی پول این بازه</span><b class="${net < 0 ? "dr" : ""}">${net < 0 ? `<bdi dir="ltr">−${fa(-net)}</bdi> <small>ریال</small>` : money(net)}</b></div>
     ${by ? `<h3>به تفکیک روش</h3>${by}` : ""}
+    ${svc ? `<h3>پی‌ها <small>جدا از پول مغازه</small></h3>${svc}<p class="note">این‌ها در «پول وارد شده» نیست؛ وقتی پی تسویه کرد، در صندوق می‌آید. <a href="#/paysvc">پی‌ها</a></p>` : ""}
     <div class="kv big"><span>موجودی ریالی (همه‌ی ورود منهای همه‌ی خروج از اول)</span><b class="${till < 0 ? "dr" : ""}">${till < 0 ? `<bdi dir="ltr">−${fa(-till)}</bdi> <small>ریال</small>` : money(till)}</b></div></section>`;
 }
 // debts as of now (owner 2026-12-06: «چقدر بدهی داریم و از کدام فاکتورهاست»): who owes the shop and whom the shop owes, and
@@ -1145,16 +1176,54 @@ function goldHTML(R, k, P) {
   const days = Object.entries(R.byDay).filter(([, d]) => d.soldW || d.buyW).sort((a, b) => b[0] - a[0]);
   return `<section class="card"><h2>مقدار طلا</h2><div class="kpis mks"><div><small>فروش</small><b>${cnt(R.soldW, "g")} گرم</b><span>به عیار ۷۵۰: ${gr(R.soldG)} گرم<br>${fa(R.soldQty)} عدد</span></div>
       <div><small>خرید از مشتری</small><b>${cnt(R.buyW, "g")} گرم</b><span>به عیار ۷۵۰: ${gr(R.buyG)} گرم</span></div></div>
+    <div class="kv"><span>فروش با اجرت / خام (۷۵۰)</span><b>${gr(R.soldG)} / ${gr(R.rawSoldG)} گرم</b></div><div class="kv"><span>خرید با اجرت / خام (۷۵۰)</span><b>${gr(R.wageBuyG)} / ${gr(R.rawBuyG)} گرم</b></div>
     ${k !== "d" && days.length ? `<div class="tscroll"><table class="items app"><thead><tr><th>روز</th><th>فروش (گرم)</th><th>فروش ۷۵۰</th><th>خرید از مشتری (گرم)</th><th>خرید ۷۵۰</th></tr></thead><tbody>
       ${days.map(([d, x]) => `<tr><td>${dstr(+d)}</td><td>${gr(x.soldW)}</td><td>${gr(x.soldG)}</td><td>${gr(x.buyW)}</td><td>${gr(x.buyG)}</td></tr>`).join("")}</tbody></table></div>` : ""}</section>`;
 }
-/* the report in five tabs (owner 2026-12-06: «سود و گزارش رو مرتب کن»): profit and loss, money, gold, debts, sellers */
-const RTABS = [["pl", "سود و زیان"], ["money", "مالی"], ["gold", "طلا"], ["debt", "بدهی‌ها"], ["people", "فروش و فروشنده‌ها"]];
+// «خلاصه» (v63 item 6, owner 2026-12-17: «برای همه قابل درک باشد»): one plain line each for what we sold, bought, earned,
+// are owed and owe, then the grams split into «با اجرت» (pieces) and «خام» (melt, misc, old gold: no wage), then the money
+function debtTotals() {
+  const inv = DB.all("invoices"), pay = DB.all("payments"), T = { oweR: 0, oweG: 0, weR: 0, weG: 0, n1: 0, n2: 0 };
+  for (const p of DB.all("parties")) { const b = balance(p.id, inv, pay, p);
+    if (b.r >= 1) T.oweR += b.r; else if (b.r <= -1) T.weR -= b.r;
+    if (b.g >= 0.0005) T.oweG += b.g; else if (b.g <= -0.0005) T.weG -= b.g;
+    if (b.r >= 1 || b.g >= 0.0005) T.n1++; if (b.r <= -1 || b.g <= -0.0005) T.n2++; }
+  T.oweG = g3(T.oweG); T.weG = g3(T.weG); return T;
+}
+function summaryHTML(R) {
+  const L = R.pl, D = debtTotals(), both = (r, g) => [r ? fa(Math.abs(r)) + " ریال" : "", g ? gr(Math.abs(g)) + " گرم" : ""].filter(Boolean).join(" + ") || "هیچ";
+  const line = (icon, t, v, sub, c = "") => `<div class="sline ${c}"><span class="si">${icon}</span><span class="st">${t}${sub ? `<small class="sub">${sub}</small>` : ""}</span><b>${v}</b></div>`;
+  const soldG = g3(R.soldG + R.rawSoldG), boughtG = g3(R.wageBuyG + R.rawBuyG), word = L.totalR < 0 ? "زیان کردیم" : "سود کردیم";
+  const svc = R.svcIn - R.svcOut;
+  return `<section class="card plain"><h2>این بازه به زبان ساده</h2>
+    ${line("↑", "فروختیم", both(R.saleR + R.meltSellR, soldG), `${fa(R.soldQty)} قطعه${R.rawSoldG ? ` · ${gr(R.rawSoldG)} گرم طلای خام` : ""}`)}
+    ${line("↓", "خریدیم", both(R.buyR + R.meltBuyR + R.recvR, boughtG), `از مشتری و تأمین‌کننده${R.wageBuyG ? ` · ${gr(R.wageBuyG)} گرم کالا` : ""}`)}
+    ${line("★", word, both(L.totalR, 0), `برابر ${gr(Math.abs(L.totalG))} گرم طلای ۱۸ عیار · پس از هزینه‌ها و تخفیف‌ها`, L.totalR < 0 ? "dr" : "cr")}
+    ${line("←", "طلب داریم", both(D.oweR, D.oweG), `${fa(D.n1)} طرف‌حساب به ما بدهکارند · تا امروز`, D.oweR || D.oweG ? "dr" : "")}
+    ${line("→", "بدهکاریم", both(D.weR, D.weG), `به ${fa(D.n2)} طرف‌حساب · تا امروز`, D.weR || D.weG ? "cr" : "")}
+    ${svc ? line("⏳", "با پی‌ها گرفتیم", both(svc, 0), `اسنپ‌پی، تارا و…؛ جدا از پول مغازه تا پی تسویه کند · <a href="#/paysvc">مانده‌ی هر پی</a>`) : ""}</section>
+  <section class="card"><h2>طلای فروخته و خریده (گرم، به عیار ۷۵۰)</h2>
+    <div class="gsplit"><h3>فروش</h3><div class="kv"><span>با اجرت (کالا)</span><b>${gr(R.soldG)} گرم</b></div><div class="kv"><span>خام بدون اجرت</span><b>${gr(R.rawSoldG)} گرم</b></div><div class="kv big"><span>جمع فروش</span><b>${gr(soldG)} گرم</b></div>
+      <h3>خرید</h3><div class="kv"><span>با اجرت (کالا)</span><b>${gr(R.wageBuyG)} گرم</b></div><div class="kv"><span>خام بدون اجرت</span><b>${gr(R.rawBuyG)} گرم</b></div><div class="kv big"><span>جمع خرید</span><b>${gr(boughtG)} گرم</b></div></div>
+    <p class="note">«با اجرت» یعنی کالایی که اجرت دارد (فروش به مشتری و همکار، کالای دریافتی از تأمین‌کننده). «خام» یعنی آبشده، متفرقه و طلای کهنه‌ی خریده از مشتری.</p></section>
+  <section class="card"><h2>سود از کجا آمد</h2>
+    <div class="kv"><span>سود اجرت فروش ریالی <small class="sub">پس از تخفیف</small></span><b>${money(R.marginR)}</b></div>
+    <div class="kv"><span>سود اجرت فروش گرمی</span><b>${gr(R.marginG)} گرم</b></div>
+    ${R.expR ? `<div class="kv"><span>هزینه‌های مغازه</span><b class="dr">${money(R.expR)}</b></div>` : ""}
+    <div class="kv big"><span>${word} (همه با هم)</span><b class="${L.totalR < 0 ? "dr" : ""}">${money(L.totalR)}<small class="sub">برابر ${gr(L.totalG)} گرم</small></b></div>
+    <p class="note">ریز کامل در زبانه‌ی «سود و زیان» است.</p></section>
+  <section class="card"><h2>پول</h2>
+    <div class="kv"><span>پول آمده به مغازه</span><b class="cr">${money(R.inR)}</b></div><div class="kv"><span>پول رفته از مغازه</span><b class="${R.outR + R.expR ? "dr" : ""}">${money(R.outR + R.expR)}</b></div>
+    ${R.svcSettled ? `<div class="kv"><span>تسویه‌ی پی‌ها <small class="sub">در پول آمده حساب شده</small></span><b>${money(R.svcSettled)}</b></div>` : ""}${R.svcIn ? `<div class="kv"><span>دریافتی با پی‌ها <small class="sub">جدا؛ تا تسویه در پول آمده نیست</small></span><b>${money(R.svcIn)}</b></div>` : ""}</section>`;
+}
+/* the report tabs (owner 2026-12-06: «سود و گزارش رو مرتب کن»; v63: «خلاصه» first): summary, profit and loss, money, gold, debts, sellers */
+const RTABS = [["sum", "خلاصه"], ["pl", "سود و زیان"], ["money", "مالی"], ["gold", "طلا"], ["debt", "بدهی‌ها"], ["people", "فروش و فروشنده‌ها"]];
 function reportView() {
-  const k = S.rk || "d", off = S.ro || 0, P = period(k, off), R = report(st(), P.s, P.e), t = S.rt || "pl";
+  const k = S.rk || "d", off = S.ro || 0, P = period(k, off), R = report(st(), P.s, P.e), t = S.rt || "sum";
   const fxl = o => Object.entries(o).filter(([, v]) => v).map(([c, v]) => `${fxFmt(c, v)} ${fxName(c)}`).join("، ") || "—";
   const kv = (a, v) => `<div class="kv"><span>${a}</span><b>${v}</b></div>`;
   let body = "";
+  if (t === "sum") body = summaryHTML(R);
   if (t === "pl") body = plHTML(R);
   if (t === "money") body = moneyHTML(R);
   if (t === "debt") body = debtsHTML();
@@ -1464,6 +1533,21 @@ document.addEventListener("click", async e => {
     case "delinv": if (conf("این فاکتور حذف شود؟ کالاهایش به موجودی برمی‌گردد (یا از آن بیرون می‌رود).")) { DB.remove("invoices", id); S.inv = null; toast("حذف شد"); go("#/invoices"); } break;
     case "delparty": { const used = DB.all("invoices").some(i => i.partyId === id) || DB.all("payments").some(p => p.partyId === id); if (used) return toast("این طرف‌حساب سند دارد؛ اول سندهایش را حذف کنید", 1); if (conf("حذف شود؟")) { DB.remove("parties", id); go("#/parties"); } break; }
     case "delprod": if (DB.all("invoices").some(i => (normalize(i).items || []).some(l => l.productId === id))) return toast("این کالا در فاکتورها آمده و حذف نمی‌شود", 1); if (conf("این کالا حذف شود؟")) { DB.remove("products", id); go("#/products"); } break;
+    case "psopen": S.psOpen = S.psOpen === id ? "" : id; render(); break;
+    case "psadd": { const n = (prompt("نام پی (مثلاً «پس» یا «کیف پول»)") || "").trim(); if (!n) break; const R0 = psRec();
+      if (PS.services(R0).some(v => v.name === n)) { toast("این نام هست", 1); break; }
+      DB.save("settings", { ...R0, id: PS.SET_ID, list: (R0.list || []).concat({ id: PS.PREFIX + DB.newId(), name: n }) }); syncSvc(); toast("اضافه شد"); render(); break; }
+    case "psren": { const R0 = psRec(), v = (R0.list || []).find(x => x.id === id); if (!v) break; const n = (prompt("نام تازه", v.name) || "").trim(); if (!n) break;
+      DB.save("settings", { ...R0, list: R0.list.map(x => x.id === id ? { ...x, name: n } : x) }); syncSvc(); render(); break; }
+    case "psdel": { const R0 = psRec(); if (DB.all("invoices").some(i => (i.pays || []).some(p => p.method === id)) || (R0.settles || []).some(x => x.svc === id)) { toast("با این پی پرداخت ثبت شده؛ حذف نمی‌شود", 1); break; }
+      if (conf("این پی حذف شود؟")) { DB.save("settings", { ...R0, list: (R0.list || []).filter(x => x.id !== id) }); delete PAY[id]; delete PAYX[id]; TRACK.delete(id); render(); } break; }
+    case "psset": { const R0 = psRec(), banks = accts().filter(a => !a.off && a.k === "bank"); if (!banks.length) break;
+      const X = PS.ledger(DB.all("invoices"), R0).list.find(v => v.id === id) || { owedR: 0 };
+      const a = r0(num(prompt(`مبلغی که ${PAY[id] || "پی"} به حساب مغازه ریخت (ریال)`, X.owedR > 0 ? fa(X.owedR) : "") || 0)); if (!(a > 0)) break;
+      const acct = banks.length === 1 ? banks[0].id : (banks[(+latin(prompt(banks.map((b, n) => `${fa(n + 1)}: ${b.name}`).join("\n") + "\nبه کدام حساب؟ شماره را بنویسید", "۱")) || 1) - 1] || banks[0]).id;
+      const dd = J.parse(prompt("تاریخ", dstr(day())) || "") || day();
+      DB.save("settings", { ...R0, id: PS.SET_ID, settles: (R0.settles || []).concat({ id: DB.newId(), svc: id, amount: a, acct, day: dd, by: me().id, t: Date.now() }) }); toast("تسویه ثبت شد"); render(); break; }
+    case "pssetdel": { const R0 = psRec(); if (conf("این تسویه حذف شود؟")) { DB.save("settings", { ...R0, settles: (R0.settles || []).filter(x => x.id !== id) }); render(); } break; }
     case "xferdel": if (conf("این جابه‌جایی حذف شود؟")) { DB.save("settings", { id: "xfers", list: xfers().filter(x => x.id !== id) }); render(); } break;
     case "acctadd": { const k = b.dataset.k, n = (prompt({ bank: "نام حساب بانکی (مثلاً ملت ۱۲۳۴)", cash: "نام صندوق", pos: "نام کارتخوان" }[k]) || "").trim(); if (!n) break;
       const o = k === "pos" ? 0 : r0(num(prompt("موجودی امروز این حساب (ریال)؛ اگر نمی‌دانید خالی بگذارید", "") || 0)); saveAccts(accts().concat({ id: DB.newId(), k, name: n, open: o })); toast("اضافه شد"); render(); break; }
@@ -1800,9 +1884,10 @@ function fdProfitHTML(st, M, off) {
   return hero + by + trend + policy;
 }
 function fdCashHTML(st, M) {
-  const C = FD.cash(st, accts(), xfers(), M.s, M.e), T = C.T, op = T.in - T.out, nm = id => esc((accts().find(a => a.id === id) || { name: "—" }).name);
+  const C = FD.cash(st, accts(), tillXf(), M.s, M.e), T = C.T, op = T.in - T.out, nm = id => esc((accts().find(a => a.id === id) || { name: "—" }).name);
   const src = x => x.k === "inv" ? fdInv(`#/inv/${x.id}`, `فاکتور ${faDigits(String(x.no ?? ""))}`, `${dstr(x.day)} · ${esc(partyName(x.partyId))}`, `<span class="bal ${fdCls(x.v)}">${sgR(x.v)}</span>`)
     : x.k === "exp" ? fdInv(`#/expense/${x.id}`, `هزینه${x.cat ? " · " + esc(xcatName(x.cat)) : ""}`, `${dstr(x.day)}${x.note ? " · " + esc(x.note) : ""}`, `<span class="bal dr">${sgR(x.v)}</span>`)
+    : x.from == null ? fdInv("#/paysvc", `تسویه‌ی پی <em class="tag">ورود</em>`, `${dstr(x.day)} · به ${nm(x.to)}`, `<span class="bal cr">${sgR(x.v)}</span>`)
     : fdInv("#/till", `جابه‌جایی <em class="tag">داخلی</em>`, `${dstr(x.day)} · ${nm(x.from)} ← ${nm(x.to)}`, `<span class="bal muted">${sgR(x.v)}</span>`);
   const acc = C.list.map(X => `<section class="card fd-acct"><h2>${esc(X.a.name)}${X.a.off ? ' <em class="tag off">بسته</em>' : ""}</h2>
     <div class="fd-flow"><div><span>اول ماه</span><b>${sgR(X.open)}</b></div><div class="${X.in ? "cr" : ""}"><span>ورودی</span><b>${fa(X.in)}</b></div><div class="${X.out ? "dr" : ""}"><span>خروجی</span><b>${fa(X.out)}</b></div><div><span>آخر ماه</span><b>${sgR(X.close)}</b></div></div>
@@ -1858,7 +1943,7 @@ function pageHelp(h) {
   return k && HELP[k] && (k !== "home" || !first) && (HELP[k].who === "all" || isOwner()) ? k : null;
 }
 const HGROUPS = [["کار روزانه", ["home", "invoices", "inv-new", "parties", "party", "payments"]], ["کالا و طلا", ["products", "cats", "prices", "market", "melt", "metal", "metal-count"]],
-  ["پول", ["till", "expenses", "xcats", "report"]], ["مدیر", ["fi-home", "fi-audit", "fi", "fi-profit", "log", "hist", "users"]], ["تنظیمات", ["settings", "sync", "apps"]]];
+  ["پول", ["till", "paysvc", "expenses", "xcats", "report"]], ["مدیر", ["fi-home", "fi-audit", "fi", "fi-profit", "log", "hist", "users"]], ["تنظیمات", ["settings", "sync", "apps"]]];
 const helpSeen = k => HELP[k] && (HELP[k].who === "all" || isOwner());
 const helpBody = H => `${(H.p || []).map(x => `<p>${esc(x)}</p>`).join("")}
   ${H.steps && H.steps.length ? `<h3>قدم‌به‌قدم</h3><ol class="hsteps">${H.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
@@ -1887,7 +1972,7 @@ export function render() {
   if (!DB.info().connected && !lsGet("vellor.local") && !DB.count()) return connectView();
   if (!DB.all("users").length) return DB.info().status === "sync" ? (main().innerHTML = `<div class="gate"><p class="note">در حال دریافت اطلاعات…</p></div>`) : ownerSetup();
   if (!me()) return loginView();
-  movePayments(); autoBackup();
+  movePayments(); autoBackup(); syncSvc();
   const [path, qs] = h.slice(1).split("?"), P = new URLSearchParams(qs || ""), seg = path.split("/").filter(Boolean);
   // a seller sent to a managers-only page sees home, and the address says so too (FI A, 2026-12-09)
   const owner = isOwner(), R = (fn, own) => own && !owner ? (history.replaceState(null, "", location.pathname + location.search + "#/"), homeView()) : fn();
@@ -1905,6 +1990,7 @@ export function render() {
     case "cats": return R(catsView, 1);
     case "xcats": return R(() => catsView("xcats"), 1);
     case "till": return R(tillView, 1);
+    case "paysvc": return R(paysvcView, 1);
     case "expenses": return R(expensesView, 1);
     case "expense": return R(() => expenseForm(seg[1]), 1);
     case "report": return R(reportView, 1);

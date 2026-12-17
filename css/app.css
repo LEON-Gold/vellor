@@ -842,3 +842,13 @@ dialog.help-dlg::backdrop { background: rgb(10 12 18 / .45); }
 .appm { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--muted); font-size: 13px; }
 .appdl { min-height: 54px; font-size: 17px; }
 .appst { margin: 0; }
+/* v63: «پی‌ها» page and the report's plain «خلاصه» */
+.plain .sline { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px dashed var(--line); }
+.plain .sline:last-child { border-bottom: 0; }
+.plain .si { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--line); font-weight: 700; }
+.plain .st { font-weight: 700; font-size: 16px; } .plain .st .sub { display: block; font-weight: 400; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.plain .sline > b { text-align: end; font-size: 15px; }
+.plain .sline.cr > b { color: var(--cr, #2b7a4b); } .plain .sline.dr > b { color: var(--dr, #b3401e); }
+.gsplit h3 { margin: 10px 0 2px; font-size: 14px; } .ps-svc .row .v { text-align: end; } .ps-svc .row .v .sub { display: block; }
+.ps-svc .kpis { margin: 8px 0; } .ps-svc .kpis b .sub { display: block; font-size: 12px; font-weight: 400; }
+@media (max-width: 520px) { .plain .sline { grid-template-columns: 30px minmax(0, 1fr); } .plain .sline > b { grid-column: 2; text-align: start; } }

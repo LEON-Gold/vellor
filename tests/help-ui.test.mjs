@@ -82,7 +82,7 @@ try {
   await A(nav("#/"));
   check("1366 side menu: five groups in order", JSON.stringify(await A(groups)) === JSON.stringify(ORDER), JSON.stringify(await A(groups)));
   const L = await A(sideLinks);
-  const want = ["#/", "#/invoices", "#/parties", "#/products", "#/cats", "#/prices", "#/market", "#/melt", "#/metal", "#/till", "#/expenses", "#/report", "#/fi/home", "#/fi/audit", "#/fi", "#/fi/profit", "#/log", "#/users", "#/settings", "#/sync", "#/apps", "#/help"];
+  const want = ["#/", "#/invoices", "#/parties", "#/products", "#/cats", "#/prices", "#/market", "#/melt", "#/metal", "#/till", "#/paysvc", "#/expenses", "#/report", "#/fi/home", "#/fi/audit", "#/fi", "#/fi/profit", "#/log", "#/users", "#/settings", "#/sync", "#/apps", "#/help"];
   check("1366 side menu: every item, in group order", JSON.stringify(L) === JSON.stringify(want), JSON.stringify(L));
   check("1366 side menu fits or scrolls inside itself", await A("const s=document.querySelector('.side .snav');return s.scrollHeight<=s.clientHeight+1||getComputedStyle(s).overflowY==='auto'"));
   // ---- help button and sheet ----

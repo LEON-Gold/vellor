@@ -198,7 +198,7 @@ try {
   await A.shot("09-melt.png");
 
   // no payment outside an invoice: none in the menus, and one saved by an older version becomes an invoice
-  check("no standalone payment page or button", !(await A(nav("#/") + "return !!document.querySelector('a[href^=\"#/pay\"]')")) && !/پرداخت \/ دریافت/.test(await A("return document.querySelector('.side').innerText")));
+  check("no standalone payment page or button", !(await A(nav("#/") + "return !!document.querySelector('a[href=\"#/pay\"], a[href^=\"#/pay/\"], a[href=\"#/payments\"]')")) && !/پرداخت \/ دریافت/.test(await A("return document.querySelector('.side').innerText")));
   await A(`__vellor.DB.save('payments',{partyId:'${COL.id}',dir:'in',unit:'r',method:'cash',amount:5000000,day:${(await A(recs("invoices")))[0].day},note:'قدیمی'});` + T(300) + nav("#/invoices"));
   const mig = (await A(recs("invoices"))).find(i => i.note === "قدیمی");
   check("an old payment moved into an invoice of its own", !(await A(recs("payments"))).length && mig && mig.pays[0].amount === 5000000 && mig.pays[0].dir === "in", JSON.stringify(mig));
@@ -282,7 +282,7 @@ try {
 
   // today's report, by person
   const rep = await A(nav("#/report") + "const out=[];for(const k of ['pl','money','gold','debt','people']){document.querySelector('[data-act=rt][data-k='+k+']').click();await new Promise(r=>setTimeout(r,750));out.push(document.getElementById('main').innerText)}document.querySelector('[data-act=rt][data-k=pl]').click();return out.join('\\n')");
-  check("the report is in five tabs", await A("return document.querySelectorAll('[data-act=rt]').length") === 5);
+  check("the report is in six tabs, «خلاصه» first (v63)", await A("return document.querySelectorAll('[data-act=rt]').length") === 6 && await A("return document.querySelector('[data-act=rt]').textContent") === "خلاصه");
   check("report: Danial and the manager each on their own row", /دانیال/.test(rep) && /مدیر \(مدیر\)/.test(rep), rep.slice(0, 600));
   // retail: wage 120M − cost 96M (bought at 8%) + profit 92.4M = 116.4M; wholesale: sold at 5% what was bought at 8% → 12 g × −3% = −0.36 g
   check("money report: rial sales and purchases, money in and out, by method, the till", /گزارش مالی/.test(rep) && /فروش ریالی\s*۱٬۴۳۳٬۶۹۱٬۷۵۶/.test(rep) && /خرید ریالی از مشتری\s*۹۵۰٬۰۰۰٬۰۰۰/.test(rep) && /پول وارد شده/.test(rep) && /کارت به کارت\s*ورود ۴۰۰٬۰۰۰٬۰۰۰/.test(rep) && /موجودی ریالی/.test(rep), (rep.match(/گزارش مالی[\s\S]{0,600}/) || [""])[0]);

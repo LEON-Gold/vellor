@@ -53,6 +53,11 @@ export function itemCalc(l, price, taxPct) {
   const cost = addPct(G, l.costWage) - G;
   return { ...l, qty: q, w750: w, gold, wageR: wage, profitR: profit, tax: amount - r0(A2), amount, marginR: r0(A2 - G - cost), marginG: 0 };
 }
+/** «پی»ها (v63): buy-now-pay-later services. Their pays settle the customer but are not the shop's money until the service
+ *  pays: they stay out of the till and the money in (js/paysvc.js keeps what each service owes). "ps:<id>" = one the owner added. */
+export const SVC = { snapp: "اسنپ‌پی", digi: "دیجی‌پی", tara: "تارا", azki: "ازکی‌پی", torob: "ترب‌پی" };
+export const SVC_PREFIX = "ps:";
+export const isSvc = m => !!m && (Object.hasOwn(SVC, m) || String(m).startsWith(SVC_PREFIX));
 /** the shop's money accounts (owner 2026-12-07: «صندوق»): each balance = opening + the invoices' rial pays on it − expenses
  * paid from it. Cash goes to the cash box, a card-reader pay to the bank chosen on the invoice at once (dep), other methods to
  * the bank chosen (acct). Without a choice: the first open account of that kind. Discounts and accumulated P&L move no money. */
@@ -62,7 +67,7 @@ export function tillCalc(invoices, expenses, accounts, today, transfers = []) {
   const def = k => (accounts.find(a => a.k === k && !a.off) || {}).id;
   const add = (id, v, d) => { const a = A[id]; if (!a) return false; a.bal += v; if (d === t) a.today[v < 0 ? "out" : "in"] += Math.abs(v); return true; };
   for (const i of invoices) for (const p of i.pays || []) {
-    if (!(+p.amount > 0) || p.method === "disc" || p.method === "pl" || p.method === "pct" || p.method === "fx") continue;   // no money moves (fx: the currency itself, not rials)
+    if (!(+p.amount > 0) || p.method === "disc" || p.method === "pl" || p.method === "pct" || p.method === "fx" || isSvc(p.method)) continue;   // no rials move here (fx: the currency itself; pay services: not the shop's money yet)
     const v = (p.dir === "out" ? -1 : 1) * r0(p.amount), m = p.method || "cash";
     if (m === "cash") { add(A[p.acct] ? p.acct : def("cash"), v, i.day); continue; }
     if (m === "pos") { const pid = A[p.acct] ? p.acct : def("pos"), to = A[p.dep] && A[p.dep].k === "bank" ? p.dep : def("bank");
@@ -187,7 +192,7 @@ export function period(kind, off, day = J.today()) { const P = period0(kind, off
 
 /** profit and the rest for days s..e, in total and for each person who made the invoices (seller or manager) */
 export function report(st, s, e) {
-  const R = { n: 0, saleR: 0, saleG: 0, marginR: 0, marginG: 0, buyR: 0, buyG: 0, buyGg: 0, soldW: 0, soldG: 0, soldQty: 0, buyW: 0, byDay: {}, byMethod: {}, discR: 0, accR: 0, meltIn: 0, meltOut: 0, meltBuyR: 0, meltSellR: 0, meltBuyG: 0, meltSellG: 0, miscIn: 0, miscOut: 0, fxIn: {}, fxOut: {}, expR: 0, expG: 0, inR: 0, outR: 0, noCost: 0, people: {}, recvG: 0 };
+  const R = { n: 0, saleR: 0, saleG: 0, marginR: 0, marginG: 0, buyR: 0, buyG: 0, buyGg: 0, soldW: 0, soldG: 0, soldQty: 0, buyW: 0, byDay: {}, byMethod: {}, discR: 0, accR: 0, meltIn: 0, meltOut: 0, meltBuyR: 0, meltSellR: 0, meltBuyG: 0, meltSellG: 0, miscIn: 0, miscOut: 0, fxIn: {}, fxOut: {}, expR: 0, expG: 0, inR: 0, outR: 0, noCost: 0, people: {}, recvG: 0, svcIn: 0, svcOut: 0, svcSettled: 0, bySvc: {}, rawSoldG: 0, rawBuyG: 0, wageBuyG: 0, recvR: 0 };
   let priceSum = 0, priceN = 0;
   for (const raw of st.invoices) {
     if (raw.day < s || raw.day > e) continue;
@@ -207,10 +212,21 @@ export function report(st, s, e) {
     for (const p of i.fxPay) { const o = p.dir === "out" ? R.fxOut : R.fxIn; o[p.cur] = (o[p.cur] || 0) + (+p.n || 0); }
     const fxR = d => i.fxPay.filter(p => (p.dir === "out") === d).reduce((a, p) => a + r0(p.amount), 0);
     R.inR += i.paidIn - fxR(false); R.outR += i.paidOut - fxR(true); R.discR += i.disc || 0; R.accR += i.accR || 0;
-    for (const p of i.pays) { if (p.method === "fx") continue; const k = p.method || "cash", M = R.byMethod[k] || (R.byMethod[k] = { in: 0, out: 0 }); M[p.dir === "out" ? "out" : "in"] += r0(p.amount); }
+    for (const p of i.pays) { if (p.method === "fx") continue; const k = p.method || "cash", a = r0(p.amount), o = p.dir === "out" ? "out" : "in";
+      if (isSvc(k)) { const M = R.bySvc[k] || (R.bySvc[k] = { in: 0, out: 0, g: 0 }); M[o] += a; if (pr) M.g = g3(M.g + (o === "out" ? -1 : 1) * a / pr);
+        if (o === "out") { R.svcOut += a; R.outR -= a; } else { R.svcIn += a; R.inR -= a; } continue; }   // not the shop's money yet
+      const M = R.byMethod[k] || (R.byMethod[k] = { in: 0, out: 0 }); M[o] += a; }
+    // grams sold and bought (v63 item 6): «خام» = no wage (melt, misc, old gold from customers); «با اجرت» = pieces
+    for (const l of i.melt) if (l.dir !== "in") R.rawSoldG += l.w750; else R.rawBuyG += l.w750;
+    for (const l of i.misc) if (l.dir !== "in") R.rawSoldG += l.w750; else R.rawBuyG += l.w750;
+    for (const l of i.buys) R.rawBuyG += l.w750;
+    for (const l of i.trade) if (!l.u) { if (l.dir === "in") R.rawBuyG += l.w750; else R.rawSoldG += l.w750; }   // «خرید و فروش طلا»: raw gold
+    for (const l of i.items) if (l.dir === "in" && !l.ret) { R.wageBuyG += l.w750; R.recvR += l.amount || 0; }
     const k = i.seller || "—", P = R.people[k] || (R.people[k] = { n: 0, saleR: 0, saleG: 0, marginR: 0, marginG: 0, totalG: 0 });
     P.n++; P.saleR += i.saleR; P.saleG += i.saleG; P.marginR += i.marginR; P.marginG += i.marginG; P.totalG += i.marginG + (pr ? i.marginR / pr : 0);
   }
+  // a pay service settling (js/paysvc.js asTransfers): that is when its money comes in to the shop
+  for (const x of st.settles || []) if (x.day >= s && x.day <= e) { R.inR += r0(x.amount); R.svcSettled += r0(x.amount); }
   for (const x of st.expenses) if (x.day >= s && x.day <= e) { R.expR += r0(x.amount); const pr = priceOn(st.prices, x.day); if (pr) R.expG += r0(x.amount) / pr; }
   for (const p of st.payments) if (p.day >= s && p.day <= e && (!p.unit || p.unit === "r")) { if (p.dir === "in") R.inR += r0(p.amount); else R.outR += r0(p.amount); }
   const avg = priceN ? priceSum / priceN : priceOn(st.prices, e);
@@ -221,7 +237,7 @@ export function report(st, s, e) {
   // customers (less what went to their gram accounts) and melt bought, less melt sold. Each also shown in the other unit.
   const pr = avg || 0, pl = { r: r0(R.marginR - R.buyR - R.meltBuyR + R.meltSellR - R.expR + R.accR), g: g3(R.marginG + R.buyG - R.buyGg + R.meltBuyG - R.meltSellG) };
   pl.rInG = pr ? g3(pl.r / pr) : 0; pl.gInR = r0(pl.g * pr); pl.totalR = pl.r + pl.gInR; pl.totalG = pr ? g3(pl.g + pl.r / pr) : pl.g; R.pl = pl;
-  for (const k of ["saleG", "marginG", "buyG", "buyGg", "soldW", "soldG", "buyW", "meltIn", "meltOut", "meltBuyG", "meltSellG", "miscIn", "miscOut", "recvG"]) R[k] = g3(R[k]);
+  for (const k of ["saleG", "marginG", "buyG", "buyGg", "soldW", "soldG", "buyW", "meltIn", "meltOut", "meltBuyG", "meltSellG", "miscIn", "miscOut", "recvG", "rawSoldG", "rawBuyG", "wageBuyG"]) R[k] = g3(R[k]);
   return R;
 }
 
