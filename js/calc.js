@@ -175,7 +175,7 @@ export function period(kind, off, day = J.today()) { const P = period0(kind, off
 
 /** profit and the rest for days s..e, in total and for each person who made the invoices (seller or manager) */
 export function report(st, s, e) {
-  const R = { n: 0, saleR: 0, saleG: 0, marginR: 0, marginG: 0, buyR: 0, buyG: 0, buyGg: 0, soldW: 0, soldG: 0, soldQty: 0, buyW: 0, byDay: {}, byMethod: {}, discR: 0, accR: 0, meltIn: 0, meltOut: 0, meltBuyR: 0, meltSellR: 0, meltBuyG: 0, meltSellG: 0, miscIn: 0, miscOut: 0, fxIn: {}, fxOut: {}, expR: 0, expG: 0, inR: 0, outR: 0, noCost: 0, people: {}, recvG: 0, svcIn: 0, svcOut: 0, bySvc: {}, rawSoldG: 0, rawBuyG: 0, wageBuyG: 0 };
+  const R = { n: 0, saleR: 0, saleG: 0, marginR: 0, marginG: 0, buyR: 0, buyG: 0, buyGg: 0, soldW: 0, soldG: 0, soldQty: 0, buyW: 0, byDay: {}, byMethod: {}, discR: 0, accR: 0, meltIn: 0, meltOut: 0, meltBuyR: 0, meltSellR: 0, meltBuyG: 0, meltSellG: 0, miscIn: 0, miscOut: 0, fxIn: {}, fxOut: {}, expR: 0, expG: 0, inR: 0, outR: 0, noCost: 0, people: {}, recvG: 0, svcIn: 0, svcOut: 0, svcSettled: 0, bySvc: {}, rawSoldG: 0, rawBuyG: 0, wageBuyG: 0, recvR: 0 };
   let priceSum = 0, priceN = 0;
   for (const raw of st.invoices) {
     if (raw.day < s || raw.day > e) continue;
@@ -200,10 +200,13 @@ export function report(st, s, e) {
     for (const l of i.melt) if (l.dir !== "in") R.rawSoldG += l.w750; else R.rawBuyG += l.w750;
     for (const l of i.misc) if (l.dir !== "in") R.rawSoldG += l.w750; else R.rawBuyG += l.w750;
     for (const l of i.buys) R.rawBuyG += l.w750;
-    for (const l of i.items) if (l.dir === "in" && !l.ret) R.wageBuyG += l.w750;
+    for (const l of i.trade) if (!l.u) { if (l.dir === "in") R.rawBuyG += l.w750; else R.rawSoldG += l.w750; }   // «خرید و فروش طلا»: raw gold
+    for (const l of i.items) if (l.dir === "in" && !l.ret) { R.wageBuyG += l.w750; R.recvR += l.amount || 0; }
     const k = i.seller || "—", P = R.people[k] || (R.people[k] = { n: 0, saleR: 0, saleG: 0, marginR: 0, marginG: 0, totalG: 0 });
     P.n++; P.saleR += i.saleR; P.saleG += i.saleG; P.marginR += i.marginR; P.marginG += i.marginG; P.totalG += i.marginG + (pr ? i.marginR / pr : 0);
   }
+  // a pay service settling (js/paysvc.js asTransfers): that is when its money comes in to the shop
+  for (const x of st.settles || []) if (x.day >= s && x.day <= e) { R.inR += r0(x.amount); R.svcSettled += r0(x.amount); }
   for (const x of st.expenses) if (x.day >= s && x.day <= e) { R.expR += r0(x.amount); const pr = priceOn(st.prices, x.day); if (pr) R.expG += r0(x.amount) / pr; }
   for (const p of st.payments) if (p.day >= s && p.day <= e && (!p.unit || p.unit === "r")) { if (p.dir === "in") R.inR += r0(p.amount); else R.outR += r0(p.amount); }
   const avg = priceN ? priceSum / priceN : priceOn(st.prices, e);

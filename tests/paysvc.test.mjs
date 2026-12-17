@@ -56,4 +56,29 @@ const Cf = FD.cash(st, accounts, PS.asTransfers(rec), D, D + 2);
 const B = Cf.list.find(x => x.a.id === "b1");
 check("cash(): settlement counts as in, totals reconcile", B.in === 20000000 && B.xin === 0 && Cf.ok, JSON.stringify({ in: B.in, xin: B.xin, ok: Cf.ok }));
 
+// ---- QA's dataset (LEON CODER, lane C QA): one day, gram price 100,000,000 ----
+// a 2 g sale at 10 % paid by snapp: 2 × 100M ÷ 0.9 = 222,222,222 · old gold 3 g bought for 300M cash · supplier goods 4 g at 5 %:
+// 4 × 100M ÷ 0.95 = 421,052,632 · melt 2 g sold for 200M cash · trade buy 1.5 g (150M) · snapp settles 222,222,222 into b1
+{
+  const Q = 700000, SALE = 222222222;
+  const inv = [
+    { id: "q1", no: 11, partyId: "C", day: Q, price: P, items: [{ dir: "out", mode: "r", qty: 1, weight: 2, karat: 18, wage: 10 }], pays: [{ dir: "in", method: "snapp", amount: SALE }] },
+    { id: "q2", no: 12, partyId: "O", day: Q, price: P, buys: [{ weight: 3, karat: 18, mode: "r" }], pays: [{ dir: "out", method: "cash", amount: 300000000 }] },
+    { id: "q3", no: 13, partyId: "S", day: Q, price: P, items: [{ dir: "in", mode: "r", qty: 1, weight: 4, karat: 18, wage: 5 }] },
+    { id: "q4", no: 14, partyId: "M", day: Q, price: P, melt: [{ dir: "out", weight: 2, purity: 750, mode: "r" }], pays: [{ dir: "in", method: "cash", amount: 200000000 }] },
+    { id: "q5", no: 15, partyId: "G", day: Q, price: P, trade: [{ dir: "in", basis: "w", weight: 1.5 }] },
+  ];
+  const settles = PS.asTransfers({ settles: [{ id: "z", svc: "snapp", amount: SALE, acct: "b1", day: Q }] });
+  const R = C.report({ invoices: inv, payments: [], prices: [{ id: "p", day: Q - 1, gram: P }], expenses: [], settles }, Q, Q);
+  check("QA: money in = cash 200M + snapp settled 222,222,222 (as fi-d)", R.inR === 422222222 && R.svcSettled === SALE && R.outR === 300000000, `${R.inR} ${R.svcSettled} ${R.outR}`);
+  const Cf = FD.cash({ invoices: inv, expenses: [] }, accounts, settles, Q, Q);
+  check("QA: report money in equals fi-d cash in", Cf.T.in === R.inR && Cf.ok, `${Cf.T.in} vs ${R.inR}`);
+  const T = C.tillCalc(inv, [], accounts, Q, settles), till = T.list.reduce((a, x) => a + x.bal, 0);
+  check("QA: «موجودی ریالی» (in − out) equals the till", R.inR - R.outR === till, `${R.inR - R.outR} vs ${till}`);
+  check("QA: bought grams 8.5 = goods 4 + old gold 3 + trade 1.5", R.wageBuyG === 4 && R.rawBuyG === 4.5 && C.g3(R.wageBuyG + R.rawBuyG) === 8.5, `${R.wageBuyG} ${R.rawBuyG}`);
+  check("QA: sold grams 2 with wage + 2 raw", R.soldG === 2 && R.rawSoldG === 2, `${R.soldG} ${R.rawSoldG}`);
+  check("QA: «خریدیم» rials include the supplier's goods: 300M + 150M + 421,052,632", R.buyR + R.meltBuyR + R.recvR === 871052632, `${R.buyR} ${R.meltBuyR} ${R.recvR}`);
+  check("QA: «فروختیم» rials: sale 222,222,222 + melt 200M", R.saleR + R.meltSellR === 422222222, `${R.saleR} ${R.meltSellR}`);
+}
+
 console.log(fails ? `${fails} FAIL` : "ALL OK"); process.exit(fails ? 1 : 0);

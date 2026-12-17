@@ -35,7 +35,7 @@ const tillXf = () => xfers().concat(PS.asTransfers(psRec()));
 export const XCAT = { rent: "اجاره", wage: "حقوق و دستمزد", bills: "قبض‌ها", repair: "تعمیر و ساخت", pack: "بسته‌بندی", ads: "تبلیغات", tax: "مالیات و عوارض", bank: "کارمزد بانک", other: "سایر" };
 
 // ---------- state ----------
-const st = () => ({ invoices: DB.all("invoices"), payments: DB.all("payments"), prices: DB.all("prices"), expenses: DB.all("expenses") });
+const st = () => ({ invoices: DB.all("invoices"), payments: DB.all("payments"), prices: DB.all("prices"), expenses: DB.all("expenses"), settles: PS.asTransfers(psRec()) });
 // the shop's money accounts (owner 2026-12-07: «بخش صندوق»): the cash box, bank accounts the owner adds, edits or removes, and the card reader
 const ACCT0 = [{ id: "cash", k: "cash", name: "صندوق نقدی مغازه", open: 0 }, { id: "pos", k: "pos", name: "کارتخوان", open: 0 }];
 const accts = () => (DB.get("settings", "accounts") || {}).list || ACCT0;
@@ -1137,7 +1137,7 @@ function summaryHTML(R) {
   const svc = R.svcIn - R.svcOut;
   return `<section class="card plain"><h2>این بازه به زبان ساده</h2>
     ${line("↑", "فروختیم", both(R.saleR + R.meltSellR, soldG), `${fa(R.soldQty)} قطعه${R.rawSoldG ? ` · ${gr(R.rawSoldG)} گرم طلای خام` : ""}`)}
-    ${line("↓", "خریدیم", both(R.buyR + R.meltBuyR, boughtG), `از مشتری و تأمین‌کننده${R.wageBuyG ? ` · ${gr(R.wageBuyG)} گرم کالا` : ""}`)}
+    ${line("↓", "خریدیم", both(R.buyR + R.meltBuyR + R.recvR, boughtG), `از مشتری و تأمین‌کننده${R.wageBuyG ? ` · ${gr(R.wageBuyG)} گرم کالا` : ""}`)}
     ${line("★", word, both(L.totalR, 0), `برابر ${gr(Math.abs(L.totalG))} گرم طلای ۱۸ عیار · پس از هزینه‌ها و تخفیف‌ها`, L.totalR < 0 ? "dr" : "cr")}
     ${line("←", "طلب داریم", both(D.oweR, D.oweG), `${fa(D.n1)} طرف‌حساب به ما بدهکارند · تا امروز`, D.oweR || D.oweG ? "dr" : "")}
     ${line("→", "بدهکاریم", both(D.weR, D.weG), `به ${fa(D.n2)} طرف‌حساب · تا امروز`, D.weR || D.weG ? "cr" : "")}
@@ -1154,7 +1154,7 @@ function summaryHTML(R) {
     <p class="note">ریز کامل در زبانه‌ی «سود و زیان» است.</p></section>
   <section class="card"><h2>پول</h2>
     <div class="kv"><span>پول آمده به مغازه</span><b class="cr">${money(R.inR)}</b></div><div class="kv"><span>پول رفته از مغازه</span><b class="${R.outR + R.expR ? "dr" : ""}">${money(R.outR + R.expR)}</b></div>
-    ${R.svcIn ? `<div class="kv"><span>دریافتی با پی‌ها <small class="sub">جدا؛ در پول آمده نیست</small></span><b>${money(R.svcIn)}</b></div>` : ""}</section>`;
+    ${R.svcSettled ? `<div class="kv"><span>تسویه‌ی پی‌ها <small class="sub">در پول آمده حساب شده</small></span><b>${money(R.svcSettled)}</b></div>` : ""}${R.svcIn ? `<div class="kv"><span>دریافتی با پی‌ها <small class="sub">جدا؛ تا تسویه در پول آمده نیست</small></span><b>${money(R.svcIn)}</b></div>` : ""}</section>`;
 }
 /* the report tabs (owner 2026-12-06: «سود و گزارش رو مرتب کن»; v63: «خلاصه» first): summary, profit and loss, money, gold, debts, sellers */
 const RTABS = [["sum", "خلاصه"], ["pl", "سود و زیان"], ["money", "مالی"], ["gold", "طلا"], ["debt", "بدهی‌ها"], ["people", "فروش و فروشنده‌ها"]];
