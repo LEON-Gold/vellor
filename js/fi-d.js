@@ -65,6 +65,7 @@ export function trend(st, day, n = 6) {
 /** money per account for days s..e. Each pay, expense and transfer is sent through tillCalc on its own (accounts at zero),
  *  so it lands on exactly the account the till screen uses. In and out are operating money; transfers between the shop's
  *  own accounts are kept apart: they are neither income nor expense and net to zero over all accounts.
+ *  A transfer with no «from» is a «پی» service settling what it owed (js/paysvc.js): money that arrives, so it counts as in.
  *  open: tillCalc's balance at the end of day s−1; close = open + in − out + xin − xout, checked against tillCalc at e. */
 export function cash(st, accounts, transfers, s, e) {
   const zero = accounts.map(a => ({ ...a, open: 0 })), A = {};
@@ -78,7 +79,7 @@ export function cash(st, accounts, transfers, s, e) {
   for (const x0 of exp) { if (!inRange(x0.day, s, e)) continue;
     for (const x of route([], [x0], [])) { const X = A[x.id]; if (!X) continue; X.out += Math.abs(x.bal); X.src.push({ k: "exp", id: x0.id, day: x0.day, cat: x0.cat, note: x0.note, v: x.bal }); } }
   for (const t of transfers) { if (!inRange(t.day, s, e)) continue;
-    for (const x of route([], [], [t])) { const X = A[x.id]; if (!X) continue; X[x.bal > 0 ? "xin" : "xout"] += Math.abs(x.bal); X.src.push({ k: "xfer", id: t.id, day: t.day, from: t.from, to: t.to, note: t.note, v: x.bal }); } }
+    for (const x of route([], [], [t])) { const X = A[x.id]; if (!X) continue; X[x.bal > 0 ? (t.from == null ? "in" : "xin") : "xout"] += Math.abs(x.bal); X.src.push({ k: "xfer", id: t.id, day: t.day, from: t.from, to: t.to, note: t.note, v: x.bal }); } }
   const before = d => ({ inv: inv.filter(i => i.day <= d), exp: exp.filter(x => x.day <= d), xf: transfers.filter(t => t.day <= d) });
   const B0 = before(s - 1), B1 = before(e), o = tillCalc(B0.inv, B0.exp, accounts, 0, B0.xf).list, c = tillCalc(B1.inv, B1.exp, accounts, 0, B1.xf).list;
   let ok = true;
