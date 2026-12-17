@@ -62,7 +62,7 @@ export function tillCalc(invoices, expenses, accounts, today, transfers = []) {
   const def = k => (accounts.find(a => a.k === k && !a.off) || {}).id;
   const add = (id, v, d) => { const a = A[id]; if (!a) return false; a.bal += v; if (d === t) a.today[v < 0 ? "out" : "in"] += Math.abs(v); return true; };
   for (const i of invoices) for (const p of i.pays || []) {
-    if (!(+p.amount > 0) || p.method === "disc" || p.method === "pl") continue;
+    if (!(+p.amount > 0) || p.method === "disc" || p.method === "pl" || p.method === "pct" || p.method === "fx") continue;   // no money moves (fx: the currency itself, not rials)
     const v = (p.dir === "out" ? -1 : 1) * r0(p.amount), m = p.method || "cash";
     if (m === "cash") { add(A[p.acct] ? p.acct : def("cash"), v, i.day); continue; }
     if (m === "pos") { const pid = A[p.acct] ? p.acct : def("pos"), to = A[p.dep] && A[p.dep].k === "bank" ? p.dep : def("bank");
@@ -106,7 +106,11 @@ export function invCalc(inv, opts = {}) {
   const items = (I.items || []).filter(l => +l.weight > 0).map(l => l.ret ? { ...itemCalc({ ...l, dir: l.dir === "in" ? "out" : "in" }, price, tax), dir: l.dir } : itemCalc(l, price, tax));
   const buys = (I.buys || []).filter(l => +l.weight > 0).map(l => buyCalc(l, price));
   const melt = (I.melt || []).filter(l => +l.weight > 0).map(l => meltCalc(l, price)), misc = (I.misc || []).filter(l => +l.weight > 0).map(l => meltCalc({ ...l, purity: lab(l.karat) }));
-  const fx = (I.fx || []).filter(l => +l.n > 0), all = (I.pays || []).filter(p => +p.amount > 0);
+  /* v63 (owner 1405-09-26): a currency settled at a rate («ارز به نرخ»): count × the buy or sell price typed, counted as rials
+     paid; the shop's own holding of that currency moves too. A percentage row («درصد»): see below. */
+  const P0 = (I.pays || []).map(p => p.method === "fx" ? { ...p, amount: r0((+p.n || 0) * (+p.rate || 0)) } : p);
+  const pctRows = P0.filter(p => p.method === "pct" && +p.pct > 0 && +p.pct < 100);
+  const fx = (I.fx || []).filter(l => +l.n > 0), all = P0.filter(p => p.method !== "pct" && +p.amount > 0);
   const trade = (I.trade || []).map(l => tradeCalc(l, price)).filter(l => l.amount > 0 || l.w750 > 0);
   // a rial discount written among the money rows (owner 2026-12-06) is a discount, not money that came in
   // «سود و زیان انباشته» (owner 2026-12-07): a customer pays 20,500,000 on a 20,000,000 invoice; 20,000,000 settles it and the
@@ -120,6 +124,13 @@ export function invCalc(inv, opts = {}) {
   for (const l of misc) g += (l.dir === "in" ? -1 : 1) * l.w750;
   for (const l of fx) fxd[l.cur] = (fxd[l.cur] || 0) + (l.dir === "in" ? -1 : 1) * (+l.n || 0);
   for (const l of trade) { const s = l.dir === "in" ? 1 : -1; r -= s * l.amount; if (l.u) fxd[l.u] = (fxd[l.u] || 0) + s * l.n; else g += s * l.w750; }
+  /* «درصد ریالی / طلایی، دریافتی / پرداختی» (owner 1405-09-26): a percentage of this invoice's own rial or gold total (goods,
+     gold bought and sold, before discounts and money), received (the party owes it) or paid (the shop owes it). Plain percent. */
+  const baseR = Math.abs(r), baseG = Math.abs(g);
+  const pcts = pctRows.map(p => { const gU = p.u === "g", amt = gU ? g3(baseG * +p.pct / 100) : r0(baseR * +p.pct / 100); return { ...p, amount: gU ? 0 : amt, grams: gU ? amt : 0 }; });
+  let pctR = 0, pctG = 0;
+  for (const p of pcts) { const s = p.dir === "out" ? -1 : 1; pctR += s * p.amount; pctG += s * p.grams; }
+  r += pctR; g += pctG; pctG = g3(pctG);
   // a discount in grams (Leon's «تخفیف (گرم)»): off the gold account on a wholesale invoice, at the invoice's price on a retail one
   const discG = g3(+I.discG || 0), gWhole = I.kind === "g";
   if (discG > 0 && gWhole) g -= discG;
@@ -127,8 +138,14 @@ export function invCalc(inv, opts = {}) {
   const goodsR = r, paidIn = pays.filter(p => p.dir !== "out").reduce((a, p) => a + r0(p.amount), 0), paidOut = pays.filter(p => p.dir === "out").reduce((a, p) => a + r0(p.amount), 0);
   r = r - disc - paidIn + paidOut + accR;
   const sold = items.filter(l => l.dir !== "in" && !l.ret), back = items.filter(l => l.dir === "in" && l.ret), sum = (L, k) => L.reduce((a, l) => a + (l[k] || 0), 0);
+  /* grams bought on this invoice (owner 1405-09-26: «جمع کل گرم خریداری‌شده با اجرت و بدون اجرت»), in 750 grams: with a wage =
+     goods received into stock; without a wage = old gold, melt and miscellaneous taken in, gold bought by weight */
+  const w7 = L => g3(L.reduce((a, l) => a + (l.w750 || 0), 0));
+  const boughtWageG = w7(items.filter(l => l.dir === "in" && !l.ret));
+  const boughtRawG = g3(w7(buys) + w7(melt.filter(l => l.dir === "in")) + w7(misc.filter(l => l.dir === "in")) + w7(trade.filter(l => !l.u && l.dir === "in")));
+  const fxPay = P0.filter(p => p.method === "fx" && +p.amount > 0);
   const mr = d => melt.filter(l => l.mode === "r" && (l.dir === "in") === d).concat(trade.filter(l => !l.u && (l.dir === "in") === d));
-  return { ...I, items, buys, melt, misc, fx, pays, trade, discG, disc, meltBuyR: mr(true).reduce((a, l) => a + l.amount, 0), meltSellR: mr(false).reduce((a, l) => a + l.amount, 0),
+  return { ...I, items, buys, melt, misc, fx, pays, pcts, pctR, pctG, fxPay, boughtWageG, boughtRawG, trade, discG, disc, meltBuyR: mr(true).reduce((a, l) => a + l.amount, 0), meltSellR: mr(false).reduce((a, l) => a + l.amount, 0),
     meltBuyG: g3(mr(true).reduce((a, l) => a + l.w750, 0)), meltSellG: g3(mr(false).reduce((a, l) => a + l.w750, 0)), goodsR: goodsR - disc, paidIn, paidOut, accR, r: r0(r), g: g3(g), fxd,
     saleR: sum(sold, "amount") - sum(back, "amount"), saleG: g3(sum(sold, "totalG") - sum(back, "totalG")), retR: sum(back, "amount"), retG: g3(sum(back, "totalG")),
     marginR: sum(sold, "marginR") - sum(back, "marginR") - disc, marginG: g3(sum(sold, "marginG") - sum(back, "marginG") - (gWhole ? discG : 0)), noCost: sold.filter(l => l.wt === "r" ? !(+l.costRial) : !(+l.costWage)).length };
@@ -228,7 +245,8 @@ export function holdings(invoices, opening = {}) {
     for (const l of i.melt) if (l.type === "mt") H.misc += (l.dir === "in" ? 1 : -1) * l.w750; else H.melt += (l.dir === "in" ? 1 : -1) * l.w750;
     for (const l of i.misc) H.misc += (l.dir === "in" ? 1 : -1) * l.w750;
     for (const l of i.buys) { H.misc += l.w750; H.oldGold += l.w750; }
-    for (const l of i.fx) H.fx[l.cur] = (H.fx[l.cur] || 0) + (l.dir === "in" ? 1 : -1) * (+l.n || 0); }
+    for (const l of i.fx) H.fx[l.cur] = (H.fx[l.cur] || 0) + (l.dir === "in" ? 1 : -1) * (+l.n || 0);
+    for (const p of i.fxPay) H.fx[p.cur] = (H.fx[p.cur] || 0) + (p.dir === "out" ? -1 : 1) * (+p.n || 0); }
   H.melt = g3(H.melt); H.misc = g3(H.misc); H.oldGold = g3(H.oldGold); return H;
 }
 
