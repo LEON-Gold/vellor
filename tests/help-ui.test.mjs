@@ -95,7 +95,7 @@ try {
   await A(T(300)); await A.shot(path.join(SHOTS, "sheet-1366-light.png"), 1);
   check("the panel closes", await A(click("dialog.help-dlg [data-x]") + T(200) + "return !document.querySelector('dialog.help-dlg')"));
   const hp = await A(nav("#/help") + text);
-  check("#/help (owner): every one of the 27 sections, in groups", await A("return document.querySelectorAll('.hcard').length") === 27 && /کار روزانه/.test(hp) && /مدیر/.test(hp), hp.slice(0, 300));
+  check("#/help (owner): every one of the 28 sections, in groups", await A("return document.querySelectorAll('.hcard').length") === 28 && /کار روزانه/.test(hp) && /مدیر/.test(hp), hp.slice(0, 300));
   check("#/help/fi-profit opens that section", await A(nav("#/help/fi-profit") + "return document.getElementById('h-fi-profit').open"));
   check("«همه‌ی راهنما» in the sheet goes to #/help/<key>", await A(nav("#/fi/profit") + click(".top [data-act=help]") + T(200) + click("dialog.help-dlg .hfoot a") + T(800) + "return location.hash==='#/help/fi-profit' && !document.querySelector('dialog.help-dlg')"));
   // ---- screens at 390 and 1366, light and dark ----
